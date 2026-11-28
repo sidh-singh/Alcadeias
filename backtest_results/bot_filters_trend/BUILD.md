@@ -18,7 +18,7 @@ and edits nothing: not round 1, not study 4's ports, not the engine.
 The plan checked (written by the first command that runs):
 
 <!-- bot_filters2:prereg -->
-(not checked yet)
+`PREREG.md` has sha256 `cf11fb564cacb03b39de259656297e0dff259548f3ce963573513b99942a5eb7`, the value in `PREREG.md.sha256`. `bot_filters2` checks it before every command that runs, fixes or writes anything and refuses on a mismatch; first checked by `identity` on 2026-11-28 23:28 UTC.
 <!-- /bot_filters2:prereg -->
 
 | Part | Functions | Plan |
@@ -58,13 +58,19 @@ always-allow filter, against FINAL10's published account (final equity, trades, 
 Gold:
 
 <!-- bot_filters2:identity-XAUUSDm -->
-(not run yet)
+| symbol | base | published_final | published_trades | base_final | base_trades | base_dd | allow_final | allow_trades | fills_identical | equals_published | dev_accounts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| XAUUSDm | xau_v3lite | 10747.58 | 517 | 10747.58 | 517 | 30.581 | 10747.58 | 517 | True | True | 24 |
+| XAUUSDm | xau_top1 | 12433.38 | 783 | 12433.38 | 783 | 31.508 | 12433.38 | 783 | True | True | 24 |
+| XAUUSDm | xau_top2 | 8879.85 | 814 | 8879.85 | 814 | 15.302 | 8879.85 | 814 | True | True | 24 |
 <!-- /bot_filters2:identity-XAUUSDm -->
 
 BTC:
 
 <!-- bot_filters2:identity-BTCUSDm -->
-(not run yet)
+| symbol | base | published_final | published_trades | base_final | base_trades | base_dd | allow_final | allow_trades | fills_identical | equals_published | dev_accounts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| BTCUSDm | btc_top2 | 3918.63 | 675 | 3918.63 | 675 | 16.059 | 3918.63 | 675 | True | True | 24 |
 <!-- /bot_filters2:identity-BTCUSDm -->
 
 ### 2.2 Check 2: the stacked bases reproduce round 1's rows (`identity-stacked`)
@@ -73,7 +79,10 @@ Each stacked base on all 24 Development accounts against round 1's `dev_xau_top2
 (`SLOPE100-D1`, `MSD-D1`): final equity, max DD, trades and wiped, as round 1's `check_identity` compares them.
 
 <!-- bot_filters2:identity-stacked -->
-(not run yet)
+| base | stack | accounts | five_year_final | difference |
+|---|---|---|---|---|
+| xau_top2_s100 | SLOPE100-D1 | 24 | 7489.9 |  |
+| xau_top2_msd | MSD-D1 | 24 | 7585.61 |  |
 <!-- /bot_filters2:identity-stacked -->
 
 ### 2.3 Check 3: the Turtle's no-op gate (`identity-turtle`)
@@ -82,7 +91,10 @@ The base and the no-op gate through `TurtleRunner2` against the published five-y
 trades on all 24 Development windows, and the exit overlay without flags and with inert flags at every H4 close.
 
 <!-- bot_filters2:identity-turtle -->
-(not run yet)
+| vid | final | dd | trades | published_final | published_dd | published_trades | equals_published | windows | gate_identical | empty_overlay_identical | inert_overlay_identical | dev_accounts |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BASE | 3546.56 | 38.4036 | 41 | 3546.56 | 38.4036 | 41 | True | 24 | 24 | 24 | 24 | 24 |
+| ALLOW | 3546.56 | 38.4036 | 41 | 3546.56 | 38.4036 | 41 | True | 24 | 24 | 24 | 24 | 24 |
 <!-- /bot_filters2:identity-turtle -->
 
 ## 3. The T0 data checks and the data rule (PREREG 4.2; study 4's PREREG 3.7)
@@ -100,13 +112,47 @@ the Friday before, a Sunday one on the Monday after), each widened by 5 minutes.
 Gold (`datacheck --symbol XAUUSDm`):
 
 <!-- bot_filters2:datarule-XAUUSDm -->
-(not run yet)
+| window | period | start | end | m1_bars | expected_m1 | share | longest_hole_h | holes_over_1h | holes | sec_prepare | sec_rows | prep_m1_bars | tick_prepare | tick_rows | decision | reason |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| t0 | 2016Q2 | 2016-04-01 | 2016-07-01 | 85853 | 87786.5 | 0.978 | 21.88 | 6 | 2016-04-01 00:00 to 2016-04-01 06:52 (6.9 h); 2016-05-13 19:06 to 2016-05-15 23:00 (2.7 h); 2016-05-30 17:59 to 2016-05-30 22:00 (2.9 h); 2016-06-17 19:06 to 2016-06-19 23:00 (2.7 h); 2016-06-27 09:20 to 2016-06-28 00:00 (13.5 h); 2016-06-28 00:57 to 2016-06-29 00:00 (21.9 h) | ok | 4090941 | 85853 | ok | 12923965 | kept |  |
+| t0 | 2016Q3 | 2016-07-01 | 2016-10-01 | 89983 | 90390.0 | 0.9955 | 3.88 | 3 | 2016-07-04 17:02 to 2016-07-04 22:00 (3.9 h); 2016-07-29 17:06 to 2016-07-31 22:05 (3.8 h); 2016-09-05 18:05 to 2016-09-05 22:00 (2.8 h) | ok | 3555402 | 89983 | ok | 5309043 | kept |  |
+| t0 | 2016Q4 | 2016-10-01 | 2017-01-01 | 87720 | 88262.5 | 0.9939 | 3.88 | 2 | 2016-11-24 18:02 to 2016-11-24 23:00 (3.9 h); 2016-11-25 18:45 to 2016-11-27 22:09 (3.2 h) | ok | 3401882 | 87720 | ok | 4880272 | kept |  |
+| t1 | T1-stub | 2018-11-13 | 2019-01-01 | 45559 | 47009.4 | 0.9691 | 11.83 | 3 | 2018-11-22 18:01 to 2018-11-22 23:01 (3.9 h); 2018-11-23 18:46 to 2018-11-25 23:05 (3.1 h); 2018-12-24 18:00 to 2018-12-26 07:00 (11.8 h) |  |  |  |  |  | kept |  |
+| t1 | 2019Q1 | 2019-01-01 | 2019-04-01 | 86099 | 86845.5 | 0.9914 | 3.93 | 2 | 2019-01-21 17:59 to 2019-01-21 23:01 (3.9 h); 2019-02-18 17:59 to 2019-02-18 23:01 (3.9 h) |  |  |  |  |  | kept |  |
+| t1 | 2019Q2 | 2019-04-01 | 2019-07-01 | 87771 | 87786.5 | 0.9998 | 3.93 | 2 | 2019-04-18 20:59 to 2019-04-22 00:10 (2.1 h); 2019-05-27 16:59 to 2019-05-27 22:01 (3.9 h) |  |  |  |  |  | kept |  |
+| t1 | 2019Q3 | 2019-07-01 | 2019-10-01 | 90407 | 90390.0 | 1.0002 | 3.93 | 2 | 2019-07-04 16:59 to 2019-07-04 22:01 (3.9 h); 2019-09-02 16:59 to 2019-09-02 22:01 (3.9 h) |  |  |  |  |  | kept |  |
+| t1 | 2019Q4 | 2019-10-01 | 2020-01-01 | 88061 | 88262.5 | 0.9977 | 10.85 | 4 | 2019-11-28 18:00 to 2019-11-28 23:01 (3.9 h); 2019-11-29 18:45 to 2019-12-01 23:05 (3.2 h); 2019-12-24 18:00 to 2019-12-26 06:01 (10.8 h); 2019-12-31 18:00 to 2020-01-01 00:00 (3.9 h) |  |  |  |  |  | kept |  |
+| t1 | 2020Q1 | 2020-01-01 | 2020-04-01 | 87592 | 86845.5 | 1.0086 | 3.93 | 3 | 2020-01-01 00:00 to 2020-01-02 01:00 (1.9 h); 2020-01-20 18:00 to 2020-01-20 23:05 (3.9 h); 2020-02-17 17:59 to 2020-02-17 23:01 (3.9 h) |  |  |  |  |  | kept |  |
+| t1 | 2020Q2 | 2020-04-01 | 2020-07-01 | 87802 | 87786.5 | 1.0002 | 3.92 | 1 | 2020-05-25 17:00 to 2020-05-25 22:05 (3.9 h) |  |  |  |  |  | kept |  |
+| t1 | 2020Q3 | 2020-07-01 | 2020-10-01 | 90373 | 90390.0 | 0.9998 | 4.15 | 2 | 2020-07-03 16:46 to 2020-07-05 22:05 (4.2 h); 2020-09-07 17:00 to 2020-09-07 22:01 (3.9 h) |  |  |  |  |  | kept |  |
+| t1 | 2020Q4 | 2020-10-01 | 2021-01-01 | 88464 | 88262.5 | 1.0023 | 3.93 | 4 | 2020-11-26 18:00 to 2020-11-26 23:01 (3.9 h); 2020-11-27 18:45 to 2020-11-29 23:05 (3.2 h); 2020-12-24 17:59 to 2020-12-27 23:05 (3.9 h); 2020-12-31 17:59 to 2021-01-01 00:00 (3.9 h) |  |  |  |  |  | kept |  |
+| t2 | 2017Q1 | 2017-01-03 | 2017-04-01 | 87756 | 84915.6 | 1.0334 | 4.33 | 2 | 2017-01-16 17:41 to 2017-01-16 23:00 (4.2 h); 2017-02-20 17:35 to 2017-02-20 22:59 (4.3 h) |  |  |  |  |  | kept |  |
+| t2 | 2017Q2 | 2017-04-01 | 2017-07-01 | 88092 | 87786.5 | 1.0035 | 1.92 | 2 | 2017-05-29 17:44 to 2017-05-29 18:56 (1.2 h); 2017-05-29 19:00 to 2017-05-29 22:00 (1.9 h) |  |  |  |  |  | kept |  |
+| t2 | 2017Q3 | 2017-07-01 | 2017-10-01 | 88838 | 90390.0 | 0.9828 | 6.12 | 3 | 2017-07-04 17:01 to 2017-07-04 22:00 (3.9 h); 2017-09-04 17:04 to 2017-09-04 22:00 (3.9 h); 2017-09-05 15:29 to 2017-09-05 22:46 (6.1 h) |  |  |  |  |  | kept |  |
+| t2 | 2017Q4 | 2017-10-01 | 2018-01-01 | 87196 | 88262.5 | 0.9879 | 6.92 | 5 | 2017-11-03 02:25 to 2017-11-03 05:12 (2.8 h); 2017-11-23 18:54 to 2017-11-23 23:00 (3.0 h); 2017-11-24 18:46 to 2017-11-26 23:00 (3.1 h); 2017-12-05 08:59 to 2017-12-05 10:32 (1.6 h); 2017-12-22 21:59 to 2017-12-26 06:00 (6.9 h) |  |  |  |  |  | kept |  |
+| t2 | 2018Q1 | 2018-01-01 | 2018-04-01 | 85769 | 86845.5 | 0.9876 | 6.92 | 3 | 2018-01-01 00:00 to 2018-01-02 06:00 (6.9 h); 2018-01-15 18:01 to 2018-01-15 23:01 (3.9 h); 2018-02-19 18:31 to 2018-02-19 23:01 (3.4 h) |  |  |  |  |  | kept |  |
+| t2 | 2018Q2 | 2018-04-01 | 2018-07-01 | 88560 | 87786.5 | 1.0088 | 3.9 | 1 | 2018-05-28 17:01 to 2018-05-28 22:01 (3.9 h) |  |  |  |  |  | kept |  |
+| t2 | 2018Q3 | 2018-07-01 | 2018-10-01 | 88347 | 90390.0 | 0.9774 | 3.9 | 2 | 2018-07-04 17:01 to 2018-07-04 22:01 (3.9 h); 2018-09-03 17:01 to 2018-09-03 22:01 (3.9 h) |  |  |  |  |  | kept |  |
+| t2 | T2-stub | 2018-10-01 | 2018-11-13 | 42390 | 41253.1 | 1.0276 | 1.87 | 1 | 2018-10-26 19:03 to 2018-10-28 22:05 (1.9 h) |  |  |  |  |  | kept |  |
 <!-- /bot_filters2:datarule-XAUUSDm -->
 
 BTC (`datacheck --symbol BTCUSDm`):
 
 <!-- bot_filters2:datarule-BTCUSDm -->
-(not run yet)
+| window | period | start | end | m1_bars | expected_m1 | share | longest_hole_h | holes_over_1h | holes | sec_prepare | sec_rows | prep_m1_bars | tick_prepare | tick_rows | decision | reason |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| t0 | 2018Q2 | 2018-04-01 | 2018-07-01 | 130388 | 130802.0 | 0.9968 | 1.98 | 5 | 2018-04-01 07:01 to 2018-04-01 09:00 (2.0 h); 2018-04-07 07:01 to 2018-04-07 09:00 (2.0 h); 2018-04-08 07:01 to 2018-04-08 09:00 (2.0 h); 2018-04-14 07:01 to 2018-04-14 09:00 (2.0 h); 2018-04-15 07:01 to 2018-04-15 09:00 (2.0 h) | ok | 7456821 | 130388 | ok | 7506184 | kept |  |
+| t0 | 2018Q3 | 2018-07-01 | 2018-10-01 | 132348 | 132423.0 | 0.9994 | 1.5 | 1 | 2018-09-09 05:11 to 2018-09-09 06:41 (1.5 h) | ok | 7490479 | 132348 | ok | 7557596 | kept |  |
+| t0 | T0-stub | 2018-10-01 | 2018-11-13 | 61503 | 61886.6 | 0.9938 | 5.4 | 1 | 2018-10-26 18:36 to 2018-10-27 00:00 (5.4 h) | ok | 3267693 | 61503 | ok | 3292024 | kept |  |
+| t1 | T1-stub | 2018-11-13 | 2019-01-01 | 70459 | 70521.9 | 0.9991 | 0.93 | 0 |  |  |  |  |  |  | kept |  |
+| t1 | 2019Q1 | 2019-01-01 | 2019-04-01 | 129596 | 130276.5 | 0.9948 | 0.0 | 0 |  |  |  |  |  |  | kept |  |
+| t1 | 2019Q2 | 2019-04-01 | 2019-07-01 | 130987 | 130802.0 | 1.0014 | 0.77 | 0 |  |  |  |  |  |  | kept |  |
+| t1 | 2019Q3 | 2019-07-01 | 2019-10-01 | 132472 | 132423.0 | 1.0004 | 0.08 | 0 |  |  |  |  |  |  | kept |  |
+| t1 | 2019Q4 | 2019-10-01 | 2020-01-01 | 132467 | 132408.5 | 1.0004 | 0.05 | 0 |  |  |  |  |  |  | kept |  |
+| t1 | 2020Q1 | 2020-01-01 | 2020-04-01 | 130957 | 130276.5 | 1.0052 | 1.17 | 1 | 2020-02-24 22:50 to 2020-02-25 00:00 (1.2 h) |  |  |  |  |  | kept |  |
+| t1 | 2020Q2 | 2020-04-01 | 2020-07-01 | 130617 | 130802.0 | 0.9986 | 5.77 | 1 | 2020-05-30 10:18 to 2020-05-30 16:04 (5.8 h) |  |  |  |  |  | kept |  |
+| t1 | 2020Q3 | 2020-07-01 | 2020-10-01 | 132374 | 132423.0 | 0.9996 | 0.58 | 0 |  |  |  |  |  |  | kept |  |
+| t1 | 2020Q4 | 2020-10-01 | 2021-01-01 | 132350 | 132408.5 | 0.9996 | 0.32 | 0 |  |  |  |  |  |  | kept |  |
 <!-- /bot_filters2:datarule-BTCUSDm -->
 
 The decisions are logged in `DEVIATIONS.md` before any Development variant runs where they differ from the plan's
@@ -160,13 +206,514 @@ A mention of an item, or of a port's file, inside another entry's text does not 
 Gold:
 
 <!-- bot_filters2:warmup-XAUUSDm -->
-(not run yet)
+Closed bars at each period's start (per timeframe):
+
+| tf | window | period | start | closed bars at the start |
+|---|---|---|---|---|
+| H1 | t0 | 2016Q2 | 2016-04-01 | 1324 |
+| H1 | t0 | 2016Q3 | 2016-07-01 | 2775 |
+| H1 | t0 | 2016Q4 | 2016-10-01 | 4283 |
+| H1 | t1 | T1-stub | 2018-11-13 | 16801 |
+| H1 | t1 | 2019Q1 | 2019-01-01 | 17564 |
+| H1 | t1 | 2019Q2 | 2019-04-01 | 19005 |
+| H1 | t1 | 2019Q3 | 2019-07-01 | 20471 |
+| H1 | t1 | 2019Q4 | 2019-10-01 | 21981 |
+| H1 | t1 | 2020Q1 | 2020-01-01 | 23452 |
+| H1 | t1 | 2020Q2 | 2020-04-01 | 24915 |
+| H1 | t1 | 2020Q3 | 2020-07-01 | 26383 |
+| H1 | t1 | 2020Q4 | 2020-10-01 | 27893 |
+| H1 | t2 | 2017Q1 | 2017-01-03 | 5766 |
+| H1 | t2 | 2017Q2 | 2017-04-01 | 7273 |
+| H1 | t2 | 2017Q3 | 2017-07-01 | 8760 |
+| H1 | t2 | 2017Q4 | 2017-10-01 | 10245 |
+| H1 | t2 | 2018Q1 | 2018-01-01 | 11702 |
+| H1 | t2 | 2018Q2 | 2018-04-01 | 13136 |
+| H1 | t2 | 2018Q3 | 2018-07-01 | 14615 |
+| H1 | t2 | T2-stub | 2018-10-01 | 16092 |
+| H4 | t0 | 2016Q2 | 2016-04-01 | 350 |
+| H4 | t0 | 2016Q3 | 2016-07-01 | 742 |
+| H4 | t0 | 2016Q4 | 2016-10-01 | 1150 |
+| H4 | t1 | T1-stub | 2018-11-13 | 4523 |
+| H4 | t1 | 2019Q1 | 2019-01-01 | 4731 |
+| H4 | t1 | 2019Q2 | 2019-04-01 | 5122 |
+| H4 | t1 | 2019Q3 | 2019-07-01 | 5518 |
+| H4 | t1 | 2019Q4 | 2019-10-01 | 5927 |
+| H4 | t1 | 2020Q1 | 2020-01-01 | 6326 |
+| H4 | t1 | 2020Q2 | 2020-04-01 | 6723 |
+| H4 | t1 | 2020Q3 | 2020-07-01 | 7120 |
+| H4 | t1 | 2020Q4 | 2020-10-01 | 7528 |
+| H4 | t2 | 2017Q1 | 2017-01-03 | 1545 |
+| H4 | t2 | 2017Q2 | 2017-04-01 | 1940 |
+| H4 | t2 | 2017Q3 | 2017-07-01 | 2339 |
+| H4 | t2 | 2017Q4 | 2017-10-01 | 2741 |
+| H4 | t2 | 2018Q1 | 2018-01-01 | 3135 |
+| H4 | t2 | 2018Q2 | 2018-04-01 | 3525 |
+| H4 | t2 | 2018Q3 | 2018-07-01 | 3928 |
+| H4 | t2 | T2-stub | 2018-10-01 | 4332 |
+| D1 | t0 | 2016Q2 | 2016-04-01 | 57 |
+| D1 | t0 | 2016Q3 | 2016-07-01 | 121 |
+| D1 | t0 | 2016Q4 | 2016-10-01 | 187 |
+| D1 | t1 | T1-stub | 2018-11-13 | 732 |
+| D1 | t1 | 2019Q1 | 2019-01-01 | 766 |
+| D1 | t1 | 2019Q2 | 2019-04-01 | 829 |
+| D1 | t1 | 2019Q3 | 2019-07-01 | 893 |
+| D1 | t1 | 2019Q4 | 2019-10-01 | 959 |
+| D1 | t1 | 2020Q1 | 2020-01-01 | 1024 |
+| D1 | t1 | 2020Q2 | 2020-04-01 | 1088 |
+| D1 | t1 | 2020Q3 | 2020-07-01 | 1152 |
+| D1 | t1 | 2020Q4 | 2020-10-01 | 1218 |
+| D1 | t2 | 2017Q1 | 2017-01-03 | 251 |
+| D1 | t2 | 2017Q2 | 2017-04-01 | 315 |
+| D1 | t2 | 2017Q3 | 2017-07-01 | 379 |
+| D1 | t2 | 2017Q4 | 2017-10-01 | 444 |
+| D1 | t2 | 2018Q1 | 2018-01-01 | 508 |
+| D1 | t2 | 2018Q2 | 2018-04-01 | 571 |
+| D1 | t2 | 2018Q3 | 2018-07-01 | 636 |
+| D1 | t2 | T2-stub | 2018-10-01 | 701 |
+
+Merge checks (pass or fail, merge bars; no value):
+
+| item | window | period | merge | merge_bars | zero_volume | zero_runs | port_blobs |
+|---|---|---|---|---|---|---|---|
+| MSD-D1 | t0 | 2016Q2 | 7d: pass | 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t0 | 2016Q3 | 7d: pass | 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t0 | 2016Q4 | 7d: pass | 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t2 | 2017Q1 | 182d: fail; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t2 | 2017Q2 | 182d: fail; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t2 | 2017Q3 | 182d: fail; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t2 | 2017Q4 | 182d: fail; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t2 | 2018Q1 | 182d: fail; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t2 | 2018Q2 | 182d: fail; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t2 | 2018Q3 | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+| MSD-D1 | t2 | T2-stub | 182d: pass; 7d: pass | 182d: -; 7d: - | none |  | msd=6dc2ce35e979 |
+
+Examinability per item and period:
+
+| item | W | window | period | bars | formula | examinable | reason |
+|---|---|---|---|---|---|---|---|
+| PSX-H1 | 127 | t0 | 2016Q2 | 1324 | True | True |  |
+| PSX-H1 | 127 | t0 | 2016Q3 | 2775 | True | True |  |
+| PSX-H1 | 127 | t0 | 2016Q4 | 4283 | True | True |  |
+| PSX-H1 | 127 | t1 | T1-stub | 16801 | True | True |  |
+| PSX-H1 | 127 | t1 | 2019Q1 | 17564 | True | True |  |
+| PSX-H1 | 127 | t1 | 2019Q2 | 19005 | True | True |  |
+| PSX-H1 | 127 | t1 | 2019Q3 | 20471 | True | True |  |
+| PSX-H1 | 127 | t1 | 2019Q4 | 21981 | True | True |  |
+| PSX-H1 | 127 | t1 | 2020Q1 | 23452 | True | True |  |
+| PSX-H1 | 127 | t1 | 2020Q2 | 24915 | True | True |  |
+| PSX-H1 | 127 | t1 | 2020Q3 | 26383 | True | True |  |
+| PSX-H1 | 127 | t1 | 2020Q4 | 27893 | True | True |  |
+| PSX-H1 | 127 | t2 | 2017Q1 | 5766 | True | True |  |
+| PSX-H1 | 127 | t2 | 2017Q2 | 7273 | True | True |  |
+| PSX-H1 | 127 | t2 | 2017Q3 | 8760 | True | True |  |
+| PSX-H1 | 127 | t2 | 2017Q4 | 10245 | True | True |  |
+| PSX-H1 | 127 | t2 | 2018Q1 | 11702 | True | True |  |
+| PSX-H1 | 127 | t2 | 2018Q2 | 13136 | True | True |  |
+| PSX-H1 | 127 | t2 | 2018Q3 | 14615 | True | True |  |
+| PSX-H1 | 127 | t2 | T2-stub | 16092 | True | True |  |
+| PSX-H4 | 205 | t0 | 2016Q2 | 350 | True | True |  |
+| PSX-H4 | 205 | t0 | 2016Q3 | 742 | True | True |  |
+| PSX-H4 | 205 | t0 | 2016Q4 | 1150 | True | True |  |
+| PSX-H4 | 205 | t1 | T1-stub | 4523 | True | True |  |
+| PSX-H4 | 205 | t1 | 2019Q1 | 4731 | True | True |  |
+| PSX-H4 | 205 | t1 | 2019Q2 | 5122 | True | True |  |
+| PSX-H4 | 205 | t1 | 2019Q3 | 5518 | True | True |  |
+| PSX-H4 | 205 | t1 | 2019Q4 | 5927 | True | True |  |
+| PSX-H4 | 205 | t1 | 2020Q1 | 6326 | True | True |  |
+| PSX-H4 | 205 | t1 | 2020Q2 | 6723 | True | True |  |
+| PSX-H4 | 205 | t1 | 2020Q3 | 7120 | True | True |  |
+| PSX-H4 | 205 | t1 | 2020Q4 | 7528 | True | True |  |
+| PSX-H4 | 205 | t2 | 2017Q1 | 1545 | True | True |  |
+| PSX-H4 | 205 | t2 | 2017Q2 | 1940 | True | True |  |
+| PSX-H4 | 205 | t2 | 2017Q3 | 2339 | True | True |  |
+| PSX-H4 | 205 | t2 | 2017Q4 | 2741 | True | True |  |
+| PSX-H4 | 205 | t2 | 2018Q1 | 3135 | True | True |  |
+| PSX-H4 | 205 | t2 | 2018Q2 | 3525 | True | True |  |
+| PSX-H4 | 205 | t2 | 2018Q3 | 3928 | True | True |  |
+| PSX-H4 | 205 | t2 | T2-stub | 4332 | True | True |  |
+| PSX-D1 | 205 | t0 | 2016Q2 | 57 | False | False | warm-up: 57 closed bars, W = 205 |
+| PSX-D1 | 205 | t0 | 2016Q3 | 121 | False | False | warm-up: 121 closed bars, W = 205 |
+| PSX-D1 | 205 | t0 | 2016Q4 | 187 | False | False | warm-up: 187 closed bars, W = 205 |
+| PSX-D1 | 205 | t1 | T1-stub | 732 | True | True |  |
+| PSX-D1 | 205 | t1 | 2019Q1 | 766 | True | True |  |
+| PSX-D1 | 205 | t1 | 2019Q2 | 829 | True | True |  |
+| PSX-D1 | 205 | t1 | 2019Q3 | 893 | True | True |  |
+| PSX-D1 | 205 | t1 | 2019Q4 | 959 | True | True |  |
+| PSX-D1 | 205 | t1 | 2020Q1 | 1024 | True | True |  |
+| PSX-D1 | 205 | t1 | 2020Q2 | 1088 | True | True |  |
+| PSX-D1 | 205 | t1 | 2020Q3 | 1152 | True | True |  |
+| PSX-D1 | 205 | t1 | 2020Q4 | 1218 | True | True |  |
+| PSX-D1 | 205 | t2 | 2017Q1 | 251 | True | True |  |
+| PSX-D1 | 205 | t2 | 2017Q2 | 315 | True | True |  |
+| PSX-D1 | 205 | t2 | 2017Q3 | 379 | True | True |  |
+| PSX-D1 | 205 | t2 | 2017Q4 | 444 | True | True |  |
+| PSX-D1 | 205 | t2 | 2018Q1 | 508 | True | True |  |
+| PSX-D1 | 205 | t2 | 2018Q2 | 571 | True | True |  |
+| PSX-D1 | 205 | t2 | 2018Q3 | 636 | True | True |  |
+| PSX-D1 | 205 | t2 | T2-stub | 701 | True | True |  |
+| E200-H1 | 461 | t0 | 2016Q2 | 1324 | True | True |  |
+| E200-H1 | 461 | t0 | 2016Q3 | 2775 | True | True |  |
+| E200-H1 | 461 | t0 | 2016Q4 | 4283 | True | True |  |
+| E200-H1 | 461 | t1 | T1-stub | 16801 | True | True |  |
+| E200-H1 | 461 | t1 | 2019Q1 | 17564 | True | True |  |
+| E200-H1 | 461 | t1 | 2019Q2 | 19005 | True | True |  |
+| E200-H1 | 461 | t1 | 2019Q3 | 20471 | True | True |  |
+| E200-H1 | 461 | t1 | 2019Q4 | 21981 | True | True |  |
+| E200-H1 | 461 | t1 | 2020Q1 | 23452 | True | True |  |
+| E200-H1 | 461 | t1 | 2020Q2 | 24915 | True | True |  |
+| E200-H1 | 461 | t1 | 2020Q3 | 26383 | True | True |  |
+| E200-H1 | 461 | t1 | 2020Q4 | 27893 | True | True |  |
+| E200-H1 | 461 | t2 | 2017Q1 | 5766 | True | True |  |
+| E200-H1 | 461 | t2 | 2017Q2 | 7273 | True | True |  |
+| E200-H1 | 461 | t2 | 2017Q3 | 8760 | True | True |  |
+| E200-H1 | 461 | t2 | 2017Q4 | 10245 | True | True |  |
+| E200-H1 | 461 | t2 | 2018Q1 | 11702 | True | True |  |
+| E200-H1 | 461 | t2 | 2018Q2 | 13136 | True | True |  |
+| E200-H1 | 461 | t2 | 2018Q3 | 14615 | True | True |  |
+| E200-H1 | 461 | t2 | T2-stub | 16092 | True | True |  |
+| E200-H4 | 461 | t0 | 2016Q2 | 350 | False | False | warm-up: 350 closed bars, W = 461 |
+| E200-H4 | 461 | t0 | 2016Q3 | 742 | True | True |  |
+| E200-H4 | 461 | t0 | 2016Q4 | 1150 | True | True |  |
+| E200-H4 | 461 | t1 | T1-stub | 4523 | True | True |  |
+| E200-H4 | 461 | t1 | 2019Q1 | 4731 | True | True |  |
+| E200-H4 | 461 | t1 | 2019Q2 | 5122 | True | True |  |
+| E200-H4 | 461 | t1 | 2019Q3 | 5518 | True | True |  |
+| E200-H4 | 461 | t1 | 2019Q4 | 5927 | True | True |  |
+| E200-H4 | 461 | t1 | 2020Q1 | 6326 | True | True |  |
+| E200-H4 | 461 | t1 | 2020Q2 | 6723 | True | True |  |
+| E200-H4 | 461 | t1 | 2020Q3 | 7120 | True | True |  |
+| E200-H4 | 461 | t1 | 2020Q4 | 7528 | True | True |  |
+| E200-H4 | 461 | t2 | 2017Q1 | 1545 | True | True |  |
+| E200-H4 | 461 | t2 | 2017Q2 | 1940 | True | True |  |
+| E200-H4 | 461 | t2 | 2017Q3 | 2339 | True | True |  |
+| E200-H4 | 461 | t2 | 2017Q4 | 2741 | True | True |  |
+| E200-H4 | 461 | t2 | 2018Q1 | 3135 | True | True |  |
+| E200-H4 | 461 | t2 | 2018Q2 | 3525 | True | True |  |
+| E200-H4 | 461 | t2 | 2018Q3 | 3928 | True | True |  |
+| E200-H4 | 461 | t2 | T2-stub | 4332 | True | True |  |
+| E200-D1 | 461 | t0 | 2016Q2 | 57 | False | False | warm-up: 57 closed bars, W = 461 |
+| E200-D1 | 461 | t0 | 2016Q3 | 121 | False | False | warm-up: 121 closed bars, W = 461 |
+| E200-D1 | 461 | t0 | 2016Q4 | 187 | False | False | warm-up: 187 closed bars, W = 461 |
+| E200-D1 | 461 | t1 | T1-stub | 732 | True | True |  |
+| E200-D1 | 461 | t1 | 2019Q1 | 766 | True | True |  |
+| E200-D1 | 461 | t1 | 2019Q2 | 829 | True | True |  |
+| E200-D1 | 461 | t1 | 2019Q3 | 893 | True | True |  |
+| E200-D1 | 461 | t1 | 2019Q4 | 959 | True | True |  |
+| E200-D1 | 461 | t1 | 2020Q1 | 1024 | True | True |  |
+| E200-D1 | 461 | t1 | 2020Q2 | 1088 | True | True |  |
+| E200-D1 | 461 | t1 | 2020Q3 | 1152 | True | True |  |
+| E200-D1 | 461 | t1 | 2020Q4 | 1218 | True | True |  |
+| E200-D1 | 461 | t2 | 2017Q1 | 251 | False | False | warm-up: 251 closed bars, W = 461 |
+| E200-D1 | 461 | t2 | 2017Q2 | 315 | False | False | warm-up: 315 closed bars, W = 461 |
+| E200-D1 | 461 | t2 | 2017Q3 | 379 | False | False | warm-up: 379 closed bars, W = 461 |
+| E200-D1 | 461 | t2 | 2017Q4 | 444 | False | False | warm-up: 444 closed bars, W = 461 |
+| E200-D1 | 461 | t2 | 2018Q1 | 508 | True | True |  |
+| E200-D1 | 461 | t2 | 2018Q2 | 571 | True | True |  |
+| E200-D1 | 461 | t2 | 2018Q3 | 636 | True | True |  |
+| E200-D1 | 461 | t2 | T2-stub | 701 | True | True |  |
+| ADX20-H1 | 90 | t0 | 2016Q2 | 1324 | True | True |  |
+| ADX20-H1 | 90 | t0 | 2016Q3 | 2775 | True | True |  |
+| ADX20-H1 | 90 | t0 | 2016Q4 | 4283 | True | True |  |
+| ADX20-H1 | 90 | t1 | T1-stub | 16801 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2019Q1 | 17564 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2019Q2 | 19005 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2019Q3 | 20471 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2019Q4 | 21981 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2020Q1 | 23452 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2020Q2 | 24915 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2020Q3 | 26383 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2020Q4 | 27893 | True | True |  |
+| ADX20-H1 | 90 | t2 | 2017Q1 | 5766 | True | True |  |
+| ADX20-H1 | 90 | t2 | 2017Q2 | 7273 | True | True |  |
+| ADX20-H1 | 90 | t2 | 2017Q3 | 8760 | True | True |  |
+| ADX20-H1 | 90 | t2 | 2017Q4 | 10245 | True | True |  |
+| ADX20-H1 | 90 | t2 | 2018Q1 | 11702 | True | True |  |
+| ADX20-H1 | 90 | t2 | 2018Q2 | 13136 | True | True |  |
+| ADX20-H1 | 90 | t2 | 2018Q3 | 14615 | True | True |  |
+| ADX20-H1 | 90 | t2 | T2-stub | 16092 | True | True |  |
+| ADX20-H4 | 90 | t0 | 2016Q2 | 350 | True | True |  |
+| ADX20-H4 | 90 | t0 | 2016Q3 | 742 | True | True |  |
+| ADX20-H4 | 90 | t0 | 2016Q4 | 1150 | True | True |  |
+| ADX20-H4 | 90 | t1 | T1-stub | 4523 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2019Q1 | 4731 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2019Q2 | 5122 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2019Q3 | 5518 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2019Q4 | 5927 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2020Q1 | 6326 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2020Q2 | 6723 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2020Q3 | 7120 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2020Q4 | 7528 | True | True |  |
+| ADX20-H4 | 90 | t2 | 2017Q1 | 1545 | True | True |  |
+| ADX20-H4 | 90 | t2 | 2017Q2 | 1940 | True | True |  |
+| ADX20-H4 | 90 | t2 | 2017Q3 | 2339 | True | True |  |
+| ADX20-H4 | 90 | t2 | 2017Q4 | 2741 | True | True |  |
+| ADX20-H4 | 90 | t2 | 2018Q1 | 3135 | True | True |  |
+| ADX20-H4 | 90 | t2 | 2018Q2 | 3525 | True | True |  |
+| ADX20-H4 | 90 | t2 | 2018Q3 | 3928 | True | True |  |
+| ADX20-H4 | 90 | t2 | T2-stub | 4332 | True | True |  |
+| ADX20-D1 | 90 | t0 | 2016Q2 | 57 | False | False | warm-up: 57 closed bars, W = 90 |
+| ADX20-D1 | 90 | t0 | 2016Q3 | 121 | True | True |  |
+| ADX20-D1 | 90 | t0 | 2016Q4 | 187 | True | True |  |
+| ADX20-D1 | 90 | t1 | T1-stub | 732 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2019Q1 | 766 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2019Q2 | 829 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2019Q3 | 893 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2019Q4 | 959 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2020Q1 | 1024 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2020Q2 | 1088 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2020Q3 | 1152 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2020Q4 | 1218 | True | True |  |
+| ADX20-D1 | 90 | t2 | 2017Q1 | 251 | True | True |  |
+| ADX20-D1 | 90 | t2 | 2017Q2 | 315 | True | True |  |
+| ADX20-D1 | 90 | t2 | 2017Q3 | 379 | True | True |  |
+| ADX20-D1 | 90 | t2 | 2017Q4 | 444 | True | True |  |
+| ADX20-D1 | 90 | t2 | 2018Q1 | 508 | True | True |  |
+| ADX20-D1 | 90 | t2 | 2018Q2 | 571 | True | True |  |
+| ADX20-D1 | 90 | t2 | 2018Q3 | 636 | True | True |  |
+| ADX20-D1 | 90 | t2 | T2-stub | 701 | True | True |  |
+| DE50-D1 | 116 | t0 | 2016Q2 | 57 | False | False | warm-up: 57 closed bars, W = 116 |
+| DE50-D1 | 116 | t0 | 2016Q3 | 121 | True | True |  |
+| DE50-D1 | 116 | t0 | 2016Q4 | 187 | True | True |  |
+| DE50-D1 | 116 | t1 | T1-stub | 732 | True | True |  |
+| DE50-D1 | 116 | t1 | 2019Q1 | 766 | True | True |  |
+| DE50-D1 | 116 | t1 | 2019Q2 | 829 | True | True |  |
+| DE50-D1 | 116 | t1 | 2019Q3 | 893 | True | True |  |
+| DE50-D1 | 116 | t1 | 2019Q4 | 959 | True | True |  |
+| DE50-D1 | 116 | t1 | 2020Q1 | 1024 | True | True |  |
+| DE50-D1 | 116 | t1 | 2020Q2 | 1088 | True | True |  |
+| DE50-D1 | 116 | t1 | 2020Q3 | 1152 | True | True |  |
+| DE50-D1 | 116 | t1 | 2020Q4 | 1218 | True | True |  |
+| DE50-D1 | 116 | t2 | 2017Q1 | 251 | True | True |  |
+| DE50-D1 | 116 | t2 | 2017Q2 | 315 | True | True |  |
+| DE50-D1 | 116 | t2 | 2017Q3 | 379 | True | True |  |
+| DE50-D1 | 116 | t2 | 2017Q4 | 444 | True | True |  |
+| DE50-D1 | 116 | t2 | 2018Q1 | 508 | True | True |  |
+| DE50-D1 | 116 | t2 | 2018Q2 | 571 | True | True |  |
+| DE50-D1 | 116 | t2 | 2018Q3 | 636 | True | True |  |
+| DE50-D1 | 116 | t2 | T2-stub | 701 | True | True |  |
+| SLOPE100-D1 | 104 | t0 | 2016Q2 | 57 | False | False | warm-up: 57 closed bars, W = 104 |
+| SLOPE100-D1 | 104 | t0 | 2016Q3 | 121 | True | True |  |
+| SLOPE100-D1 | 104 | t0 | 2016Q4 | 187 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | T1-stub | 732 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | 2019Q1 | 766 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | 2019Q2 | 829 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | 2019Q3 | 893 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | 2019Q4 | 959 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | 2020Q1 | 1024 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | 2020Q2 | 1088 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | 2020Q3 | 1152 | True | True |  |
+| SLOPE100-D1 | 104 | t1 | 2020Q4 | 1218 | True | True |  |
+| SLOPE100-D1 | 104 | t2 | 2017Q1 | 251 | True | True |  |
+| SLOPE100-D1 | 104 | t2 | 2017Q2 | 315 | True | True |  |
+| SLOPE100-D1 | 104 | t2 | 2017Q3 | 379 | True | True |  |
+| SLOPE100-D1 | 104 | t2 | 2017Q4 | 444 | True | True |  |
+| SLOPE100-D1 | 104 | t2 | 2018Q1 | 508 | True | True |  |
+| SLOPE100-D1 | 104 | t2 | 2018Q2 | 571 | True | True |  |
+| SLOPE100-D1 | 104 | t2 | 2018Q3 | 636 | True | True |  |
+| SLOPE100-D1 | 104 | t2 | T2-stub | 701 | True | True |  |
+| MSD-D1 | 0 | t0 | 2016Q2 | 57 | False | False | warm-up: not ready at the period's start |
+| MSD-D1 | 0 | t0 | 2016Q3 | 121 | False | False | warm-up: not ready at the period's start |
+| MSD-D1 | 0 | t0 | 2016Q4 | 187 | False | False | warm-up: not ready at the period's start |
+| MSD-D1 | 0 | t1 | T1-stub | 732 | True | True |  |
+| MSD-D1 | 0 | t1 | 2019Q1 | 766 | True | True |  |
+| MSD-D1 | 0 | t1 | 2019Q2 | 829 | True | True |  |
+| MSD-D1 | 0 | t1 | 2019Q3 | 893 | True | True |  |
+| MSD-D1 | 0 | t1 | 2019Q4 | 959 | True | True |  |
+| MSD-D1 | 0 | t1 | 2020Q1 | 1024 | True | True |  |
+| MSD-D1 | 0 | t1 | 2020Q2 | 1088 | True | True |  |
+| MSD-D1 | 0 | t1 | 2020Q3 | 1152 | True | True |  |
+| MSD-D1 | 0 | t1 | 2020Q4 | 1218 | True | True |  |
+| MSD-D1 | 0 | t2 | 2017Q1 | 251 | False | False | warm-up: not ready at the period's start; warm-up: a merge check fails |
+| MSD-D1 | 0 | t2 | 2017Q2 | 315 | True | False | warm-up: a merge check fails |
+| MSD-D1 | 0 | t2 | 2017Q3 | 379 | True | False | warm-up: a merge check fails |
+| MSD-D1 | 0 | t2 | 2017Q4 | 444 | True | False | warm-up: a merge check fails |
+| MSD-D1 | 0 | t2 | 2018Q1 | 508 | True | False | warm-up: a merge check fails |
+| MSD-D1 | 0 | t2 | 2018Q2 | 571 | True | False | warm-up: a merge check fails |
+| MSD-D1 | 0 | t2 | 2018Q3 | 636 | True | True |  |
+| MSD-D1 | 0 | t2 | T2-stub | 701 | True | True |  |
 <!-- /bot_filters2:warmup-XAUUSDm -->
 
 BTC:
 
 <!-- bot_filters2:warmup-BTCUSDm -->
-(not run yet)
+Closed bars at each period's start (per timeframe):
+
+| tf | window | period | start | closed bars at the start |
+|---|---|---|---|---|
+| H1 | t0 | 2018Q2 | 2018-04-01 | 2131 |
+| H1 | t0 | 2018Q3 | 2018-07-01 | 4310 |
+| H1 | t0 | T0-stub | 2018-10-01 | 6518 |
+| H1 | t1 | T1-stub | 2018-11-13 | 7545 |
+| H1 | t1 | 2019Q1 | 2019-01-01 | 8721 |
+| H1 | t1 | 2019Q2 | 2019-04-01 | 10881 |
+| H1 | t1 | 2019Q3 | 2019-07-01 | 13065 |
+| H1 | t1 | 2019Q4 | 2019-10-01 | 15273 |
+| H1 | t1 | 2020Q1 | 2020-01-01 | 17481 |
+| H1 | t1 | 2020Q2 | 2020-04-01 | 19664 |
+| H1 | t1 | 2020Q3 | 2020-07-01 | 21843 |
+| H1 | t1 | 2020Q4 | 2020-10-01 | 24051 |
+| H4 | t0 | 2018Q2 | 2018-04-01 | 540 |
+| H4 | t0 | 2018Q3 | 2018-07-01 | 1086 |
+| H4 | t0 | T0-stub | 2018-10-01 | 1638 |
+| H4 | t1 | T1-stub | 2018-11-13 | 1895 |
+| H4 | t1 | 2019Q1 | 2019-01-01 | 2189 |
+| H4 | t1 | 2019Q2 | 2019-04-01 | 2729 |
+| H4 | t1 | 2019Q3 | 2019-07-01 | 3275 |
+| H4 | t1 | 2019Q4 | 2019-10-01 | 3827 |
+| H4 | t1 | 2020Q1 | 2020-01-01 | 4379 |
+| H4 | t1 | 2020Q2 | 2020-04-01 | 4925 |
+| H4 | t1 | 2020Q3 | 2020-07-01 | 5470 |
+| H4 | t1 | 2020Q4 | 2020-10-01 | 6022 |
+| D1 | t0 | 2018Q2 | 2018-04-01 | 90 |
+| D1 | t0 | 2018Q3 | 2018-07-01 | 181 |
+| D1 | t0 | T0-stub | 2018-10-01 | 273 |
+| D1 | t1 | T1-stub | 2018-11-13 | 316 |
+| D1 | t1 | 2019Q1 | 2019-01-01 | 365 |
+| D1 | t1 | 2019Q2 | 2019-04-01 | 455 |
+| D1 | t1 | 2019Q3 | 2019-07-01 | 546 |
+| D1 | t1 | 2019Q4 | 2019-10-01 | 638 |
+| D1 | t1 | 2020Q1 | 2020-01-01 | 730 |
+| D1 | t1 | 2020Q2 | 2020-04-01 | 821 |
+| D1 | t1 | 2020Q3 | 2020-07-01 | 912 |
+| D1 | t1 | 2020Q4 | 2020-10-01 | 1004 |
+
+Merge checks (pass or fail, merge bars; no value):
+
+(none)
+
+Examinability per item and period:
+
+| item | W | window | period | bars | formula | examinable | reason |
+|---|---|---|---|---|---|---|---|
+| PSX-H1 | 127 | t0 | 2018Q2 | 2131 | True | True |  |
+| PSX-H1 | 127 | t0 | 2018Q3 | 4310 | True | True |  |
+| PSX-H1 | 127 | t0 | T0-stub | 6518 | True | True |  |
+| PSX-H1 | 127 | t1 | T1-stub | 7545 | True | True |  |
+| PSX-H1 | 127 | t1 | 2019Q1 | 8721 | True | True |  |
+| PSX-H1 | 127 | t1 | 2019Q2 | 10881 | True | True |  |
+| PSX-H1 | 127 | t1 | 2019Q3 | 13065 | True | True |  |
+| PSX-H1 | 127 | t1 | 2019Q4 | 15273 | True | True |  |
+| PSX-H1 | 127 | t1 | 2020Q1 | 17481 | True | True |  |
+| PSX-H1 | 127 | t1 | 2020Q2 | 19664 | True | True |  |
+| PSX-H1 | 127 | t1 | 2020Q3 | 21843 | True | True |  |
+| PSX-H1 | 127 | t1 | 2020Q4 | 24051 | True | True |  |
+| PSX-H4 | 205 | t0 | 2018Q2 | 540 | True | True |  |
+| PSX-H4 | 205 | t0 | 2018Q3 | 1086 | True | True |  |
+| PSX-H4 | 205 | t0 | T0-stub | 1638 | True | True |  |
+| PSX-H4 | 205 | t1 | T1-stub | 1895 | True | True |  |
+| PSX-H4 | 205 | t1 | 2019Q1 | 2189 | True | True |  |
+| PSX-H4 | 205 | t1 | 2019Q2 | 2729 | True | True |  |
+| PSX-H4 | 205 | t1 | 2019Q3 | 3275 | True | True |  |
+| PSX-H4 | 205 | t1 | 2019Q4 | 3827 | True | True |  |
+| PSX-H4 | 205 | t1 | 2020Q1 | 4379 | True | True |  |
+| PSX-H4 | 205 | t1 | 2020Q2 | 4925 | True | True |  |
+| PSX-H4 | 205 | t1 | 2020Q3 | 5470 | True | True |  |
+| PSX-H4 | 205 | t1 | 2020Q4 | 6022 | True | True |  |
+| PSX-D1 | 205 | t0 | 2018Q2 | 90 | False | False | warm-up: 90 closed bars, W = 205 |
+| PSX-D1 | 205 | t0 | 2018Q3 | 181 | False | False | warm-up: 181 closed bars, W = 205 |
+| PSX-D1 | 205 | t0 | T0-stub | 273 | True | True |  |
+| PSX-D1 | 205 | t1 | T1-stub | 316 | True | True |  |
+| PSX-D1 | 205 | t1 | 2019Q1 | 365 | True | True |  |
+| PSX-D1 | 205 | t1 | 2019Q2 | 455 | True | True |  |
+| PSX-D1 | 205 | t1 | 2019Q3 | 546 | True | True |  |
+| PSX-D1 | 205 | t1 | 2019Q4 | 638 | True | True |  |
+| PSX-D1 | 205 | t1 | 2020Q1 | 730 | True | True |  |
+| PSX-D1 | 205 | t1 | 2020Q2 | 821 | True | True |  |
+| PSX-D1 | 205 | t1 | 2020Q3 | 912 | True | True |  |
+| PSX-D1 | 205 | t1 | 2020Q4 | 1004 | True | True |  |
+| E200-H1 | 461 | t0 | 2018Q2 | 2131 | True | True |  |
+| E200-H1 | 461 | t0 | 2018Q3 | 4310 | True | True |  |
+| E200-H1 | 461 | t0 | T0-stub | 6518 | True | True |  |
+| E200-H1 | 461 | t1 | T1-stub | 7545 | True | True |  |
+| E200-H1 | 461 | t1 | 2019Q1 | 8721 | True | True |  |
+| E200-H1 | 461 | t1 | 2019Q2 | 10881 | True | True |  |
+| E200-H1 | 461 | t1 | 2019Q3 | 13065 | True | True |  |
+| E200-H1 | 461 | t1 | 2019Q4 | 15273 | True | True |  |
+| E200-H1 | 461 | t1 | 2020Q1 | 17481 | True | True |  |
+| E200-H1 | 461 | t1 | 2020Q2 | 19664 | True | True |  |
+| E200-H1 | 461 | t1 | 2020Q3 | 21843 | True | True |  |
+| E200-H1 | 461 | t1 | 2020Q4 | 24051 | True | True |  |
+| E200-H4 | 461 | t0 | 2018Q2 | 540 | True | True |  |
+| E200-H4 | 461 | t0 | 2018Q3 | 1086 | True | True |  |
+| E200-H4 | 461 | t0 | T0-stub | 1638 | True | True |  |
+| E200-H4 | 461 | t1 | T1-stub | 1895 | True | True |  |
+| E200-H4 | 461 | t1 | 2019Q1 | 2189 | True | True |  |
+| E200-H4 | 461 | t1 | 2019Q2 | 2729 | True | True |  |
+| E200-H4 | 461 | t1 | 2019Q3 | 3275 | True | True |  |
+| E200-H4 | 461 | t1 | 2019Q4 | 3827 | True | True |  |
+| E200-H4 | 461 | t1 | 2020Q1 | 4379 | True | True |  |
+| E200-H4 | 461 | t1 | 2020Q2 | 4925 | True | True |  |
+| E200-H4 | 461 | t1 | 2020Q3 | 5470 | True | True |  |
+| E200-H4 | 461 | t1 | 2020Q4 | 6022 | True | True |  |
+| E200-D1 | 461 | t0 | 2018Q2 | 90 | False | False | warm-up: 90 closed bars, W = 461 |
+| E200-D1 | 461 | t0 | 2018Q3 | 181 | False | False | warm-up: 181 closed bars, W = 461 |
+| E200-D1 | 461 | t0 | T0-stub | 273 | False | False | warm-up: 273 closed bars, W = 461 |
+| E200-D1 | 461 | t1 | T1-stub | 316 | False | False | warm-up: 316 closed bars, W = 461 |
+| E200-D1 | 461 | t1 | 2019Q1 | 365 | False | False | warm-up: 365 closed bars, W = 461 |
+| E200-D1 | 461 | t1 | 2019Q2 | 455 | False | False | warm-up: 455 closed bars, W = 461 |
+| E200-D1 | 461 | t1 | 2019Q3 | 546 | True | True |  |
+| E200-D1 | 461 | t1 | 2019Q4 | 638 | True | True |  |
+| E200-D1 | 461 | t1 | 2020Q1 | 730 | True | True |  |
+| E200-D1 | 461 | t1 | 2020Q2 | 821 | True | True |  |
+| E200-D1 | 461 | t1 | 2020Q3 | 912 | True | True |  |
+| E200-D1 | 461 | t1 | 2020Q4 | 1004 | True | True |  |
+| ADX20-H1 | 90 | t0 | 2018Q2 | 2131 | True | True |  |
+| ADX20-H1 | 90 | t0 | 2018Q3 | 4310 | True | True |  |
+| ADX20-H1 | 90 | t0 | T0-stub | 6518 | True | True |  |
+| ADX20-H1 | 90 | t1 | T1-stub | 7545 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2019Q1 | 8721 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2019Q2 | 10881 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2019Q3 | 13065 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2019Q4 | 15273 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2020Q1 | 17481 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2020Q2 | 19664 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2020Q3 | 21843 | True | True |  |
+| ADX20-H1 | 90 | t1 | 2020Q4 | 24051 | True | True |  |
+| ADX20-H4 | 90 | t0 | 2018Q2 | 540 | True | True |  |
+| ADX20-H4 | 90 | t0 | 2018Q3 | 1086 | True | True |  |
+| ADX20-H4 | 90 | t0 | T0-stub | 1638 | True | True |  |
+| ADX20-H4 | 90 | t1 | T1-stub | 1895 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2019Q1 | 2189 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2019Q2 | 2729 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2019Q3 | 3275 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2019Q4 | 3827 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2020Q1 | 4379 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2020Q2 | 4925 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2020Q3 | 5470 | True | True |  |
+| ADX20-H4 | 90 | t1 | 2020Q4 | 6022 | True | True |  |
+| ADX20-D1 | 90 | t0 | 2018Q2 | 90 | True | True |  |
+| ADX20-D1 | 90 | t0 | 2018Q3 | 181 | True | True |  |
+| ADX20-D1 | 90 | t0 | T0-stub | 273 | True | True |  |
+| ADX20-D1 | 90 | t1 | T1-stub | 316 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2019Q1 | 365 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2019Q2 | 455 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2019Q3 | 546 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2019Q4 | 638 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2020Q1 | 730 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2020Q2 | 821 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2020Q3 | 912 | True | True |  |
+| ADX20-D1 | 90 | t1 | 2020Q4 | 1004 | True | True |  |
+| DE50-D1 | 116 | t0 | 2018Q2 | 90 | False | False | warm-up: 90 closed bars, W = 116 |
+| DE50-D1 | 116 | t0 | 2018Q3 | 181 | True | True |  |
+| DE50-D1 | 116 | t0 | T0-stub | 273 | True | True |  |
+| DE50-D1 | 116 | t1 | T1-stub | 316 | True | True |  |
+| DE50-D1 | 116 | t1 | 2019Q1 | 365 | True | True |  |
+| DE50-D1 | 116 | t1 | 2019Q2 | 455 | True | True |  |
+| DE50-D1 | 116 | t1 | 2019Q3 | 546 | True | True |  |
+| DE50-D1 | 116 | t1 | 2019Q4 | 638 | True | True |  |
+| DE50-D1 | 116 | t1 | 2020Q1 | 730 | True | True |  |
+| DE50-D1 | 116 | t1 | 2020Q2 | 821 | True | True |  |
+| DE50-D1 | 116 | t1 | 2020Q3 | 912 | True | True |  |
+| DE50-D1 | 116 | t1 | 2020Q4 | 1004 | True | True |  |
 <!-- /bot_filters2:warmup-BTCUSDm -->
 
 ## 5. The eligible set per base and window (PREREG 4.5)
@@ -187,7 +734,92 @@ listed as "not chosen by 3.3" in `FINALISTS.md`, never ranked, and still counted
 reruns a stale confirmation row of a former candidate.
 
 <!-- bot_filters2:eligible -->
-(not run yet)
+Against the plan's expected sets (4.5; a difference is logged in DEVIATIONS.md):
+
+| base | singles_fixed | eligible | expected | missing_from_expected | beyond_expected | conditional_eligible | exits_not_eligible |
+|---|---|---|---|---|---|---|---|
+| xau_v3lite | 10 | 8 | 7 | - | - | DE50-D1 | - |
+| xau_top1 | 10 | 8 | 7 | - | - | DE50-D1 | - |
+| xau_top2 | 10 | 8 | 7 | - | - | DE50-D1 | - |
+| xau_top2_s100 | 10 | 8 | 7 | - | - | DE50-D1 | - |
+| xau_top2_msd | 10 | 8 | 7 | - | - | DE50-D1 | - |
+| btc_top2 | 10 | 8 | 8 | - | - | - | - |
+| btc_turtle | 10 | 8 | 8 | - | - | - | - |
+
+Per base and filter:
+
+| base | vid | eligible | info_only | t0_periods | t1_periods | t2_periods | reason | port_blobs |
+|---|---|---|---|---|---|---|---|---|
+| xau_v3lite | PSX-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_v3lite | PSX-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_v3lite | PSX-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_v3lite | E200-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_v3lite | E200-H4 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_v3lite | E200-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_v3lite | ADX20-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_v3lite | ADX20-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_v3lite | ADX20-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_v3lite | DE50-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top1 | PSX-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top1 | PSX-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top1 | PSX-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_top1 | E200-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top1 | E200-H4 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top1 | E200-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_top1 | ADX20-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top1 | ADX20-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top1 | ADX20-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top1 | DE50-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2 | PSX-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2 | PSX-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2 | PSX-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_top2 | E200-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2 | E200-H4 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2 | E200-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_top2 | ADX20-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2 | ADX20-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2 | ADX20-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2 | DE50-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_s100 | PSX-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_s100 | PSX-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_s100 | PSX-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_top2_s100 | E200-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_s100 | E200-H4 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_s100 | E200-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_top2_s100 | ADX20-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_s100 | ADX20-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_s100 | ADX20-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_s100 | DE50-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_msd | PSX-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_msd | PSX-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_msd | PSX-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_top2_msd | E200-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_msd | E200-H4 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_msd | E200-D1 | False | False |  | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2018Q1;2018Q2;2018Q3;T2-stub | not examinable on T0 |  |
+| xau_top2_msd | ADX20-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_msd | ADX20-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_msd | ADX20-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| xau_top2_msd | DE50-D1 | True | False | 2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  |  |
+| btc_top2 | PSX-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_top2 | PSX-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_top2 | PSX-D1 | False | False | T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | not examinable on T0 |  |
+| btc_top2 | E200-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_top2 | E200-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_top2 | E200-D1 | False | False |  | 2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | not examinable on T0 |  |
+| btc_top2 | ADX20-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_top2 | ADX20-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_top2 | ADX20-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_top2 | DE50-D1 | True | False | 2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_turtle | PSX-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_turtle | PSX-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_turtle | PSX-D1 | False | False | T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | not examinable on T0 |  |
+| btc_turtle | E200-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_turtle | E200-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_turtle | E200-D1 | False | False |  | 2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | not examinable on T0 |  |
+| btc_turtle | ADX20-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_turtle | ADX20-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_turtle | ADX20-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
+| btc_turtle | DE50-D1 | True | False | 2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  |  |
 <!-- /bot_filters2:eligible -->
 
 ## 6. The bases recomputed (PREREG 5)

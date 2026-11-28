@@ -1,0 +1,4 @@
+symbol,base,published_final,published_trades,base_final,base_trades,base_dd,allow_final,allow_trades,fills_identical,equals_published,dev_accounts
+XAUUSDm,xau_v3lite,10747.58,517,10747.58,517,30.581,10747.58,517,True,True,24
+XAUUSDm,xau_top1,12433.38,783,12433.38,783,31.508,12433.38,783,True,True,24
+XAUUSDm,xau_top2,8879.85,814,8879.85,814,15.302,8879.85,814,True,True,24
