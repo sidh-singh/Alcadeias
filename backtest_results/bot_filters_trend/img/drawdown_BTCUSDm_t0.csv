@@ -1,0 +1,5 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+panel,bot_filters_trend:btc_turtle|PSX-H1&SMB-H4,Turtle System 2 + bot votes + 1H Precision Sniper trend state and 4H Smart Money Breakout last break,featured,finalist,Turtle,,1982.19,1982.19,-1.4349,2.7957,M1,-0.513252,-2.6840,2018-07-31,-2.6840,
+panel,bot_filters_trend:btc_turtle|SMB-H4&ADX20-H4,Turtle System 2 + bot votes + 4H Smart Money Breakout last break and 4H ADX above 20,featured,finalist,Turtle,,1982.19,1982.19,-1.4349,2.7957,M1,-0.513252,-2.6840,2018-07-31,-2.6840,
+panel,bot_filters_trend:btc_top2|BASE,"Top 2 (base, no added filter)",base,base,Top 1-3 (optimiser v4),,1994.65,1994.65,-0.4320,0.8910,second,-0.484848,-0.8125,2018-06-11,-0.8125,
+panel,bot_filters_trend:btc_turtle|BASE,"Turtle System 2 + bot votes (base, no added filter)",base,base,Turtle,,1982.19,1982.19,-1.4349,2.7957,M1,-0.513252,-2.6840,2018-07-31,-2.6840,

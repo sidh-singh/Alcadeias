@@ -1,0 +1,7 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+bar,bot_filters_trend:btc_turtle|BASE,"Turtle System 2 + bot votes (base, no added filter)",best,base,Turtle,,3039.45,,52.0161,22.4026,M1,2.321878,,2.321878,,"best of the family, in hindsight"
+bar,bot_filters_trend:btc_top2|BASE,"Top 2 (base, no added filter)",best,base,Top 1-3 (optimiser v4),,2118.91,,5.9499,13.1032,tick,0.454080,,0.454080,,"best of the family, in hindsight"
+reference,bot_filters_trend:btc_turtle|BASE,"Turtle System 2 + bot votes (base, no added filter)",base,base,Turtle,,3039.45,3039.45,52.0161,22.4026,M1,2.321878,,2.321878,,
+reference,final10:BTCUSDm|Turtle [alt] + bot votes,Turtle System 2 + bot votes,design,design,Turtle,,3039.45,3039.45,52.0161,22.4026,M1,2.321878,,2.321878,,
+reference,benchmarks:BTCUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,,1697.09,1697.09,-15.1551,22.8697,M1,-0.662672,,-0.662672,,
+reference,benchmarks:BTCUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,,1404.03,1404.03,-29.8157,44.5019,M1,-0.669987,,-0.669987,,

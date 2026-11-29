@@ -1834,11 +1834,29 @@ def _label_rows(spans: Sequence[Tuple[float, float, float]], gap: float = 24.0) 
     """Rows (0 nearest the plot) for labels set above a plot, each (x0, x1, x of its line) in px, in priority order:
     labels in one row stay ``gap`` px apart, and a label that spans another label's line sits above that label, so the
     line's connector, which rises to its own label, never crosses it. Where two labels span each other's lines, only
-    the later is lifted (one connector then crosses)."""
+    the later is lifted (one connector then crosses). Longer cycles (a spans b's line, b spans c's, c spans a's) are
+    broken the same way: the liftings of a later label come first, and a lifting that would close a cycle is dropped
+    (its connector then crosses), so the rows stay finite."""
     n = len(spans)
     covers = {(i, j) for i in range(n) for j in range(n)
               if i != j and spans[i][0] - 4.0 <= spans[j][2] <= spans[i][1] + 4.0}
-    covers -= {(i, j) for i, j in covers if (j, i) in covers and i < j}
+    kept: set = set()
+
+    def reaches(a: int, b: int) -> bool:          # a path a -> ... -> b among the liftings kept so far
+        todo, seen = [a], set()
+        while todo:
+            x = todo.pop()
+            if x == b:
+                return True
+            if x not in seen:
+                seen.add(x)
+                todo += [y for u, y in kept if u == x]
+        return False
+
+    for i, j in sorted(covers, key=lambda e: (e[0] < e[1], e)):   # a later label lifted first (i > j)
+        if not reaches(j, i):
+            kept.add((i, j))
+    covers = kept
     rows = [0] * n
     for _ in range(4 * n + 4):
         changed = False

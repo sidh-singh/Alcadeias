@@ -1,0 +1,10 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+point,tradeiq_supertrend:BTCUSDm|1D|PS|SNP-X|LS|F0|X0|S2,SNP-X 1D LS F0 X0 S2,row,variant,PS,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:BTCUSDm|1H|RMI|RMI|LO|F2-4H|X0|S2,RMI 1H LO F2-4H X0 S2,row,variant,RMI,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:BTCUSDm|4H|AT|AT|LS|E200|XT2|S2,AT 4H LS E200 XT2 S2,row,variant,AT,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:BTCUSDm|4H|COMBO|SMB|LO|F0|XAT|S2,SMB 4H LO F0 XAT S2 (COMBO),row,variant,COMBO,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:BTCUSDm|4H|SMB|SMB|LO|E200|X0|S2,SMB 4H LO E200 X0 S2,row,variant,SMB,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:BTCUSDm|4H|ST|ST|LS|D50|X0|S2,ST 4H LS D50 X0 S2,row,variant,ST,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:BTCUSDm|4H|VST|VS-T|LS|STH|X0|S2,VS-T 4H LS STH X0 S2,row,variant,VST,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:BTCUSDm|4H|PMAX|PMAX|LS|F0|XT2|S2,PMAX 4H LS F0 XT2 S2,featured,finalist,PMAX,,2000.00,2000.00,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:BTCUSDm|4H|PPST|PP|LS|E200|XT3|S2,PP 4H LS E200 XT3 S2,featured,finalist,PPST,,2000.00,2000.00,0.0000,0.0000,M1,,,0.0000,0.0000,

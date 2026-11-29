@@ -1,0 +1,5 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+line,bot_filters_trend:xau_top1|ST-H4,Top 1 + 4H Supertrend direction,featured,finalist,Top 1-3 (optimiser v4),dashed,2133.56,2133.56,8.9654,5.8410,second,1.534908,,2016-12-30,2133.56,end printed
+line,bot_filters_trend:xau_top1|PPST-H1,Top 1 + 1H Pivot Point SuperTrend trend,featured,finalist,Top 1-3 (optimiser v4),long dash,1948.26,1948.26,-3.4213,9.0160,second,-0.379470,,2016-12-30,1948.26,end printed
+line,bot_filters_trend:xau_top2_s100|SMB-D1,Top 2 + daily MA100 slope + daily Smart Money Breakout last break,featured,finalist,Top 1-3 (optimiser v4),dotted,1950.09,1950.09,-3.3008,6.3442,second,-0.520286,,2016-12-30,1950.09,
+line,bot_filters_trend:xau_top2|SMB-D1,Top 2 + daily Smart Money Breakout last break,featured,finalist,Top 1-3 (optimiser v4),dash-dot,1898.36,1898.36,-6.6929,7.8468,second,-0.852946,,2016-12-30,1898.36,end printed

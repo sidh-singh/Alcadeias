@@ -1,0 +1,2 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+panel,tradeiq_supertrend:XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB 4H LO ADX20 XT2 S2,featured,finalist,SMB,,1903.79,1903.79,-6.3383,6.1412,M1,-1.032095,-5.7464,2016-11-09,-5.7464,

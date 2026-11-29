@@ -1,0 +1,11 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+panel,bot_filters_trend:xau_top1|ST-H4,Top 1 + 4H Supertrend direction,featured,finalist,Top 1-3 (optimiser v4),,7500.10,7505.85,275.3447,32.8949,tick,8.370437,-27.6800,2026-11-12,-27.6800,
+panel,bot_filters_trend:xau_top1|PPST-H1,Top 1 + 1H Pivot Point SuperTrend trend,featured,finalist,Top 1-3 (optimiser v4),,6730.14,6749.21,236.7865,32.3809,tick,7.312536,-21.8057,2026-02-13,-21.8057,
+panel,bot_filters_trend:xau_top2|PPST-D1&RMI-D1,Top 2 + daily Pivot Point SuperTrend trend and daily RMI Trend Sniper state,featured,finalist,Top 1-3 (optimiser v4),,3539.34,3539.58,77.0359,14.5241,tick,5.304005,-12.8044,2026-04-27,-12.8044,
+panel,bot_filters_trend:xau_top2_s100|SMB-D1,Top 2 + daily MA100 slope + daily Smart Money Breakout last break,featured,finalist,Top 1-3 (optimiser v4),,3302.12,3303.67,65.1627,23.5884,tick,2.762489,-25.1152,2026-08-26,-25.1152,max DD and curve from different runs (another run)
+panel,bot_filters_trend:xau_top2|SMB-D1,Top 2 + daily Smart Money Breakout last break,featured,finalist,Top 1-3 (optimiser v4),,3302.12,3303.67,65.1627,23.5884,tick,2.762489,-25.1152,2026-08-26,-25.1152,max DD and curve from different runs (another run)
+panel,final10:XAUUSDm|Top 1,Top 1,design,design,Top 1-3 (optimiser v4),,4165.07,4179.18,108.3582,41.8900,tick,2.586732,-37.4833,2026-02-13,-37.4833,
+panel,final10:XAUUSDm|Top 2,Top 2,design,design,Top 1-3 (optimiser v4),,4017.87,4026.27,100.9895,17.3300,tick,5.827438,-15.3404,2026-04-27,-15.3404,
+panel,final10:XAUUSDm|V3-lite,V3-lite,design,design,V3-lite,,3655.80,3664.11,82.8655,45.2900,tick,1.829664,-36.6972,2026-02-05,-36.6972,
+panel,benchmarks:XAUUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,,1851.81,1851.81,-7.4143,31.1242,M1,-0.238217,-29.7014,2026-10-30,-29.7014,
+panel,benchmarks:XAUUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,,1689.45,1689.46,-15.5370,51.1718,M1,-0.303624,-49.2940,2026-10-30,-49.2940,

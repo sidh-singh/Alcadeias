@@ -1,0 +1,3 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+line,tradeiq_supertrend:BTCUSDm|4H|PMAX|PMAX|LS|F0|XT2|S2,PMAX 4H LS F0 XT2 S2,featured,finalist,PMAX,dashed,2023.77,2023.77,1.9279,0.4483,M1,4.300468,,2018-11-12,2023.77,end printed
+line,tradeiq_supertrend:BTCUSDm|4H|PPST|PP|LS|E200|XT3|S2,PP 4H LS E200 XT3 S2,featured,finalist,PPST,solid,1998.02,1998.02,-0.1600,0.7520,M1,-0.212766,,2018-11-12,1998.02,end printed

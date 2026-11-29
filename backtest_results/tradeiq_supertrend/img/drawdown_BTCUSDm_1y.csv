@@ -1,0 +1,7 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+panel,tradeiq_supertrend:BTCUSDm|4H|PPST|PP|LS|E200|XT3|S2,PP 4H LS E200 XT3 S2,featured,finalist,PPST,,2126.23,2126.23,6.3159,7.4093,M1,0.852429,-6.0867,2026-08-17,-6.0867,
+panel,tradeiq_supertrend:BTCUSDm|4H|PMAX|PMAX|LS|F0|XT2|S2,PMAX 4H LS F0 XT2 S2,featured,finalist,PMAX,,2093.21,2093.21,4.6637,6.4339,M1,0.724864,-5.6088,2025-12-17,-5.6088,
+panel,final10:BTCUSDm|Top 2,Top 2,design,design,Top 1-3 (optimiser v4),,2118.91,2125.41,5.9497,13.1000,tick,0.454176,-13.3379,2026-11-08,-13.3379,max DD and curve from different runs (8-timing median)
+panel,final10:BTCUSDm|Turtle [alt] + bot votes,Turtle System 2 + bot votes,design,design,Turtle,,3039.45,3039.45,52.0161,22.4026,M1,2.321878,-18.5448,2026-11-09,-18.5448,
+panel,benchmarks:BTCUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,,1404.03,1404.03,-29.8157,44.5019,M1,-0.669987,-42.4130,2026-06-30,-42.4130,
+panel,benchmarks:BTCUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,,1697.09,1697.09,-15.1551,22.8697,M1,-0.662672,-21.5570,2026-06-30,-21.5570,

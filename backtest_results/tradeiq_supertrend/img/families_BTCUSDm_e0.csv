@@ -1,0 +1,9 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+bar,tradeiq_supertrend:BTCUSDm|4H|PMAX|PMAX|LS|F0|XT2|S2,PMAX 4H LS F0 XT2 S2,best,finalist,PMAX,,2023.77,,1.9279,0.4483,M1,4.300468,,4.300468,,"best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|COMBO|SMB|LO|F0|XAT|S2,SMB 4H LO F0 XAT S2 (COMBO),best,variant,COMBO,,1998.97,,-0.0829,0.4781,M1,-0.173395,,-0.173395,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|PPST|PP|LS|E200|XT3|S2,PP 4H LS E200 XT3 S2,best,finalist,PPST,,1998.02,,-0.1600,0.7520,M1,-0.212766,,-0.212766,,"best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|1H|RMI|RMI|LO|F2-4H|X0|S2,RMI 1H LO F2-4H X0 S2,best,variant,RMI,,1996.87,,-0.2527,0.8907,M1,-0.283709,,-0.283709,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|SMB|SMB|LO|E200|X0|S2,SMB 4H LO E200 X0 S2,best,variant,SMB,,1995.15,,-0.3919,0.9497,M1,-0.412657,,-0.412657,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|VST|VS-T|LS|STH|X0|S2,VS-T 4H LS STH X0 S2,best,variant,VST,,1995.71,,-0.3461,0.4942,M1,-0.700324,,-0.700324,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|1D|PS|SNP-X|LS|F0|X0|S2,SNP-X 1D LS F0 X0 S2,best,variant,PS,,1970.37,,-2.3838,2.1493,M1,-1.109105,,-1.109105,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|AT|AT|LS|E200|XT2|S2,AT 4H LS E200 XT2 S2,best,variant,AT,,1985.60,,-1.1610,0.9682,M1,-1.199132,,-1.199132,,"not eligible (hollow)best of the family, in hindsight"

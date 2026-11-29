@@ -1,0 +1,5 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+line,tradeiq_supertrend:XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB 4H LO ADX20 XT2 S2,featured,finalist,SMB,dashed,2108.72,2108.72,2.5096,2.7407,M1,0.915678,,2020-12-31,2108.72,end printed
+line,tradeiq_supertrend:XAUUSDm|4H|ST|ST|LO|E200|XT3|S2,ST 4H LO E200 XT3 S2,featured,finalist,ST,dotted,1998.58,1998.57,-0.0334,7.8168,M1,-0.004273,,2020-12-31,1998.57,end printed
+line,tradeiq_supertrend:XAUUSDm|4H|AT|AT|LO|E200|XT2|S2,AT 4H LO E200 XT2 S2,featured,finalist,AT,solid,1940.74,1940.74,-1.3985,8.6567,M1,-0.161551,,2020-12-31,1940.74,end printed
+line,tradeiq_supertrend:XAUUSDm|4H|PS|SNP|LS|E200|XT2|S2,SNP 4H LS E200 XT2 S2,featured,champion,PS,dash-dot,1926.77,1926.77,-1.7317,7.6719,M1,-0.225720,,2020-12-31,1926.77,end printed

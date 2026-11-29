@@ -1,0 +1,10 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+line,bot_filters_trend:xau_top1|ST-H4,Top 1 + 4H Supertrend direction,featured,finalist,Top 1-3 (optimiser v4),dashed,7500.10,7505.85,275.3447,32.8949,tick,8.370437,,2026-11-12,7505.85,end printed
+line,bot_filters_trend:xau_top1|PPST-H1,Top 1 + 1H Pivot Point SuperTrend trend,featured,finalist,Top 1-3 (optimiser v4),long dash,6730.14,6749.21,236.7865,32.3809,tick,7.312536,,2026-11-12,6749.21,end printed
+line,bot_filters_trend:xau_top2|PPST-D1&RMI-D1,Top 2 + daily Pivot Point SuperTrend trend and daily RMI Trend Sniper state,featured,finalist,Top 1-3 (optimiser v4),solid,3539.34,3539.58,77.0359,14.5241,tick,5.304005,,2026-11-12,3539.58,
+line,bot_filters_trend:xau_top2_s100|SMB-D1,Top 2 + daily MA100 slope + daily Smart Money Breakout last break,featured,finalist,Top 1-3 (optimiser v4),dotted,3302.12,3303.67,65.1627,23.5884,tick,2.762489,,2026-11-12,3303.67,
+line,final10:XAUUSDm|Top 1,Top 1,design,design,Top 1-3 (optimiser v4),solid,4165.07,4179.18,108.3582,41.8900,tick,2.586732,,2026-11-12,4179.18,end printed
+line,final10:XAUUSDm|Top 2,Top 2,design,design,Top 1-3 (optimiser v4),dashed,4017.87,4026.27,100.9895,17.3300,tick,5.827438,,2026-11-12,4026.27,
+line,final10:XAUUSDm|V3-lite,V3-lite,design,design,V3-lite,dotted,3655.80,3664.11,82.8655,45.2900,tick,1.829664,,2026-11-12,3664.11,
+line,benchmarks:XAUUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,solid,1851.81,1851.81,-7.4143,31.1242,M1,-0.238217,,2026-11-12,1851.81,end printed
+line,benchmarks:XAUUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,dotted,1689.45,1689.46,-15.5370,51.1718,M1,-0.303624,,2026-11-12,1689.46,

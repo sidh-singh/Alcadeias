@@ -1,0 +1,10 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+point,tradeiq_supertrend:XAUUSDm|1D|RMI|RMI-ST|LS|F0|X0|S0,RMI-ST 1D LS F0 X0 S0,row,variant,RMI,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:XAUUSDm|4H|COMBO|ST|LS|HF200|X0|S2,ST 4H LS HF200 X0 S2 (COMBO),row,variant,COMBO,,1912.77,,-71.4334,7.1270,M1,-10.022927,,7.1270,-71.4334,
+point,tradeiq_supertrend:XAUUSDm|4H|PMAX|PMAX|LS|D50|XT2|S2,PMAX 4H LS D50 XT2 S2,row,variant,PMAX,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:XAUUSDm|4H|VST|VS-F|LO|E200|X0|S2,VS-F 4H LO E200 X0 S2,row,variant,VST,,2000.00,,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:XAUUSDm|4H|AT|AT|LO|E200|XT2|S2,AT 4H LO E200 XT2 S2,featured,finalist,AT,,2000.00,2000.00,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB 4H LO ADX20 XT2 S2,featured,finalist,SMB,,2000.00,2000.00,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:XAUUSDm|4H|ST|ST|LO|E200|XT3|S2,ST 4H LO E200 XT3 S2,featured,finalist,ST,,2000.00,2000.00,0.0000,0.0000,M1,,,0.0000,0.0000,
+point,tradeiq_supertrend:XAUUSDm|4H|PS|SNP|LS|E200|XT2|S2,SNP 4H LS E200 XT2 S2,featured,champion,PS,,2175.67,2175.67,964.8552,1.9352,M1,498.581645,,1.9352,7.1433,far above the rest: on the top edge
+point,tradeiq_supertrend:XAUUSDm|4H|PPST|PP|LS|E200|XT3|S2,PP 4H LS E200 XT3 S2,featured,champion,PPST,,2000.00,2000.00,0.0000,0.0000,M1,,,0.0000,0.0000,

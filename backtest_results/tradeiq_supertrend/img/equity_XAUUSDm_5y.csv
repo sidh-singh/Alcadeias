@@ -1,0 +1,10 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+line,tradeiq_supertrend:XAUUSDm|4H|AT|AT|LO|E200|XT2|S2,AT 4H LO E200 XT2 S2,featured,finalist,AT,solid,3808.63,3808.63,13.7510,12.0022,M1,1.145707,,2026-11-12,3808.63,end printed
+line,tradeiq_supertrend:XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB 4H LO ADX20 XT2 S2,featured,finalist,SMB,dashed,2822.13,2822.13,7.1306,7.0235,M1,1.015249,,2026-11-12,2822.13,end printed
+line,tradeiq_supertrend:XAUUSDm|4H|ST|ST|LO|E200|XT3|S2,ST 4H LO E200 XT3 S2,featured,finalist,ST,dotted,4634.81,4634.81,18.3070,18.2657,M1,1.002261,,2026-11-12,4634.81,
+line,tradeiq_supertrend:XAUUSDm|4H|PS|SNP|LS|E200|XT2|S2,SNP 4H LS E200 XT2 S2,featured,champion,PS,dash-dot,3502.10,3502.10,11.8578,10.6983,M1,1.108382,,2026-11-12,3502.10,
+line,final10:XAUUSDm|Top 1,Top 1,design,design,Top 1-3 (optimiser v4),"solid, marker s",12433.38,12433.38,44.1231,31.5100,second,1.400289,,2026-11-12,12433.38,end printed
+line,final10:XAUUSDm|Top 2,Top 2,design,design,Top 1-3 (optimiser v4),"dashed, marker s",8879.85,8879.85,34.7389,15.3000,second,2.270516,,2026-11-12,8879.85,
+line,final10:XAUUSDm|V3-lite,V3-lite,design,design,V3-lite,"dotted, marker s",10747.58,10747.58,39.9833,30.5800,second,1.307498,,2026-11-12,10747.58,
+line,benchmarks:XAUUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,solid,4157.11,4157.11,15.7607,31.1242,M1,0.506381,,2026-11-12,4157.11,end printed
+line,benchmarks:XAUUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,dotted,4013.67,4013.67,14.9504,30.4013,M1,0.491768,,2026-11-12,4013.67,

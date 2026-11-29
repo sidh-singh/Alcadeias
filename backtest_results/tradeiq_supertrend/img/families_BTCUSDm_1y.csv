@@ -1,0 +1,13 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+bar,tradeiq_supertrend:BTCUSDm|4H|COMBO|PMAX|LS|HF200|X0|S2,PMAX 4H LS HF200 X0 S2 (COMBO),best,variant,COMBO,,2372.60,,18.6437,6.5396,M1,2.850893,,2.850893,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|PMAX|PMAX|LS|F0|X0|S2,PMAX 4H LS F0 X0 S2,best,variant,PMAX,,2354.78,,17.7522,6.5396,M1,2.714570,,2.714570,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|RMI|RMI|LS|STH|X0|S2,RMI 4H LS STH X0 S2,best,variant,RMI,,2312.17,,15.6201,5.8253,M1,2.681424,,2.681424,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|1H|SMB|SMB|LS|D50|X0|S2,SMB 1H LS D50 X0 S2,best,variant,SMB,,2305.20,,15.2711,5.9138,M1,2.582282,,2.582282,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|PPST|PP|LO|STH|X0|S2,PP 4H LO STH X0 S2,best,variant,PPST,,2127.25,,6.3668,3.3793,M1,1.884059,,1.884059,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|1H|PS|SNP|LS|F2-4H|X0|S2,SNP 1H LS F2-4H X0 S2,best,variant,PS,,2380.87,,19.0576,10.3567,M1,1.840123,,1.840123,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|4H|ST|ST|LS|E200|XT2|S2,ST 4H LS E200 XT2 S2,best,variant,ST,,2178.59,,8.9356,4.9515,M1,1.804625,,1.804625,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|1D|VST|VS-F|LS|F0|X0|S2,VS-F 1D LS F0 X0 S2,best,variant,VST,,2259.58,,12.9883,7.3988,M1,1.755460,,1.755460,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:BTCUSDm|1D|AT|AT|LS|ADX20|X0|S2,AT 1D LS ADX20 X0 S2,best,variant,AT,,2296.77,,14.8494,8.5488,M1,1.737016,,1.737016,,"not eligible (hollow)best of the family, in hindsight"
+reference,final10:BTCUSDm|Turtle [alt] + bot votes,Turtle System 2 + bot votes,design,design,Turtle,,3039.45,3039.45,52.0161,22.4026,M1,2.321878,,2.321878,,
+reference,benchmarks:BTCUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,,1697.09,1697.09,-15.1551,22.8697,M1,-0.662672,,-0.662672,,
+reference,benchmarks:BTCUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,,1404.03,1404.03,-29.8157,44.5019,M1,-0.669987,,-0.669987,,

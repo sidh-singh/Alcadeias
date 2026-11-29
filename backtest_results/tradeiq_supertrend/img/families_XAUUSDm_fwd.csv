@@ -1,0 +1,3 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+bar,tradeiq_supertrend:XAUUSDm|4H|PS|SNP|LS|E200|XT2|S2,SNP 4H LS E200 XT2 S2,pick,champion,PS,,2175.67,,964.8552,1.9352,M1,498.581645,,498.581645,,pre-registered pick
+tick,tradeiq_supertrend:XAUUSDm|4H|COMBO|ST|LS|HF200|X0|S2,ST 4H LS HF200 X0 S2 (COMBO),best,variant,COMBO,,1912.77,,-71.4334,7.1270,M1,-10.022927,,-10.022927,,"the family's best row on this window, picked in hindsight"

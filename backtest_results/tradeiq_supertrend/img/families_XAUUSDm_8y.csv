@@ -1,0 +1,17 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+bar,tradeiq_supertrend:XAUUSDm|4H|PS|SNP|LS|E200|XT2|S2,SNP 4H LS E200 XT2 S2,pick,champion,PS,,3737.27,,8.1286,10.8301,M1,0.750556,,0.750556,,pre-registered pick
+tick,tradeiq_supertrend:XAUUSDm|4H|PS|SNP|LS|E200|XT3|S2,SNP 4H LS E200 XT3 S2,best,variant,PS,,4292.77,,10.0179,10.7978,M1,0.927772,,0.927772,,"the family's best row on this window, picked in hindsight"
+bar,tradeiq_supertrend:XAUUSDm|4H|ST|ST|LO|E200|XT3|S2,ST 4H LO E200 XT3 S2,pick,finalist,ST,,4774.61,,11.4907,17.4956,M1,0.656777,,0.656777,,pre-registered pick
+tick,tradeiq_supertrend:XAUUSDm|4H|ST|ST-SAR|LO|F0|X0|S0,ST-SAR 4H LO F0 X0 S0,best,variant,ST,,8699.47,,20.1733,22.5248,M1,0.895604,,0.895604,,"the family's best row on this window, picked in hindsight"
+bar,tradeiq_supertrend:XAUUSDm|4H|AT|AT|LO|E200|XT2|S2,AT 4H LO E200 XT2 S2,pick,finalist,AT,,3665.06,,7.8652,12.4642,M1,0.631023,,0.631023,,pre-registered pick
+tick,tradeiq_supertrend:XAUUSDm|1H|AT|AT|LO|D50|X0|S2,AT 1H LO D50 X0 S2,best,variant,AT,,5488.56,,13.4497,17.3965,M1,0.773127,,0.773127,,"the family's best row on this window, picked in hindsight"
+bar,tradeiq_supertrend:XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB 4H LO ADX20 XT2 S2,pick,finalist,SMB,,3300.84,,6.4632,10.6012,M1,0.609667,,0.609667,,pre-registered pick
+bar,tradeiq_supertrend:XAUUSDm|4H|PPST|PP|LS|E200|XT3|S2,PP 4H LS E200 XT3 S2,pick,champion,PPST,,3589.65,,7.5853,22.5155,M1,0.336892,,0.336892,,pre-registered pick
+tick,tradeiq_supertrend:XAUUSDm|1D|PPST|PP|LS|F1|X0|S2,PP 1D LS F1 X0 S2,best,variant,PPST,,7133.81,,17.2294,28.5238,M1,0.604036,,0.604036,,"the family's best row on this window, picked in hindsight"
+tick,tradeiq_supertrend:XAUUSDm|1D|VST|VS-F|LS|E200|X0|S2,VS-F 1D LS E200 X0 S2,best,variant,VST,,7404.80,,17.7770,29.2591,M1,0.607572,,0.607572,,"the family's best row on this window, picked in hindsight"
+tick,tradeiq_supertrend:XAUUSDm|4H|COMBO|SMB|LO|HF200|X0|S2,SMB 4H LO HF200 X0 S2 (COMBO),best,variant,COMBO,,6924.22,,16.7932,28.9567,M1,0.579942,,0.579942,,"the family's best row on this window, picked in hindsight"
+tick,tradeiq_supertrend:XAUUSDm|4H|PMAX|PMAX|LS|D50|XT2|S2,PMAX 4H LS D50 XT2 S2,best,variant,PMAX,,3337.90,,6.6118,11.6552,M1,0.567283,,0.567283,,"the family's best row on this window, picked in hindsight"
+tick,tradeiq_supertrend:XAUUSDm|1D|RMI|RMI-R|LO|F0|X0|S2,RMI-R 1D LO F0 X0 S2,best,variant,RMI,,4606.83,,10.9932,24.6496,M1,0.445979,,0.445979,,"the family's best row on this window, picked in hindsight"
+reference,final10:XAUUSDm|Top 2,Top 2,design,design,Top 1-3 (optimiser v4),,8544.75,8544.75,19.9040,17.1100,second,1.163296,,1.163296,,
+reference,benchmarks:XAUUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,,6454.23,6454.23,15.7715,31.1242,M1,0.506728,,0.506728,,
+reference,benchmarks:XAUUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,,4678.15,4678.15,11.2066,27.2402,M1,0.411399,,0.411399,,

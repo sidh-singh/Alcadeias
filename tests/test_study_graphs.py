@@ -1034,6 +1034,10 @@ def test_small_helpers():
     assert G._label_rows([(1018.0, 1558.0, 1563.0), (1065.0, 1395.0, 1400.0)]) == [1, 0]
     assert G._label_rows([(100.0, 300.0, 95.0), (400.0, 600.0, 395.0)]) == [0, 0]
     assert G._label_rows([(100.0, 300.0, 95.0), (250.0, 450.0, 245.0)]) == [1, 0]
+    # a cycle of three (round 2's BTC families graph on new): 0 and 1 span 3's line, 3 spans 2's, 2 spans 0's and 1's;
+    # the liftings of the later labels are kept and the one that closes the cycle is dropped, so the rows stay small
+    cyc = [(614.0, 1224.0, 1229.0), (753.0, 1224.0, 1229.0), (992.0, 1359.0, 987.0), (812.0, 1054.0, 807.0)]
+    assert G._label_rows(cyc) == [0, 1, 2, 3]
 
 
 def test_the_command_line(data, tmp_path, capsys):

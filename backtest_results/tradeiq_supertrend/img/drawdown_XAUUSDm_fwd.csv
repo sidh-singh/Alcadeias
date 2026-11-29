@@ -1,0 +1,6 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+panel,tradeiq_supertrend:XAUUSDm|4H|AT|AT|LO|E200|XT2|S2,AT 4H LO E200 XT2 S2,featured,finalist,AT,,2000.00,2000.00,0.0000,0.0000,M1,,0.0000,2026-11-12,0.0000,
+panel,tradeiq_supertrend:XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB 4H LO ADX20 XT2 S2,featured,finalist,SMB,,2000.00,2000.00,0.0000,0.0000,M1,,0.0000,2026-11-12,0.0000,
+panel,tradeiq_supertrend:XAUUSDm|4H|ST|ST|LO|E200|XT3|S2,ST 4H LO E200 XT3 S2,featured,finalist,ST,,2000.00,2000.00,0.0000,0.0000,M1,,0.0000,2026-11-12,0.0000,
+panel,tradeiq_supertrend:XAUUSDm|4H|PS|SNP|LS|E200|XT2|S2,SNP 4H LS E200 XT2 S2,featured,champion,PS,,2175.67,2175.67,964.8552,1.9352,M1,498.581645,0.0000,2026-11-12,0.0000,
+panel,tradeiq_supertrend:XAUUSDm|4H|PPST|PP|LS|E200|XT3|S2,PP 4H LS E200 XT3 S2,featured,champion,PPST,,2000.00,2000.00,0.0000,0.0000,M1,,0.0000,2026-11-12,0.0000,

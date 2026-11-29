@@ -1,0 +1,13 @@
+design,symbol,vid,kind,stage,window,period,start,end,mode,seed,final_equity,net,return_pct,max_dd_pct,trades,wiped,wiped_at,blocked_regime,blocked_trend,skipped_trades,run_s,history_from,engine_vid,port_blobs
+btc_top2,BTCUSDm,BASE,base,compare,8y,8y,2018-11-13,2026-11-13,sec,0,4148.66,2148.66,107.433,16.6315,1110,False,,0,24695902,0,65.48,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,5y,5y,2021-11-13,2026-11-13,sec,0,3918.63,1918.63,95.9315,16.059435,675,False,,0,14963100,0,41.42,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,new,new,2018-11-13,2021-01-01,sec,0,2081.2,81.2,4.06,2.252193,322,False,,0,6619440,0,17.92,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,t0,t0,2018-04-01,2018-11-13,sec,0,1994.65,-5.35,-0.2675,0.890975,85,False,,0,2312548,0,5.08,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,1,2125.41,125.41,6.2705,14.086666,138,False,,0,3170139,0,7.48,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,2,2197.15,197.15,9.8575,11.665067,135,False,,0,3130114,0,7.48,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,3,2080.62,80.62,4.031,13.582223,137,False,,0,3157514,0,7.43,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,4,2036.94,36.94,1.847,12.878412,122,False,,0,2891357,0,7.47,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,5,2112.42,112.42,5.621,11.883459,135,False,,0,3062971,0,7.46,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,6,2147.39,147.39,7.3695,13.164718,137,False,,0,3184728,0,7.63,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,7,1997.67,-2.33,-0.1165,14.061898,122,False,,0,2936444,0,7.5,,BASE,
+btc_top2,BTCUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,8,2170.23,170.23,8.5115,13.041584,138,False,,0,3218658,0,7.43,,BASE,

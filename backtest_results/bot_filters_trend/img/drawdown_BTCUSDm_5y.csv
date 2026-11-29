@@ -1,0 +1,9 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+panel,bot_filters_trend:btc_turtle|PSX-H1&SMB-H4,Turtle System 2 + bot votes + 1H Precision Sniper trend state and 4H Smart Money Breakout last break,featured,finalist,Turtle,,4239.40,4239.40,16.2154,35.1601,M1,0.461188,-33.5772,2025-11-13,-33.5772,
+panel,bot_filters_trend:btc_turtle|SMB-H4&ADX20-H4,Turtle System 2 + bot votes + 4H Smart Money Breakout last break and 4H ADX above 20,featured,finalist,Turtle,,3395.00,3395.00,11.1651,40.3272,M1,0.276863,-39.0566,2026-01-30,-39.0566,
+panel,bot_filters_trend:btc_top2|BASE,"Top 2 (base, no added filter)",base,base,Top 1-3 (optimiser v4),,3918.63,3918.63,14.4007,16.0594,second,0.896715,-14.6149,2025-04-15,-14.6149,
+panel,bot_filters_trend:btc_turtle|BASE,"Turtle System 2 + bot votes (base, no added filter)",base,base,Turtle,,3546.56,3546.56,12.1404,38.4036,M1,0.316127,-37.0870,2025-11-13,-37.0870,
+panel,final10:BTCUSDm|Top 2,Top 2,design,design,Top 1-3 (optimiser v4),,3918.63,3918.63,14.4007,16.0600,second,0.896681,-14.6149,2025-04-15,-14.6149,
+panel,final10:BTCUSDm|Turtle [alt] + bot votes,Turtle System 2 + bot votes,design,design,Turtle,,3546.56,3546.56,12.1404,38.4036,M1,0.316127,-37.0870,2025-11-13,-37.0870,
+panel,benchmarks:BTCUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,,2223.19,2223.19,2.1388,76.6343,M1,0.027909,-75.9289,2022-11-21,-75.9289,
+panel,benchmarks:BTCUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,,2071.64,2071.64,0.7065,26.1381,M1,0.027030,-25.4014,2026-06-30,-25.4014,

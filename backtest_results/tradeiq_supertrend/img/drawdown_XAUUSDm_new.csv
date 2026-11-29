@@ -1,0 +1,11 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+panel,tradeiq_supertrend:XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB 4H LO ADX20 XT2 S2,featured,finalist,SMB,,2108.72,2108.72,2.5096,2.7407,M1,0.915678,-2.0996,2020-05-26,-2.0996,
+panel,tradeiq_supertrend:XAUUSDm|4H|ST|ST|LO|E200|XT3|S2,ST 4H LO E200 XT3 S2,featured,finalist,ST,,1998.58,1998.57,-0.0334,7.8168,M1,-0.004273,-6.7708,2020-10-22,-6.7708,
+panel,tradeiq_supertrend:XAUUSDm|4H|AT|AT|LO|E200|XT2|S2,AT 4H LO E200 XT2 S2,featured,finalist,AT,,1940.74,1940.74,-1.3985,8.6567,M1,-0.161551,-8.2475,2020-12-28,-8.2475,
+panel,tradeiq_supertrend:XAUUSDm|4H|PS|SNP|LS|E200|XT2|S2,SNP 4H LS E200 XT2 S2,featured,champion,PS,,1926.77,1926.77,-1.7317,7.6719,M1,-0.225720,-7.5513,2020-09-02,-7.5513,
+panel,tradeiq_supertrend:XAUUSDm|4H|PPST|PP|LS|E200|XT3|S2,PP 4H LS E200 XT3 S2,featured,champion,PPST,,1735.81,1735.81,-6.4189,17.9970,M1,-0.356665,-17.4681,2020-11-13,-17.4681,
+panel,final10:XAUUSDm|Top 1,Top 1,design,design,Top 1-3 (optimiser v4),,2225.91,2225.91,5.1390,21.6900,second,0.236929,-21.0961,2020-12-31,-21.0961,
+panel,final10:XAUUSDm|Top 2,Top 2,design,design,Top 1-3 (optimiser v4),,1910.25,1910.25,-2.1270,10.7480,second,-0.197897,-10.2776,2020-03-20,-10.2776,
+panel,final10:XAUUSDm|V3-lite,V3-lite,design,design,V3-lite,,2339.78,2339.78,7.6243,8.5400,second,0.892775,-8.1373,2020-11-22,-8.1373,
+panel,benchmarks:XAUUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,,3150.69,3150.69,23.7158,14.9213,M1,1.589392,-14.0309,2020-11-30,-14.0309,
+panel,benchmarks:XAUUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,,2691.87,2691.87,14.9259,10.7767,M1,1.385016,-10.1274,2020-11-30,-10.1274,

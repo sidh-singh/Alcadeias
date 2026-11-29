@@ -1,0 +1,4 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+bar,bot_filters_trend:btc_top2|BASE,"Top 2 (base, no added filter)",best,base,Top 1-3 (optimiser v4),,1994.65,,-0.4320,0.8910,second,-0.484848,,-0.484848,,"best of the family, in hindsight"
+bar,bot_filters_trend:btc_turtle|BASE,"Turtle System 2 + bot votes (base, no added filter)",best,base,Turtle,,1982.19,,-1.4349,2.7957,M1,-0.513252,,-0.513252,,"best of the family, in hindsight"
+reference,bot_filters_trend:btc_top2|BASE,"Top 2 (base, no added filter)",base,base,Top 1-3 (optimiser v4),,1994.65,1994.65,-0.4320,0.8910,second,-0.484848,,-0.484848,,

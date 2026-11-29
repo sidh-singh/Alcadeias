@@ -1,0 +1,3 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+bar,tradeiq_supertrend:XAUUSDm|4H|COMBO|ST|LS|HF200|X0|S2,ST 4H LS HF200 X0 S2 (COMBO),best,variant,COMBO,,2114.16,,7.6511,5.0470,M1,1.515970,,1.515970,,"not eligible (hollow)best of the family, in hindsight"
+bar,tradeiq_supertrend:XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB 4H LO ADX20 XT2 S2,best,finalist,SMB,,1903.79,,-6.3383,6.1412,M1,-1.032095,,-1.032095,,"best of the family, in hindsight"

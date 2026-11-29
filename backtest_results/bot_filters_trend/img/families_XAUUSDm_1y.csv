@@ -1,0 +1,7 @@
+item,series_id,label,group,role,family,key,final_usd,curve_last_usd,cagr_pct,max_dd_pct,dd_marks,growth_dd,daily_close_dd_pct,x,y,notes
+bar,bot_filters_trend:xau_top1|ST-H4,Top 1 + 4H Supertrend direction,best,finalist,Top 1-3 (optimiser v4),,7500.10,,275.3447,32.8949,tick,8.370437,,8.370437,,"not eligible (hollow)best of the family, in hindsight"
+bar,bot_filters_trend:xau_v3lite|BASE,"V3-lite (base, no added filter)",best,base,V3-lite,,3655.80,,82.8655,45.2911,tick,1.829620,,1.829620,,"best of the family, in hindsight"
+reference,final10:XAUUSDm|Top 2,Top 2,design,design,Top 1-3 (optimiser v4),,4017.87,4026.27,100.9895,17.3300,tick,5.827438,,5.827438,,
+reference,bot_filters_trend:xau_top2|BASE,"Top 2 (base, no added filter)",base,base,Top 1-3 (optimiser v4),,4017.87,,100.9895,17.3333,tick,5.826329,,5.826329,,
+reference,benchmarks:XAUUSDm|bh-2000,"Buy and hold, $2,000 fully invested",bh,benchmark,buy-and-hold,,1851.81,1851.81,-7.4143,31.1242,M1,-0.238217,,-0.238217,,
+reference,benchmarks:XAUUSDm|bh-0.01lot,Buy and hold 0.01 lot,bh,benchmark,buy-and-hold,,1689.45,1689.46,-15.5370,51.1718,M1,-0.303624,,-0.303624,,
