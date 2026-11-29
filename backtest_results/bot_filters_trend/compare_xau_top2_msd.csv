@@ -1,0 +1,13 @@
+design,symbol,vid,kind,stage,window,period,start,end,mode,seed,final_equity,net,return_pct,max_dd_pct,trades,wiped,wiped_at,blocked_regime,blocked_trend,skipped_trades,run_s,history_from,engine_vid,port_blobs
+xau_top2_msd,XAUUSDm,BASE,base,compare,8y,8y,2018-11-13,2026-11-13,sec,0,8208.65,6208.65,310.4325,10.976966,634,False,,59048556,0,0,39.13,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,5y,5y,2021-11-13,2026-11-13,sec,0,7585.61,5585.61,279.2805,12.210937,404,False,,36410461,0,0,24.5,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,new,new,2018-11-13,2021-01-01,sec,0,2213.17,213.17,10.6585,4.560581,174,False,,15876088,0,0,10.4,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,t0,t0,2016-04-01,2017-01-01,sec,0,1894.61,-105.39,-5.2695,8.091832,47,False,,5885802,0,0,3.62,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,1,3426.15,1426.15,71.3075,12.389487,55,False,,7520325,0,0,4.6,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,2,3447.09,1447.09,72.3545,12.525858,55,False,,7564498,0,0,4.51,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,3,3431.12,1431.12,71.556,12.50106,55,False,,7564647,0,0,4.48,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,4,3443.08,1443.08,72.154,12.384356,55,False,,7539472,0,0,4.49,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,5,3422.87,1422.87,71.1435,12.664471,55,False,,7540982,0,0,4.49,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,6,3429.76,1429.76,71.488,12.4599,55,False,,7541365,0,0,4.49,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,7,2730.41,730.41,36.5205,17.929773,55,False,,7468859,0,0,4.51,2016-01-03 23:00:00+00:00,MSD-D1,
+xau_top2_msd,XAUUSDm,BASE,base,compare,1y,1y,2025-11-13,2026-11-13,ticks,8,3443.62,1443.62,72.181,12.512175,55,False,,7532676,0,0,4.5,2016-01-03 23:00:00+00:00,MSD-D1,
