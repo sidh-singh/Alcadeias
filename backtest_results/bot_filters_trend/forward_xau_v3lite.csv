@@ -1,0 +1,2 @@
+design,symbol,vid,kind,stage,window,period,start,end,mode,seed,final_equity,net,return_pct,max_dd_pct,trades,wiped,wiped_at,blocked_regime,blocked_trend,skipped_trades,run_s,history_from,engine_vid,port_blobs
+xau_v3lite,XAUUSDm,BASE,base,forward,forward,forward,2026-11-13,2026-11-26 00:00:00,sec,0,2202.83,202.83,10.1415,4.305499,5,False,,0,169722,0,0.18,,BASE,

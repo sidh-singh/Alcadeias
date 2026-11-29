@@ -1,0 +1,4 @@
+design,symbol,vid,kind,stage,window,period,start,end,mode,seed,final_equity,net,return_pct,max_dd_pct,trades,wiped,wiped_at,blocked_regime,blocked_trend,skipped_trades,run_s,history_from,engine_vid,port_blobs
+btc_turtle,BTCUSDm,BASE,base,forward,forward,forward,2026-11-13,2026-11-27 00:00:00,bars,0,2346.371782,346.371782,17.318589,14.433994,1,False,,,,0,0.002,2018-01-01 00:00:00+00:00,BASE,
+btc_turtle,BTCUSDm,PSX-H1&SMB-H4,pair,forward,forward,forward,2026-11-13,2026-11-27 00:00:00,bars,0,2346.371782,346.371782,17.318589,14.433994,1,False,,,,0,0.693,2018-01-01 00:00:00+00:00,PSX-H1&SMB-H4,smb=08f41ae7875d
+btc_turtle,BTCUSDm,SMB-H4&ADX20-H4,pair,forward,forward,forward,2026-11-13,2026-11-27 00:00:00,bars,0,2346.371782,346.371782,17.318589,14.433994,1,False,,,,0,0.573,2018-01-01 00:00:00+00:00,SMB-H4&ADX20-H4,smb=08f41ae7875d

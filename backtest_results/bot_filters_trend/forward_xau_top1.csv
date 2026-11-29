@@ -1,0 +1,4 @@
+design,symbol,vid,kind,stage,window,period,start,end,mode,seed,final_equity,net,return_pct,max_dd_pct,trades,wiped,wiped_at,blocked_regime,blocked_trend,skipped_trades,run_s,history_from,engine_vid,port_blobs
+xau_top1,XAUUSDm,BASE,base,forward,forward,forward,2026-11-13,2026-11-26 00:00:00,sec,0,2078.37,78.37,3.9185,12.006181,5,False,,0,155564,0,0.3,2016-01-03 23:00:00+00:00,BASE,
+xau_top1,XAUUSDm,PPST-H1,single,forward,forward,forward,2026-11-13,2026-11-26 00:00:00,sec,0,2078.37,78.37,3.9185,12.006181,5,False,,155564,0,0,0.3,2016-01-03 23:00:00+00:00,PPST-H1,ppst=e56156721043
+xau_top1,XAUUSDm,ST-H4,single,forward,forward,forward,2026-11-13,2026-11-26 00:00:00,sec,0,2078.37,78.37,3.9185,12.006181,5,False,,155564,0,0,0.3,2016-01-03 23:00:00+00:00,ST-H4,st=c8118961851e
