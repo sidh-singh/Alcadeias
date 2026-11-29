@@ -1,6 +1,6 @@
 # TradeIQ video 3 (the Supertrend family): the tables of RESULTS.md
 
-Written by `python -B -m backtesting.research.tradeiq3 report` on 29 Nov 2026 14:04 UTC from the files of `run`, `select`, `freeze` and, where they exist, the exam, the claims, the secondary checks and the comparison page (both studies are frozen: the sealed windows' files are read). Per 0.01 lot after Exness costs (no swap), x1.0 unless named; every window one continuous run that starts flat (the exam windows: the data rule's runs, 3.7). The words are the plan's (7.6, 7.7, 7.12, 8.1), as the modules that compute them wrote them. PREREG 9.1 lists what RESULTS.md covers; RESULTS.md is written from these tables.
+Written by `python -B -m backtesting.research.tradeiq3 report` on 29 Nov 2026 16:46 UTC from the files of `run`, `select`, `freeze` and, where they exist, the exam, the claims, the secondary checks and the comparison page (both studies are frozen: the sealed windows' files are read). Per 0.01 lot after Exness costs (no swap), x1.0 unless named; every window one continuous run that starts flat (the exam windows: the data rule's runs, 3.7). The words are the plan's (7.6, 7.7, 7.12, 8.1), as the modules that compute them wrote them. PREREG 9.1 lists what RESULTS.md covers; RESULTS.md is written from these tables.
 
 ## 1. Counts (6.12, 7.2-7.4)
 
@@ -1562,8 +1562,6 @@ The comparison page's $2,000 accounts at x1.0 (`backtest_results/compare/data/`)
 
 Round 2's FINALISTS.md: frozen.
 
-Not exported yet: round 2 (the Supertrend family as bot filters): its finalists and bases (`bot_filters_trend`).
-
 **Gold (XAUUSDm), 8y:**
 
 | Source | Row | Role | Exam | Sample | Net | Return % | CAGR % | Max DD % | P/DD | Trades | PF | Sharpe |
@@ -1590,6 +1588,16 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | study 3 (entry filters on the bots' designs) | Top 2 + daily Market Structure Dashboard | finalist | pass | mixed | $6,209 | 310.4 | 19.3 | 11.0 | - | 634 | - | 1.25 |
 | study 3 (entry filters on the bots' designs) | Top 2 + daily MA100 slope | finalist | pass | mixed | $6,314 | 315.7 | 19.5 | 21.1 | - | 887 | - | 1.10 |
 | study 3 (entry filters on the bots' designs) | V3-lite (base, no added filter) | base | - | mixed | $9,957 | 497.9 | 25.0 | 33.0 | - | 809 | - | 0.98 |
+| round 2 (the Supertrend family as bot filters) | Top 1 (base, no added filter) | base | - | mixed | $13,168 | 658.4 | 28.8 | 32.5 | - | 1,240 | - | 0.69 |
+| round 2 (the Supertrend family as bot filters) | Top 1 + 1H Pivot Point SuperTrend trend | finalist | fail | mixed | $13,714 | 685.7 | 29.4 | 29.9 | - | 1,142 | - | 0.72 |
+| round 2 (the Supertrend family as bot filters) | Top 1 + 4H Supertrend direction | finalist | fail | mixed | $13,078 | 653.9 | 28.7 | 32.2 | - | 1,044 | - | 0.75 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Market Structure Dashboard (base, no added filter) | base | - | mixed | $6,209 | 310.4 | 19.3 | 11.0 | - | 634 | - | 1.25 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily MA100 slope (base, no added filter) | base | - | mixed | $6,314 | 315.7 | 19.5 | 21.1 | - | 887 | - | 1.10 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily MA100 slope + daily Smart Money Breakout last break | finalist | - | mixed | $6,593 | 329.7 | 20.0 | 20.1 | - | 782 | - | 1.12 |
+| round 2 (the Supertrend family as bot filters) | Top 2 (base, no added filter) | base | - | mixed | $6,545 | 327.2 | 19.9 | 17.1 | - | 1,316 | - | 0.96 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Pivot Point SuperTrend trend and daily RMI Trend Sniper state | finalist | fail | mixed | $5,572 | 278.6 | 18.1 | 13.2 | - | 760 | - | 1.12 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Smart Money Breakout last break | finalist | fail | mixed | $6,599 | 329.9 | 20.0 | 20.1 | - | 844 | - | 1.12 |
+| round 2 (the Supertrend family as bot filters) | V3-lite (base, no added filter) | base | - | mixed | $9,957 | 497.9 | 25.0 | 33.0 | - | 809 | - | 0.98 |
 | the bots' designs (FINAL10) | Top 1 | design | - | mixed | $13,168 | 658.4 | 28.8 | 32.5 | - | 1,240 | 1.25 | 0.69 |
 | the bots' designs (FINAL10) | Top 2 | design | - | mixed | $6,545 | 327.2 | 19.9 | 17.1 | - | 1,316 | 1.33 | 0.96 |
 | the bots' designs (FINAL10) | V3-lite | design | - | mixed | $9,957 | 497.9 | 25.0 | 33.0 | - | 809 | 1.41 | 0.98 |
@@ -1622,6 +1630,16 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | study 3 (entry filters on the bots' designs) | Top 2 + daily Market Structure Dashboard | finalist | pass | in | $5,586 | 279.3 | 30.6 | 12.2 | - | 404 | - | 1.58 |
 | study 3 (entry filters on the bots' designs) | Top 2 + daily MA100 slope | finalist | pass | in | $5,490 | 274.5 | 30.2 | 19.4 | - | 554 | - | 1.34 |
 | study 3 (entry filters on the bots' designs) | V3-lite (base, no added filter) | base | - | in | $8,748 | 437.4 | 40.0 | 30.6 | - | 517 | - | 1.19 |
+| round 2 (the Supertrend family as bot filters) | Top 1 (base, no added filter) | base | - | in | $10,433 | 521.7 | 44.1 | 31.5 | - | 783 | - | 0.86 |
+| round 2 (the Supertrend family as bot filters) | Top 1 + 1H Pivot Point SuperTrend trend | finalist | fail | in | $10,568 | 528.4 | 44.4 | 31.0 | - | 716 | - | 0.87 |
+| round 2 (the Supertrend family as bot filters) | Top 1 + 4H Supertrend direction | finalist | fail | in | $12,930 | 646.5 | 49.5 | 31.2 | - | 665 | - | 0.95 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Market Structure Dashboard (base, no added filter) | base | - | in | $5,586 | 279.3 | 30.6 | 12.2 | - | 404 | - | 1.58 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily MA100 slope (base, no added filter) | base | - | in | $5,490 | 274.5 | 30.2 | 19.4 | - | 554 | - | 1.34 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily MA100 slope + daily Smart Money Breakout last break | finalist | - | in | $5,541 | 277.1 | 30.4 | 19.9 | - | 525 | - | 1.33 |
+| round 2 (the Supertrend family as bot filters) | Top 2 (base, no added filter) | base | - | in | $6,880 | 344.0 | 34.7 | 15.3 | - | 814 | - | 1.25 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Pivot Point SuperTrend trend and daily RMI Trend Sniper state | finalist | fail | in | $5,566 | 278.3 | 30.5 | 13.2 | - | 506 | - | 1.43 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Smart Money Breakout last break | finalist | fail | in | $5,463 | 273.1 | 30.1 | 20.6 | - | 534 | - | 1.33 |
+| round 2 (the Supertrend family as bot filters) | V3-lite (base, no added filter) | base | - | in | $8,748 | 437.4 | 40.0 | 30.6 | - | 517 | - | 1.19 |
 | the bots' designs (FINAL10) | Top 1 | design | - | in | $10,433 | 521.7 | 44.1 | 31.5 | - | 783 | 1.26 | 0.86 |
 | the bots' designs (FINAL10) | Top 2 | design | - | in | $6,880 | 344.0 | 34.7 | 15.3 | - | 814 | 1.38 | 1.25 |
 | the bots' designs (FINAL10) | V3-lite | design | - | in | $8,748 | 437.4 | 40.0 | 30.6 | - | 517 | 1.44 | 1.19 |
@@ -1654,6 +1672,16 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | study 3 (entry filters on the bots' designs) | Top 2 + daily Market Structure Dashboard | finalist | pass | out | $213 | 10.7 | 4.9 | 4.6 | - | 174 | - | 0.84 |
 | study 3 (entry filters on the bots' designs) | Top 2 + daily MA100 slope | finalist | pass | out | $182 | 9.1 | 4.2 | 4.7 | - | 250 | - | 0.68 |
 | study 3 (entry filters on the bots' designs) | V3-lite (base, no added filter) | base | - | out | $340 | 17.0 | 7.6 | 8.5 | - | 201 | - | 0.80 |
+| round 2 (the Supertrend family as bot filters) | Top 1 (base, no added filter) | base | - | out | $226 | 11.3 | 5.1 | 21.7 | - | 325 | - | 0.33 |
+| round 2 (the Supertrend family as bot filters) | Top 1 + 1H Pivot Point SuperTrend trend | finalist | fail | out | $360 | 18.0 | 8.1 | 14.3 | - | 298 | - | 0.63 |
+| round 2 (the Supertrend family as bot filters) | Top 1 + 4H Supertrend direction | finalist | fail | out | $170 | 8.5 | 3.9 | 11.9 | - | 263 | - | 0.33 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Market Structure Dashboard (base, no added filter) | base | - | out | $213 | 10.7 | 4.9 | 4.6 | - | 174 | - | 0.84 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily MA100 slope (base, no added filter) | base | - | out | $182 | 9.1 | 4.2 | 4.7 | - | 250 | - | 0.68 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily MA100 slope + daily Smart Money Breakout last break | finalist | - | out | $165 | 8.3 | 3.8 | 4.6 | - | 200 | - | 0.64 |
+| round 2 (the Supertrend family as bot filters) | Top 2 (base, no added filter) | base | - | out | -$90 | -4.5 | -2.1 | 10.7 | - | 358 | - | -0.24 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Pivot Point SuperTrend trend and daily RMI Trend Sniper state | finalist | fail | out | $120 | 6.0 | 2.8 | 6.4 | - | 195 | - | 0.55 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Smart Money Breakout last break | finalist | fail | out | $186 | 9.3 | 4.2 | 4.7 | - | 223 | - | 0.71 |
+| round 2 (the Supertrend family as bot filters) | V3-lite (base, no added filter) | base | - | out | $340 | 17.0 | 7.6 | 8.5 | - | 201 | - | 0.80 |
 | the bots' designs (FINAL10) | Top 1 | design | - | out | $226 | 11.3 | 5.1 | 21.7 | - | 325 | 1.07 | 0.33 |
 | the bots' designs (FINAL10) | Top 2 | design | - | out | -$90 | -4.5 | -2.1 | 10.7 | - | 358 | 0.95 | -0.24 |
 | the bots' designs (FINAL10) | V3-lite | design | - | out | $340 | 17.0 | 7.6 | 8.5 | - | 201 | 1.23 | 0.80 |
@@ -1686,6 +1714,16 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | study 3 (entry filters on the bots' designs) | Top 2 + daily Market Structure Dashboard | finalist | pass | in | $1,430 | 71.5 | 71.6 | 12.5 | - | 55 | - | 2.04 |
 | study 3 (entry filters on the bots' designs) | Top 2 + daily MA100 slope | finalist | pass | in | $1,429 | 71.4 | 71.5 | 22.7 | - | 104 | - | 1.64 |
 | study 3 (entry filters on the bots' designs) | V3-lite (base, no added filter) | base | - | in | $1,656 | 82.8 | 82.9 | 45.3 | - | 99 | - | 1.21 |
+| round 2 (the Supertrend family as bot filters) | Top 1 (base, no added filter) | base | - | in | $2,165 | 108.3 | 108.4 | 41.9 | - | 158 | - | 1.16 |
+| round 2 (the Supertrend family as bot filters) | Top 1 + 1H Pivot Point SuperTrend trend | finalist | fail | in | $4,730 | 236.5 | 236.8 | 32.4 | - | 147 | - | 1.51 |
+| round 2 (the Supertrend family as bot filters) | Top 1 + 4H Supertrend direction | finalist | fail | in | $5,500 | 275.0 | 275.3 | 32.9 | - | 134 | - | 1.62 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Market Structure Dashboard (base, no added filter) | base | - | in | $1,430 | 71.5 | 71.6 | 12.5 | - | 55 | - | 2.04 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily MA100 slope (base, no added filter) | base | - | in | $1,429 | 71.4 | 71.5 | 22.7 | - | 104 | - | 1.64 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily MA100 slope + daily Smart Money Breakout last break | finalist | - | in | $1,302 | 65.1 | 65.2 | 23.6 | - | 101 | - | 1.45 |
+| round 2 (the Supertrend family as bot filters) | Top 2 (base, no added filter) | base | - | in | $2,018 | 100.9 | 101.0 | 17.3 | - | 157 | - | 1.68 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Pivot Point SuperTrend trend and daily RMI Trend Sniper state | finalist | fail | in | $1,539 | 77.0 | 77.0 | 14.5 | - | 100 | - | 1.88 |
+| round 2 (the Supertrend family as bot filters) | Top 2 + daily Smart Money Breakout last break | finalist | fail | in | $1,302 | 65.1 | 65.2 | 23.6 | - | 101 | - | 1.45 |
+| round 2 (the Supertrend family as bot filters) | V3-lite (base, no added filter) | base | - | in | $1,656 | 82.8 | 82.9 | 45.3 | - | 99 | - | 1.21 |
 | the bots' designs (FINAL10) | Top 1 | design | - | in | $2,165 | 108.3 | 108.4 | 41.9 | - | 158 | 1.18 | 1.16 |
 | the bots' designs (FINAL10) | Top 2 | design | - | in | $2,018 | 100.9 | 101.0 | 17.3 | - | 157 | 1.34 | 1.68 |
 | the bots' designs (FINAL10) | V3-lite | design | - | in | $1,656 | 82.8 | 82.9 | 45.3 | - | 99 | 1.28 | 1.21 |
@@ -1713,6 +1751,10 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes (base, no added filter) | base | - | mixed | $5,815 | 290.7 | 18.6 | 32.5 | - | 60 | - | 0.48 |
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes + daily shorts only below MA200 | finalist | fail | mixed | $7,030 | 351.5 | 20.7 | 27.3 | - | 52 | - | 0.56 |
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes + daily shorts only below MA200 and 1H Laguerre RSI side | finalist | fail | mixed | $7,072 | 353.6 | 20.8 | 27.3 | - | 51 | - | 0.57 |
+| round 2 (the Supertrend family as bot filters) | Top 2 (base, no added filter) | base | - | mixed | $2,149 | 107.4 | 9.5 | 16.6 | - | 1,110 | - | 0.76 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes (base, no added filter) | base | - | mixed | $5,815 | 290.7 | 18.6 | 32.5 | - | 60 | - | 0.48 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes + 1H Precision Sniper trend state and 4H Smart Money Breakout last break | finalist | pass | mixed | $6,091 | 304.6 | 19.1 | 30.9 | - | 57 | - | 0.50 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes + 4H Smart Money Breakout last break and 4H ADX above 20 | finalist | pass | mixed | $5,369 | 268.4 | 17.7 | 35.0 | - | 57 | - | 0.45 |
 | the bots' designs (FINAL10) | Top 2 | design | - | mixed | $2,149 | 107.4 | 9.5 | 16.6 | - | 1,110 | 1.20 | 0.76 |
 | the bots' designs (FINAL10) | Turtle System 2 + bot votes | design | - | mixed | $5,815 | 290.7 | 18.6 | 32.5 | - | 60 | 2.15 | 0.48 |
 | buy-and-hold | Buy and hold 0.01 lot (study 1's reference) | benchmark | - | - | $650 | 32.5 | 3.6 | 21.4 | 0.95 | 1 | - | 0.31 |
@@ -1742,6 +1784,10 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes (base, no added filter) | base | - | in | $1,547 | 77.3 | 12.1 | 38.4 | - | 41 | - | 0.34 |
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes + daily shorts only below MA200 | finalist | fail | in | $2,650 | 132.5 | 18.4 | 30.3 | - | 33 | - | 0.50 |
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes + daily shorts only below MA200 and 1H Laguerre RSI side | finalist | fail | in | $2,671 | 133.5 | 18.5 | 30.2 | - | 32 | - | 0.50 |
+| round 2 (the Supertrend family as bot filters) | Top 2 (base, no added filter) | base | - | in | $1,919 | 95.9 | 14.4 | 16.1 | - | 675 | - | 0.90 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes (base, no added filter) | base | - | in | $1,547 | 77.3 | 12.1 | 38.4 | - | 41 | - | 0.34 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes + 1H Precision Sniper trend state and 4H Smart Money Breakout last break | finalist | pass | in | $2,239 | 112.0 | 16.2 | 35.2 | - | 39 | - | 0.42 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes + 4H Smart Money Breakout last break and 4H ADX above 20 | finalist | pass | in | $1,395 | 69.8 | 11.2 | 40.3 | - | 39 | - | 0.31 |
 | the bots' designs (FINAL10) | Top 2 | design | - | in | $1,919 | 95.9 | 14.4 | 16.1 | - | 675 | 1.21 | 0.90 |
 | the bots' designs (FINAL10) | Turtle System 2 + bot votes | design | - | in | $1,547 | 77.3 | 12.1 | 38.4 | - | 41 | 1.58 | 0.34 |
 | buy-and-hold | Buy and hold 0.01 lot (study 1's reference) | benchmark | - | - | $72 | 3.6 | 0.7 | 26.1 | 0.10 | 1 | - | 0.05 |
@@ -1768,6 +1814,10 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes (base, no added filter) | base | - | out | $858 | 42.9 | 18.2 | 9.4 | - | 14 | - | 1.57 |
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes + daily shorts only below MA200 | finalist | fail | out | $824 | 41.2 | 17.5 | 10.9 | - | 15 | - | 1.51 |
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes + daily shorts only below MA200 and 1H Laguerre RSI side | finalist | fail | out | $824 | 41.2 | 17.5 | 10.9 | - | 15 | - | 1.51 |
+| round 2 (the Supertrend family as bot filters) | Top 2 (base, no added filter) | base | - | out | $81 | 4.1 | 1.9 | 2.3 | - | 322 | - | 0.65 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes (base, no added filter) | base | - | out | $858 | 42.9 | 18.2 | 9.4 | - | 14 | - | 1.57 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes + 1H Precision Sniper trend state and 4H Smart Money Breakout last break | finalist | pass | out | $858 | 42.9 | 18.2 | 9.4 | - | 14 | - | 1.57 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes + 4H Smart Money Breakout last break and 4H ADX above 20 | finalist | pass | out | $858 | 42.9 | 18.2 | 9.4 | - | 14 | - | 1.57 |
 | the bots' designs (FINAL10) | Top 2 | design | - | out | $81 | 4.1 | 1.9 | 2.3 | - | 322 | 1.15 | 0.65 |
 | the bots' designs (FINAL10) | Turtle System 2 + bot votes | design | - | out | $858 | 42.9 | 18.2 | 9.4 | - | 14 | 9.36 | 1.57 |
 | buy-and-hold | Buy and hold 0.01 lot (study 1's reference) | benchmark | - | - | $226 | 11.3 | 5.1 | 4.8 | 2.28 | 1 | - | 1.41 |
@@ -1797,6 +1847,10 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes (base, no added filter) | base | - | in | $1,039 | 52.0 | 52.0 | 22.4 | - | 7 | - | 0.81 |
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes + daily shorts only below MA200 | finalist | fail | in | $946 | 47.3 | 47.3 | 22.4 | - | 6 | - | 0.74 |
 | study 3 (entry filters on the bots' designs) | Turtle System 2 + bot votes + daily shorts only below MA200 and 1H Laguerre RSI side | finalist | fail | in | $946 | 47.3 | 47.3 | 22.4 | - | 6 | - | 0.74 |
+| round 2 (the Supertrend family as bot filters) | Top 2 (base, no added filter) | base | - | in | $119 | 5.9 | 5.9 | 13.1 | - | 138 | - | 0.43 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes (base, no added filter) | base | - | in | $1,039 | 52.0 | 52.0 | 22.4 | - | 7 | - | 0.81 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes + 1H Precision Sniper trend state and 4H Smart Money Breakout last break | finalist | pass | in | $1,039 | 52.0 | 52.0 | 22.4 | - | 7 | - | 0.81 |
+| round 2 (the Supertrend family as bot filters) | Turtle System 2 + bot votes + 4H Smart Money Breakout last break and 4H ADX above 20 | finalist | pass | in | $635 | 31.7 | 31.8 | 23.4 | - | 7 | - | 0.66 |
 | the bots' designs (FINAL10) | Top 2 | design | - | in | $119 | 5.9 | 5.9 | 13.1 | - | 138 | 1.08 | 0.43 |
 | the bots' designs (FINAL10) | Turtle System 2 + bot votes | design | - | in | $1,039 | 52.0 | 52.0 | 22.4 | - | 7 | 3.66 | 0.81 |
 | buy-and-hold | Buy and hold 0.01 lot (study 1's reference) | benchmark | - | - | -$303 | -15.1 | -15.2 | 22.9 | -0.65 | 1 | - | -0.91 |
