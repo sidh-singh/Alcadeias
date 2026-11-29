@@ -37,9 +37,11 @@ synthetic markets end before 2026-11-13; they are scored only on windows inside 
 from __future__ import annotations
 
 import ast
+import hashlib
 import os
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -300,7 +302,20 @@ def test_b_series_values_are_what_the_rows_read(gold, btc):
                                                                                            got["tp2_short"])
         assert np.array_equal(np.asarray(ex.tighten_be), got["tp1_long"] | got["tp1_short"])
         assert (got["tp1_long"] | got["tp1_short"]).any()
-        assert set(got) == {"buy", "sell", "tp1_long", "tp1_short", "tp2_long", "tp2_short"}
+        assert set(got) == {"buy", "sell", "tp1_long", "tp1_short", "tp2_long", "tp2_short", "valid"}
+        # F's flag (reading 11; DATA.md part 2): the port's ready, first True at the preset's warm-up on these bars
+        assert np.array_equal(got["valid"], RP.port_outputs(gold, tf)["ready"])
+        assert int(np.argmax(got["valid"])) == PS.profile(tf)["warmup_bars"] and not got["buy"][~got["valid"]].any()
+    for ctx, tf, rule, vol in ((gold, "1D", "SNP-A", "auto"), (btc, "4H", "SNP-2020", "auto"),
+                               (gold, "4H", "SNP-X", "")):
+        key = RP.SERIES[rule]
+        got = C.series_values(ctx, C.Read(key, tf, vol))
+        assert set(got) == {"buy", "sell", "valid"}, rule
+        if rule == "SNP-X":                                      # a cross needs the previous bar
+            assert not got["valid"][0] and got["valid"][1:].all()
+        else:
+            assert np.array_equal(got["valid"], RP.port_outputs(ctx, tf, key, vol)["ready"]), rule
+            assert int(np.argmax(got["valid"])) == PS.profile(tf)["warmup_bars"], rule
 
 
 def test_b_run_b_is_the_series_from_a_later_bar(gold):
@@ -811,22 +826,32 @@ REAL_ROWS = {GOLD: [("1H", "SNP", "LS", "STH", "X0", "S2"), ("4H", "SNP-M", "LS"
 def test_f_real_markets_truncation_at_sampled_bars(symbol):
     """7.5 item 2 at sampled bars of the real markets (``load3``: the data start to 2026-11-13): each row's decisions at
     a bar are unchanged when the bars after it are removed. Opt-in (``TRADEIQ3_REAL_PS=1``), through the agents'
-    memory lock; ``values=False``, so a failure says only that it failed (PREREG 3.4, 11 item 9), and any other error
-    is reported by its type only."""
+    memory lock; ``values=False``, so a failure says only that it failed (PREREG 3.4, 11 item 9), and any other error,
+    ``load3``'s included, is reported by its type only: once, after the loop and outside every ``except`` block, with
+    no traceback (no argument of a frame, which would show the bars of the whole span) and nothing chained. A missing
+    store skips."""
     if os.environ.get(REAL_ENV) != "1":
         pytest.skip(f"real markets: run through heavy.sh with {REAL_ENV}=1 (PREREG 3.6)")
-    mk = S.load3(symbol)
     failed = []
-    for tokens in REAL_ROWS[symbol]:
-        v = row(symbol, *tokens)
-        try:
-            C.assert_causal(mk, lambda c: RP.build(v, c), values=False, samples=3)
-        except AssertionError:
-            failed.append(v.id)
-        except Exception as e:          # noqa: BLE001 - report the kind only: no detail about the real bars
-            failed.append(f"{v.id} ({type(e).__name__})")
-    if failed:
-        raise AssertionError(f"the truncation check failed for {failed} (values=False: nothing more is printed)")
+    try:
+        mk = S.load3(symbol)
+    except FileNotFoundError:           # its message names store months: a skip prints none of it
+        pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
+    except Exception as e:              # noqa: BLE001 - report the kind only: no detail about the real bars
+        failed.append(f"load3 ({type(e).__name__})")
+    else:
+        for tokens in REAL_ROWS[symbol]:
+            v = row(symbol, *tokens)
+            try:
+                C.assert_causal(mk, lambda c, v=v: RP.build(v, c), values=False, samples=3)
+            except AssertionError:
+                failed.append(v.id)
+            except Exception as e:      # noqa: BLE001 - report the kind only: no detail about the real bars
+                failed.append(f"{v.id} ({type(e).__name__})")
+        del mk
+    if failed:                          # outside the handlers: nothing chained, no traceback, no funcargs
+        pytest.fail(f"{symbol}: the truncation check failed for {', '.join(failed)} (values=False: nothing more is "
+                    "printed; PREREG 3.4, 11 item 9)", pytrace=False)
 
 
 # ───────────────────────────── (g) words ─────────────────────────────
@@ -887,8 +912,10 @@ def autumn():
 
 
 def test_h_the_episode_test_reads_a_friday_long_stopped_on_the_following_monday(autumn):
-    """8.3 / reading C1: a long whose decision bar opens on a Friday of October 2026 (UTC) and whose stop fills inside
-    the 1D bar of the following Monday (which holds gold's Sunday reopen)."""
+    """8.3 / reading C1: a long whose entry decision, the decision bar's close, lies on a Friday of October 2026 (UTC,
+    [Friday 00:00, Saturday 00:00)) and whose stop fills inside the 1D bar of the following Monday (which holds gold's
+    Sunday reopen). The boundary bars: the one opening on Thursday 20:00 closes on Friday 00:00, a Friday decision;
+    the one opening on Friday 20:00 closes on Saturday 00:00 (it fills at Sunday's reopen), not a Friday decision."""
     b4, d1 = autumn.bars("4H"), autumn.bars("1D")
     days = pd.to_datetime(b4.t, unit="s", utc=True)
     fri = int(np.flatnonzero((days.dayofweek == 4) & (days.month == 10) & (days.hour == 12))[0])
@@ -910,6 +937,18 @@ def test_h_the_episode_test_reads_a_friday_long_stopped_on_the_following_monday(
     assert RP.episode42(trades(side=-1), b4, d1)["candidates"] == 0
     assert RP.episode42(trades(reason="signal"), b4, d1)["candidates"] == 1           # a Friday long, not stopped
     assert RP.episode42(trades().iloc[:0], b4, d1) == {"candidates": 0, "holds": False, "trade": None}
+    # the boundary bars of Friday 2 October 2026 (8.3: the entry decision is the decision bar's close)
+    thu20 = int(np.flatnonzero(days == pd.Timestamp("2026-10-01 20:00", tz="UTC"))[0])
+    fri20 = int(np.flatnonzero(days == pd.Timestamp("2026-10-02 20:00", tz="UTC"))[0])
+    assert (int(b4.tc[thu20]), int(b4.tc[fri20])) == (M.s_of("2026-10-02"), M.s_of("2026-10-03"))
+    monday = pd.Timestamp("2026-10-05 03:00", tz="UTC")
+    reopen = pd.Timestamp("2026-10-04 23:00", tz="UTC")                               # gold's Sunday reopen
+    x = RP.episode42(trades(bar=thu20, exit_time=monday), b4, d1)
+    assert x == {"candidates": 1, "holds": True, "trade": 0}                           # decided on Friday 00:00
+    assert RP.episode42(trades(bar=thu20, reason="gap stop", exit_time=reopen), b4, d1)["holds"]
+    for xt, why in ((reopen, "gap stop"), (monday, "stop")):
+        y = RP.episode42(trades(bar=fri20, reason=why, exit_time=xt), b4, d1)
+        assert y == {"candidates": 0, "holds": False, "trade": None}, why           # decided on Saturday 00:00
 
 
 def test_h_claim_42_runs_v_ps_on_the_window_and_cannot_be_tested_outside_october_2026(autumn):
@@ -926,6 +965,47 @@ def test_h_claim_42_runs_v_ps_on_the_window_and_cannot_be_tested_outside_october
     assert cw["candidates"] == want["candidates"] and cw["holds"] is want["holds"]
     assert cw["verdict"] == ("holds" if want["holds"] else "does not hold") and len(r.trades) >= 1
     assert RP.claim42(Evidence({GOLD: autumn}, spans, symbols=(BTC,))) == []        # gold's episode only
+
+
+@pytest.fixture
+def folders(tmp_path, monkeypatch):
+    """Both studies' folders as the shim's guard reads them: empty tmp folders, so the seal is closed whatever the
+    repository holds (``freeze_both`` opens it; the static scan allows a test exactly this: STUDY_DIR, ROUND2_DIR)."""
+    s4, r2 = tmp_path / "study4", tmp_path / "round2"
+    s4.mkdir()
+    r2.mkdir()
+    monkeypatch.setattr(S, "STUDY_DIR", s4)
+    monkeypatch.setattr(S, "ROUND2_DIR", r2)
+    return SimpleNamespace(s4=s4, r2=r2)
+
+
+def freeze_both(f) -> None:
+    """Both tmp folders frozen: FINALISTS.md and a matching FINALISTS.md.sha256 (PREREG 7.5)."""
+    for d in (f.s4, f.r2):
+        text = "# Finalists\n\nFinalists: 0\n"
+        (d / "FINALISTS.md").write_text(text, encoding="utf-8")
+        (d / "FINALISTS.md.sha256").write_text(hashlib.sha256(text.encode()).hexdigest() + "  FINALISTS.md\n")
+
+
+def test_h_claim_42_computes_nothing_on_a_sealed_window(autumn, folders):
+    """PREREG 3.3 drives each claim extra with e0, e1, e2 and the forward window. No sealed window of gold holds
+    October 2026, so claim 42's extra executes nothing there: before both freezes, as after, each gets one row that
+    cannot be tested there, from the dates alone (the windows' own spans: the evidence gives none). Nothing ran: any
+    ``run_exec3`` on these spans would raise SealedError while the seal is closed (checked here on e1)."""
+    want = "cannot be tested here (the episode lies outside the window)"
+    v = row(GOLD, "4H", "SNP")
+    for frozen in (False, True):
+        if frozen:
+            freeze_both(folders)
+        assert S.both_frozen() is frozen
+        for w in ("e0", "e1", "e2", "fwd"):
+            ev = SimpleNamespace(symbols=[GOLD], context=lambda s: autumn, windows=(w,))
+            rows = RP.claim42(ev)
+            assert len(rows) == 1 and rows[0]["window"] == w and rows[0]["holds"] is None, w
+            assert rows[0]["verdict"] == want and rows[0]["start"] == rows[0]["end"] == "", w
+        if not frozen:
+            with pytest.raises(S.SealedError):
+                S.run_exec3(autumn.mk, RP.build(v, autumn), *S.window_span3("e1", GOLD), 1.0)
 
 
 def test_h_the_pairs_and_the_code_facts():

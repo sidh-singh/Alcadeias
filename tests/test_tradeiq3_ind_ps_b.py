@@ -15,13 +15,19 @@ key ``ps``; the spec is ``backtest_results/tradeiq_supertrend/survey/spec_sniper
    series; the engine's invariants (the labels, the candidates, the exits, the Trade object's fields from bar to bar,
    the re-entries, the trap-1 stream); and the alternative readings' keywords.
 4. Truncation invariance: the outputs up to bar T are unchanged when the bars after T are removed.
-5. Real bars (skipped when the tick store is absent; run through the study's heavy-run wrapper): XAUUSDm and BTCUSDm,
-   1H / 4H / 1D, from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol)`` and ``Context3(mk).bars(tf)``, from each
-   data start (nothing at or after 2026-11-13 00:00 UTC is loaded), with the volume of ``Context3.volume`` (gold tick
-   volume, BTC Binance volume from the klines load3 set; BTC's tick volume as the second reading): it runs, the
-   contract and the invariants hold, a cut at one T changes nothing before it. Indicator values and event counts
-   only: no profit or loss is computed. The test reads bars before 2021-01-01, so it reports pass or fail only, with
-   the name of the step that failed (PREREG 3.4, 11 item 9; ``real_step``).
+5. Real bars (opt-in: only with TRADEIQ3_REAL_PORTS=1, through the agents' memory lock, PREREG 3.6; skipped
+   otherwise, before the store is touched, and when the tick store is absent):
+
+       zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 python3 -m pytest -q \\
+           tests/test_tradeiq3_ind_ps_b.py -k real_bars
+
+   XAUUSDm and BTCUSDm, 1H / 4H / 1D, from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol,
+   end="2026-11-13")`` and ``Context3(mk).bars(tf)``, from each data start (nothing at or after 2026-11-13 00:00 UTC
+   is loaded), with the volume of ``Context3.volume`` (gold tick volume, BTC Binance volume from the klines load3 set;
+   BTC's tick volume as the second reading): it runs, the contract and the invariants hold, a cut at one T changes
+   nothing before it. Indicator values and event counts only: no profit or loss is computed. The test reads bars
+   before 2021-01-01, so it reports pass or fail only, with the name of the step that failed (PREREG 3.4, 11 item 9;
+   ``real_step``, whose failure has no traceback and is not chained to the error; never ``--full-trace``).
 
 Port A (``backtesting/research/tradeiq3_ind_ps.py``) is not imported; its code was not read, only its module
 docstring's contract (the key names, their dtypes, the keyword names), which port B follows; the two are compared
@@ -34,6 +40,7 @@ from __future__ import annotations
 import contextlib
 import inspect
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -1101,26 +1108,38 @@ def test_truncation_invariance(seed, tf, kw):
 # ───────────────────────────── 5. the real bars (to 2026-11-13) ─────────────────────────────
 
 TFS = {"1H": 3600, "4H": 14400, "1D": 86400}
-REAL_END = "2026-11-13"
+REAL_END = "2026-11-13"                 # exclusive: load3's own end before both freezes, written out
+REAL_ENV = "TRADEIQ3_REAL_PORTS"         # the opt-in of the real-bar test (run through heavy.sh)
 
 
 @contextlib.contextmanager
 def real_step(symbol, tf, step):
     """A step of the real-bar test, which reads bars before 2021-01-01: it reports pass or fail only, with the step's
     name and the error's type (PREREG 3.4, 11 item 9). Neither an assertion's message nor pytest's introspection of
-    it is printed, since either could name a bar or a value of the whole span."""
+    it (this module's asserts are rewritten) is printed, since either could name a bar or a value of the whole span:
+    the failure has no traceback (``pytrace=False``) and is not chained to the error (``from None``; in a
+    ``contextlib`` helper the ``with`` statement is still handling the error when this frame raises, so raising after
+    the handler alone would still chain it). Skips pass through. Never run the real-bar test with ``--full-trace``
+    before both freezes: it prints ``contextlib``'s frames with their arguments, the error among them."""
+    failed = None
     try:
         yield
     except Exception as e:                       # noqa: BLE001 - pass or fail only (PREREG 3.4, 11 item 9)
-        pytest.fail(f"{symbol} {tf}: {step} failed ({type(e).__name__})", pytrace=False)
+        failed = type(e).__name__
+    if failed is not None:
+        raise pytest.fail.Exception(f"{symbol} {tf}: {step} failed ({failed})", pytrace=False) from None
 
 
 @pytest.fixture(scope="module")
 def real():
-    """The study's 1H / 4H / 1D bars of one symbol from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol)``, from
-    its data start to 2026-11-13 00:00 UTC (exclusive), and ``Context3``, with the PREREG volume of
-    ``Context3.volume`` (gold tick volume, BTC Binance volume from the klines load3 set) and the tick volume; only
-    the arrays the script reads are kept (one symbol in memory)."""
+    """The study's 1H / 4H / 1D bars of one symbol from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol,
+    end="2026-11-13")``, from its data start to 2026-11-13 00:00 UTC (exclusive), and ``Context3``, with the PREREG
+    volume of ``Context3.volume`` (gold tick volume, BTC Binance volume from the klines load3 set) and the tick volume;
+    only the arrays the script reads are kept (one symbol in memory). Opt-in: without TRADEIQ3_REAL_PORTS=1 the test
+    skips here, before the store is touched (run it through heavy.sh, PREREG 3.6). A missing store skips; any other
+    error of ``load3`` is reported by its type only (``real_step``)."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     from backtesting.data import store
     from backtesting.research import tradeiq3_market as T3
     cache = {}
@@ -1134,10 +1153,11 @@ def real():
                 months = store.available_months(symbol)
                 if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
                     pytest.skip(f"the tick store of {symbol} is not on this machine")
-                try:
-                    mk = T3.load3(symbol)
-                except FileNotFoundError:
-                    pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
+                with real_step(symbol, "1H / 4H / 1D", "load3"):
+                    try:
+                        mk = T3.load3(symbol, end=REAL_END)
+                    except FileNotFoundError:
+                        pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
             out = {}
             with real_step(symbol, "1H / 4H / 1D", "building the bars"):
                 ctx = T3.Context3(mk)
@@ -1192,3 +1212,33 @@ def test_real_bars_smoke(symbol, real):
                 q = O.ps(b.o, b.h, b.l, b.c, b.tick_v, t=b.t, tc=b.tc, tf_seconds=sec, mintick=b.tick)
                 check_engine_invariants(q, b.o, b.h, b.l, b.c, b.t, start=O.START_DEFAULT)
                 assert same(q["ema_fast"], r["ema_fast"]) and same(q["adx"], r["adx"])
+
+
+def test_real_step_reports_pass_or_fail_only():
+    """``real_step`` on planted failures (synthetic values, no market data): one failure with the step's name and the
+    error's type, no traceback, not chained to the error, so pytest's report (``-l`` too) holds neither the error's
+    message nor the rewritten introspection of a failed assert; skips pass through."""
+    secret = 1234.567
+    x = np.array([secret, 1999.75])                                 # "the whole span's prices"
+
+    def failure_of(fn):
+        with pytest.raises(pytest.fail.Exception) as ei:
+            with real_step("XAUUSDm", "4H", "the tick grid"):
+                fn()
+        f = ei.value
+        shown = str(ei.getrepr(style="value", funcargs=True, showlocals=True, chain=True))
+        assert f.pytrace is False and f.__cause__ is None and f.__suppress_context__
+        assert "1234.567" not in shown and "1999.75" not in shown and "During handling" not in shown, shown
+        return str(f)
+
+    def value_error():
+        raise ValueError(f"o: {secret} is not a multiple of the tick 0.01")
+
+    def rewritten_assert():
+        assert np.array_equal(np.round(x * 100) / 100, x)
+
+    assert failure_of(value_error) == "XAUUSDm 4H: the tick grid failed (ValueError)"
+    assert failure_of(rewritten_assert) == "XAUUSDm 4H: the tick grid failed (AssertionError)"
+    with pytest.raises(pytest.skip.Exception):
+        with real_step("XAUUSDm", "1H / 4H / 1D", "load3"):
+            pytest.skip("the tick store is not on this machine")

@@ -12,8 +12,14 @@ notes for readers are ``backtest_results/tradeiq_supertrend/porting/ps.md``.
 and shapes, floats bit for bit (the same 64-bit patterns, so the sign of a zero counts; NaN on the same bars), ints
 and bools exactly. No tolerance anywhere.
 
-1. Real bars: the reconciliation of record (PREREG 3.3 and 5.6; skipped when the tick store is absent; run them
-   through the study's heavy-run wrapper). The bars are the shim's: ``tradeiq3_market.load3(symbol)`` and
+1. Real bars: the reconciliation of record (PREREG 3.3 and 5.6). They load real bars, so they run only when asked
+   for, through the agents' lock for memory-heavy jobs (PREREG 3.6); without TRADEIQ3_REAL_PORTS=1 they skip before
+   the store is touched, and they skip when the tick store is absent:
+
+       zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 python3 -m pytest -q \\
+           tests/test_tradeiq3_ind_ps.py
+
+   The bars are the shim's: ``tradeiq3_market.load3(symbol, end="2026-11-13")`` and
    ``Context3(mk).bars(tf)`` (complete bars; nothing at or after 2026-11-13 00:00 UTC is loaded), from each market's
    data start (``DATA_START``, its store's first month: PREREG 2.1 and 5.6), each market with its own tick (10^-digits,
    PREREG 6.4).
@@ -41,9 +47,13 @@ and bools exactly. No tolerance anywhere.
      2021-01-01 to 2026-11-13, with the same decision bars.
    - What a failure prints. Until both freezes nothing about a bar before 2021-01-01 is printed, and a check that
      reads the whole span reports pass or fail only (PREREG 3.4, 11 item 9). So assertion rewriting is off in this
-     module (PYTEST_DONT_REWRITE): a failed assert prints its own message only. The real-bar checks' messages name
-     ``dv`` bars only (``why_dv``), and an error raised on the real bars is reported by its type only
-     (``real_check``).
+     module (PYTEST_DONT_REWRITE), the real-bar checks' messages name ``dv`` bars only (``why_dv``), and every
+     failure on the real bars, ``load3``'s included, leaves ``real_check`` as one failure with no traceback and not
+     chained to the error behind it: no frame, no argument or local of a frame (the bars of the whole span) and no
+     other message is printed. A failed assert of this module is reported by its own message, any other error (a
+     port's, the shim's, numpy's, an assertion raised outside this module) by its type only. Never run these tests
+     with ``--full-trace`` before both freezes: it prints the frames of ``contextlib`` with their arguments, the error
+     behind the failure among them.
 2. The three mismatches the reconciliation found, by hand (L186-187, L284; L302-311; trap 13).
 3. Hand-made series (zero ranges, flat runs, ties on a whole-number tick, steps, zigzags, outside bars, runs of
    zero-range bars, weekend gaps, no / zero / late volume) under several input sets, and series cut short.
@@ -60,6 +70,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -81,6 +92,7 @@ START_OF = {"XAUUSDm": "2016-01-01", "BTCUSDm": "2018-01-01", "EURUSDm": "2017-1
             "USDJPYm": "2017-11-01", "USTECm": "2020-06-01"}
 DIGITS_OF = {"XAUUSDm": 3, "BTCUSDm": 2, "EURUSDm": 5, "GBPUSDm": 5, "USDJPYm": 3, "USTECm": 2}
 REAL_END = "2026-11-13"
+REAL_ENV = "TRADEIQ3_REAL_PORTS"               # the opt-in of the real-bar tests (run through heavy.sh)
 DV = ("2021-01-01", "2026-11-13")                 # PREREG 3.1: the window whose event counts may be printed
 YEARS = tuple(range(2021, 2027))
 HOUR, DAY = 3600, 86400
@@ -155,15 +167,26 @@ def why_dv(x, y, b, n=3) -> dict:
 
 @contextlib.contextmanager
 def real_check(*what):
-    """An error raised on the real bars (by a port, the shim or numpy) is reported by its type only, since its message
-    could name a bar or a value before 2021-01-01 (PREREG 3.4, 11 item 9). This module's own assertions pass through:
-    their messages name dv bars only, and their expressions are not rewritten (PYTEST_DONT_REWRITE)."""
+    """A check on the real bars, reported as pass or fail only (PREREG 3.4, 11 item 9). Every failure leaves as one
+    failure without a traceback (``pytrace=False``) and not chained to the error behind it (``from None``: in a
+    ``contextlib`` helper the ``with`` statement is still handling that error when this frame raises, so only
+    ``from None`` stops pytest from printing it under "During handling of the above exception"). So pytest prints no
+    frame, no argument or local of a frame (the bars of the whole span, as in ``_alternatives_on``'s ``b`` and ``d``)
+    and no message but this one. An assertion raised in this module's own code keeps its message: it is not rewritten
+    (PYTEST_DONT_REWRITE) and names dv bars only (``why_dv``). Any other error (by a port, the shim, numpy, or an
+    assertion raised outside this module) is reported by its type only, since its message could name a bar or a value
+    before 2021-01-01. Skips and pytest's own failures pass through (they are not ``Exception``)."""
+    where = " / ".join(map(str, what))
     try:
         yield
-    except AssertionError:
-        raise
     except Exception as e:                       # noqa: BLE001 - pass or fail only (PREREG 3.4, 11 item 9)
-        pytest.fail(f"{' / '.join(map(str, what))}: {type(e).__name__} on the real bars", pytrace=False)
+        tb = e.__traceback__
+        while tb.tb_next is not None:            # the frame that raised it
+            tb = tb.tb_next
+        own = isinstance(e, AssertionError) and tb.tb_frame.f_globals is globals()
+        del tb
+        said = f"AssertionError: {e}" if own else f"{type(e).__name__} on the real bars"
+        raise pytest.fail.Exception(f"{where}: {said}", pytrace=False) from None
 
 
 def both(o, h, l, c, v, **kw):
@@ -336,8 +359,9 @@ def real_bars(symbol: str) -> NS:
     PREREG's volume (``Context3.volume``: gold and the claim markets tick volume, BTC the Binance volume of the klines
     load3 set) and the tick volume, the fill time of each bar (the first M1 open at or after its close: PREREG 4.1),
     the dv mask and each bar's year, and both ports' outputs with the PREREG's inputs. The M1 bars are released once
-    the bars are built. Skips when the store or BTC's kline files are not on this machine; any other error is reported
-    by its type only (``real_check``)."""
+    the bars are built. Skips when the store or BTC's kline files are not on this machine; any other error, ``load3``'s
+    included, is reported by its type only (``real_check``). The end is written out (load3's default end becomes the
+    data end once both freezes exist)."""
     from backtesting.data import store
     from backtesting.research import tradeiq3_market as T3
     start = T3.DATA_START[symbol]
@@ -346,10 +370,11 @@ def real_bars(symbol: str) -> NS:
         months = store.available_months(symbol)
         if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
             pytest.skip(f"the tick store of {symbol} is not on this machine")
-        try:
-            mk = T3.load3(symbol)
-        except FileNotFoundError:
-            pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
+        with real_check(symbol, "load3"):
+            try:
+                mk = T3.load3(symbol, end=REAL_END)
+            except FileNotFoundError:
+                pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
     with real_check(symbol, "the bars and the ports' outputs"):
         ctx = T3.Context3(mk)
         d = NS(start=start, m1_first=int(mk.t[0]), m1_last=int(mk.t[-1]), end_s=int(mk.end_s), tick=float(mk.tick),
@@ -376,7 +401,11 @@ def real_bars(symbol: str) -> NS:
 
 @pytest.fixture(scope="module")
 def real():
-    """``real_bars`` per market, computed once (one market's M1 bars in memory at a time)."""
+    """``real_bars`` per market, computed once (one market's M1 bars in memory at a time). Opt-in: without
+    TRADEIQ3_REAL_PORTS=1 every real-bar test skips here, before the store is touched (run them through heavy.sh,
+    PREREG 3.6)."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     cache = {}
 
     def get(symbol):
@@ -572,6 +601,42 @@ def test_real_bars_port_b_reading_keywords(symbol, real):
                     assert changed(rb, b.a, b.dv, [k for k in A.KEYS if k not in moved]) == 0, (symbol, tf)
                     assert all(np.array_equal(rb[k][b.dv], b.a[k][b.dv] + 5000) for k in moved), (symbol, tf)
             assert got == want, (symbol, tf, got)
+
+
+def test_real_check_reports_pass_or_fail_only():
+    """``real_check`` on planted failures (synthetic values, no market data): each leaves as one failure with no
+    traceback and not chained to the error behind it, so pytest's report holds the helper's line only, with ``-l``
+    too: a port's or numpy's error by its type, an assertion raised outside this module by its type, an assertion of
+    this module by its own message, never the arguments of the frame that raised it; skips pass through."""
+    secret = "SENTINEL 1234.567 at 2017-03-04"
+    span = NS(t=np.array([987654321, 987657921]), c=np.array([1234.567, 1234.568]))   # "the whole span's bars"
+
+    def failure_of(fn, *what):
+        with pytest.raises(pytest.fail.Exception) as ei:
+            with real_check(*what):
+                fn()
+        f = ei.value
+        shown = str(ei.getrepr(style="value", funcargs=True, showlocals=True, chain=True))
+        assert f.pytrace is False and f.__cause__ is None and f.__suppress_context__, str(f)
+        for leak in (secret, "1234.567", "987654321", "During handling"):
+            assert leak not in str(f) and leak not in shown, (leak, shown)
+        return str(f)
+
+    def port_error():
+        raise ValueError(secret)
+
+    def numpy_assert():
+        np.testing.assert_array_equal(span.c[:1], span.c[1:], err_msg=secret)
+
+    def own_assert(b=span):
+        assert b.c[0] > b.c[1], ("XAUUSDm", "1D", "ema_seed_sma", 1)
+
+    assert failure_of(port_error, "XAUUSDm", "1D") == "XAUUSDm / 1D: ValueError on the real bars"
+    assert failure_of(numpy_assert, "XAUUSDm") == "XAUUSDm: AssertionError on the real bars"
+    assert failure_of(own_assert, "XAUUSDm") == "XAUUSDm: AssertionError: ('XAUUSDm', '1D', 'ema_seed_sma', 1)"
+    with pytest.raises(pytest.skip.Exception):
+        with real_check("XAUUSDm", "load3"):
+            pytest.skip("the tick store is not on this machine")
 
 
 # ───────────────────────────── 2. the three mismatches, by hand ─────────────────────────────

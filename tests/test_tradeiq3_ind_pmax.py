@@ -67,6 +67,13 @@ exactly. No tolerance anywhere.
 
 Line numbers L.. are those of the plain-text copy of the owner's script (``textutil -convert txt``; third-party code,
 cited, never copied). Run with NUMBA_CACHE_DIR set (port A's loop compiles with ``cache=True``).
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_pmax.py
 """
 
 from __future__ import annotations
@@ -76,6 +83,7 @@ import inspect
 import itertools
 import math
 import numbers
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -388,9 +396,14 @@ def real_bars(symbol):
     return _REAL[symbol]
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """``real_bars``, each market loaded once; the bars are released when the module's tests end."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     yield real_bars
     _REAL.clear()
 

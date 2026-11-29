@@ -28,10 +28,12 @@ and 7.12's RMI pairs, 8.4's statement).
         zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_RMI=1 python3 -m pytest -q \\
             tests/test_tradeiq3_rules_rmi.py -k real
 (f) Words, refusals, transfer copies, the warm-up and the cache keys; (g) no loader or scorer of studies 1-2 here
-    (PREREG 3.3); (h) the claim extras.
+    (PREREG 3.3); (h) the claim extras, and claim 33 driven with e0, e1, e2 and the forward window (3.3): refused
+    while the guard's folders hold no FINALISTS.md, e1 open once both are frozen (tmp folders).
 
 Synthetic markets start on 2021-03-01, inside study 4's open span [2021-01-01, 2026-11-13), so the shim's guard
-admits them; no store, no Binance file and no real-market P/L. Section (e) loads the real bars through the shim's
+admits them, but for two from 2020-06-01, inside e1, which (h)'s guard test executes on only once both tmp folders
+are frozen; no store, no Binance file and no real-market P/L. Section (e) loads the real bars through the shim's
 ``load3`` and prints nothing but pass or fail (PREREG 3.4, 11 item 9). RMI-R reads port A's ``osc="rsi"``; the tests
 that compute it skip if that keyword is absent (``needs_osc``).
 """
@@ -39,10 +41,12 @@ that compute it skip if that keyword is absent (``needs_osc``).
 from __future__ import annotations
 
 import ast
+import hashlib
 import inspect
 import math
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -547,13 +551,13 @@ def test_b_the_claim_market_rows_v_and_k():
 
 # ───────────────────────────── (c) the wiring with the real port ─────────────────────────────
 
-def walk(days, seed, symbol=GOLD, sp=0.2, p0=2000.0, weekends=False, klines_seed=None, slow=0.0):
+def walk(days, seed, symbol=GOLD, sp=0.2, p0=2000.0, weekends=False, klines_seed=None, slow=0.0, start=T0):
     """A shim market of a random walk on swings of about 23, 4.3 and 0.9 days (and ``slow`` x p0 on 45 days, which
-    gives RMI events on 1D bars too), tick counts 1-59 per M1 bar; ``weekends``: shut from Friday 21:00 to Sunday 23:00
-    UTC as gold is; ``klines_seed`` (BTC): synthetic Binance 1h volumes, lognormal, unrelated to the tick counts, 12
-    hours without a kline."""
+    gives RMI events on 1D bars too), tick counts 1-59 per M1 bar, from ``start`` (UTC s); ``weekends``: shut from
+    Friday 21:00 to Sunday 23:00 UTC as gold is; ``klines_seed`` (BTC): synthetic Binance 1h volumes, lognormal,
+    unrelated to the tick counts, 12 hours without a kline."""
     rng = np.random.default_rng(seed)
-    t = int(T0) + 60 * np.arange(days * 1440, dtype=np.int64)
+    t = int(start) + 60 * np.arange(days * 1440, dtype=np.int64)
     if weekends:
         wd = (t // DAY + 3) % 7
         tod = t % DAY
@@ -772,7 +776,7 @@ def test_c_rmi_st_is_a_chain_of_reversals_on_ls_and_long_or_flat_on_lo(gold):
 def test_c_the_series_values_are_what_the_rows_read(gold, btc, eur, symbol):
     """3.5's merge check compares ``C.series_values`` of a row's reads: buy, sell and the state (+1 / -1 / 0) of the
     events the row's Exec reads, for every rule kind; run B (from a later bar) is the port on the bars from there,
-    with the same volume."""
+    with the same volume. ``valid`` is F's flag (DATA.md part 2, 2.4): the line ``rsi_mfi`` exists, from bar 14."""
     ctx = {GOLD: gold, BTC: btc, EUR: eur}[symbol]
     for v in R.variants(symbol):
         if v.params["filter"] not in ("F0",) and v.params["rule"] == "RMI":
@@ -781,7 +785,9 @@ def test_c_the_series_values_are_what_the_rows_read(gold, btc, eur, symbol):
             continue
         ex = R.build(v, ctx)
         got = C.series_values(ctx, C.reads_of(v)[1])
-        assert set(got) == {"buy", "sell", "state"}, v.id
+        assert set(got) == {"buy", "sell", "state", "valid"}, v.id
+        line = R.events_of(ctx, v)[0]["rsi_mfi"]                     # F's flag: the line exists (reading 3)
+        assert same(got["valid"], np.isfinite(line)) and int(np.argmax(got["valid"])) == 14, v.id
         assert same(got["buy"], ex.buy) and same(got["sell"], ex.sell), v.id
         o = R.events_of(ctx, v)[0]
         assert same(got["state"], np.where(o["positive"], 1, np.where(o["negative"], -1, 0))), v.id
@@ -913,19 +919,22 @@ def test_e_real_markets_truncation_check_through_the_lock(symbol):
             tests/test_tradeiq3_rules_rmi.py -k real
 
     Without TRADEIQ3_REAL_RMI=1 it skips before the store is touched. It reports pass or fail only: no bar, value,
-    count or date (PREREG 3.4, 11 item 9), and no profit or loss is computed."""
+    count or date (PREREG 3.4, 11 item 9), and no profit or loss is computed. Any error, ``load3``'s included, is
+    reported by the row (or "load3") and its type only, after the loop, with no traceback and nothing chained."""
     if os.environ.get(REAL_ENV) != "1":
         pytest.skip(f"the real-market truncation check: run it through heavy.sh with {REAL_ENV}=1 (PREREG 3.6)")
     with pytest.MonkeyPatch.context() as mp:
         mp.delenv("ALCADEIAS_STORE_DIR", raising=False)
         if not set(store.available_months(symbol)):
             pytest.skip(f"the tick store of {symbol} is not on this machine")
+        failed, mk = [], None
         try:
             mk = S.load3(symbol)
         except FileNotFoundError:
             pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
-    failed = []
-    for vid in REAL_ROWS[symbol]:
+        except Exception as e:                    # noqa: BLE001 - pass or fail only (PREREG 3.4, 11 item 9)
+            failed.append(f"load3 ({type(e).__name__})")
+    for vid in REAL_ROWS[symbol] if mk is not None else ():
         if "|RMI-R|" in vid and not HAS_OSC:
             continue
         v = V(vid)
@@ -933,7 +942,8 @@ def test_e_real_markets_truncation_check_through_the_lock(symbol):
             C.assert_causal(mk, lambda c, v=v: R.build(v, c), samples=2, seed=20261129, values=False)
         except Exception as e:                    # noqa: BLE001 - pass or fail only (PREREG 3.4, 11 item 9)
             failed.append(f"{vid} ({type(e).__name__})")
-    if failed:
+    del mk
+    if failed:                                    # outside the handlers: nothing chained, no traceback, no funcargs
         pytest.fail(f"{symbol}: the truncation check failed for {', '.join(failed)}", pytrace=False)
 
 
@@ -945,9 +955,11 @@ def test_f_describe_every_row(symbol):
     for v in R.variants(symbol):
         s = R.describe(v)
         p = v.params
-        for part in (C.SIDE_WORDS[p["side"]], C.EXIT_WORDS[p["exit"]], C.STOP_WORDS[p["stop"]],
+        for part in (C.SIDE_WORDS[p["side"]], C.exit_words(p["exit"], p["stop"]), C.STOP_WORDS[p["stop"]],
                      C.FILTER_WORDS[p["filter"]], f"on {v.tf} bars", "RMI Trend Sniper", "66", "30", "EMA(5)"):
             assert part in s, (v.id, part)
+        if p["stop"] == "S0":                                              # 4.5: no stop, so no word of one
+            assert "out at the stop" not in s and "after a stop or a target" not in s, v.id
         rule = p["rule"]
         assert ("RSI(14) of the close alone" in s) is (rule == "RMI-R"), v.id
         assert ("green candles" in s) is (rule == "RMI-ST"), v.id
@@ -1109,6 +1121,68 @@ def test_h_claim33_executes_both_rows_and_grades_pf(gold, btc):
     assert all(r["information"] for r in e1 if r["window"] == "e1")                   # 8.1: e1 is information
     with pytest.raises(ValueError):
         R.claim33(Evidence({GOLD: gold}, windows=("dv",)))                             # the claims read cw (8.1)
+
+
+@pytest.fixture
+def folders(tmp_path, monkeypatch):
+    """Both studies' folders as the shim's guard reads them: empty tmp folders, so the seal is closed whatever the
+    repository holds (``freeze_both`` opens it; the static scan allows a test exactly this: STUDY_DIR, ROUND2_DIR)."""
+    s4, r2 = tmp_path / "study4", tmp_path / "round2"
+    s4.mkdir()
+    r2.mkdir()
+    monkeypatch.setattr(S, "STUDY_DIR", s4)
+    monkeypatch.setattr(S, "ROUND2_DIR", r2)
+    return SimpleNamespace(s4=s4, r2=r2)
+
+
+def freeze_both(f) -> None:
+    """Both tmp folders frozen: FINALISTS.md and a matching FINALISTS.md.sha256 (PREREG 7.5)."""
+    for d in (f.s4, f.r2):
+        text = "# Finalists\n\nFinalists: 0\n"
+        (d / "FINALISTS.md").write_text(text, encoding="utf-8")
+        (d / "FINALISTS.md.sha256").write_text(hashlib.sha256(text.encode()).hexdigest() + "  FINALISTS.md\n")
+
+
+@pytest.fixture(scope="module")
+def inside_e1():
+    """Gold and BTC (with synthetic klines) from 2020-06-01 to 2020-12-18 (synthetic): a span inside e1 that the
+    markets hold, so that claim 33's rows can execute there once both folders are frozen."""
+    t0 = M.s_of("2020-06-01")
+    return {GOLD: S.Context3(walk(200, 47, slow=0.08, start=t0)),
+            BTC: S.Context3(walk(200, 48, symbol=BTC, sp=5.0, p0=30000.0, klines_seed=49, slow=0.08, start=t0))}
+
+
+def test_h_claim33_refuses_every_sealed_window_before_both_freezes_and_opens_after(gold, btc, inside_e1, folders):
+    """PREREG 3.3 drives each claim extra with e0, e1, e2 and the forward window. Claim 33 reads cw, and e1 only after
+    both freezes (8.1): e0, e2 and the forward window are refused always (ValueError); e1 is refused before both
+    freezes (SealedError, the shim's guard in ``run_exec3``), on its own span (the evidence gives none) and on a span
+    inside it that the evidence gives and the market holds; once both folders are frozen that span gives the three
+    rows, information (8.1)."""
+    def ev(ctxs, windows, span=None):
+        e = SimpleNamespace(symbols=tuple(ctxs), context=lambda s: ctxs[s], windows=windows)
+        if span is not None:
+            e.span = lambda w, s: span
+        return e
+    inside = ("2020-09-01", "2020-12-01")                                     # inside e1 (2018-11-13 to 2021-01-01)
+    for frozen in (False, True):
+        if frozen:
+            freeze_both(folders)
+        assert S.both_frozen() is frozen
+        for s, ctx in ((GOLD, gold), (BTC, btc)):
+            for w in ("e0", "e2", "fwd"):
+                with pytest.raises(ValueError, match="claim 33 is graded on cw"):
+                    R.claim33(ev({s: ctx}, (w,)))
+            if not frozen:
+                with pytest.raises(S.SealedError):
+                    R.claim33(ev({s: ctx}, ("e1",)))
+        for s, ctx in inside_e1.items():
+            if not frozen:
+                with pytest.raises(S.SealedError):
+                    R.claim33(ev({s: ctx}, ("e1",), inside))
+                continue
+            rows = R.claim33(ev({s: ctx}, ("e1",), inside))
+            assert [(r["symbol"], r["window"], r["tf"]) for r in rows] == [(s, "e1", tf) for tf in ("4H", "1H", "1D")]
+            assert all(r["information"] and (r["start"], r["end"]) == inside for r in rows), s
 
 
 def test_h_claim33_part_reads_pf_as_8_1_says():

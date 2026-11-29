@@ -99,6 +99,11 @@ The series (3.5; ``tradeiq3_rules_common``'s registry)
   compared bit for bit). The base set, the exits, SMB-X1, SMB-X3, VOL and ADX20GE read it.
 * "SMB-CH" (W 51: the previous bar's 50-bar channel; no merge check): ``buy`` and ``sell``.
 Both read no volume. The VOL rows also read "SMA(20) of volume" (``tradeiq3_filters.series_of``) with the volume of 2.3.
+Each also gives ``valid``, F's flag for DATA.md part 2 (2.4: "Each series' first valid bar F on the real bars"; the
+data module's reading 7 reads it and leaves it out of the merge check), the porting specification's F as 3.5 gives it:
+SMB's from bar 50, the first bar that can know a swing (pivots of 25 bars on each side, known 25 bars late), and
+SMB-CH's from bar 51, the first bar whose channel test and its test at t - 1 both have their 50 earlier bars (reading
+3). Neither depends on the bars' values: which swings exist is the merge check's (3.5 Part 2), not F's.
 
 What is known when (no look-ahead)
 ----------------------------------
@@ -119,7 +124,12 @@ shim's ``Context3`` from the data start) and optionally ``ev.span(window, symbol
 class), holds (True / False; None when the part cannot be tested), verdict ("holds", "does not hold" or "cannot be
 tested here (reason)"), note, start and end (the first open and the last close of the bars counted, inside the
 window), and the part's figures. Nothing outside the window is counted; the indicators read the history before it as
-their warm-up only.
+their warm-up only. Every window that an extra counts or executes on passes the shim's ``score_guard``: claim 55's
+counts call it first (``claim55_stats``) and claim 56 executes through ``run_exec3``, which calls it, so before both
+freezes a window outside [2021-01-01, 2026-11-13) (``e0``, ``e1``, ``e2``, the forward windows) raises
+``SealedError`` (3.3). Claim 57 executes (through ``run_exec3`` too) only on a window that holds its episode's month,
+June 2022, which no sealed window does: elsewhere nothing is executed, and its row says that it cannot be tested
+there, from the dates alone.
 * ``claim55`` (8.2 claim 55; the ST and SMB ports, 4H). (a) A whipsaw stretch is a run of 20 consecutive 4H bars that
   holds 3 or more ST (10, 3) events (flips); overlapping runs are merged into one stretch. The part holds (M: "most" of
   a set other than the six is more than half, 8.1) when SMB prints no event in more than half of the stretches. (b) C,
@@ -137,7 +147,13 @@ their warm-up only.
   its stop. Prices within +-2% (gold, BTC; +-0.5% FX), holding time within +-25%, R within +-25% or +-1R, whichever is
   wider (8.3).
 * Claims 50-54 and the parts of claims 10, 13-22, 52 and 66-68 that name V(SMB), K(SMB) or SMB-X1 read only the rows'
-  results (their scores, trades and halves); they are the driver's, with no module code.
+  results (their scores, trades and halves); they are the driver's, with no module code. So are SMB's pairs: claim
+  67's (4H, F0, LS and LO: X0 against XT2, XT3 and SMB-X1|XP|SP) and 7.12's (SMB-CH against SMB with the same tokens,
+  "does smart money beat a channel?", and SMB-X1 against SMB|F0|X0|S2 of the same timeframe and side, C6). This module
+  gives no ``claim67_pairs`` or ``pairs``: the drivers form every pair from the plan's text and the grid's ids
+  (``tradeiq3_claims.claim67_pairs``; ``tradeiq3_secondary.pairs_of``). This module has no ``code_facts`` either: the
+  claims driver states 8.4's SMB statement from the plan's text, which the porting notes confirm (``porting/smb.md``
+  section 1).
 
 Readings where the plan is silent (proposed for DEVIATIONS.md, before any result)
 ---------------------------------------------------------------------------------
@@ -449,13 +465,15 @@ def event_table(ctx: M.Context, tf: str) -> pd.DataFrame:
 
 def _c_smb(o, h, l, c, v, t, **_):
     out = A.smb(o, h, l, c, **SMB_INPUTS)
+    n = len(np.asarray(c))
     return {"buy": out["high_broken"], "sell": out["low_broken"], "state": out["prev_breakout_dir"],
-            "tp": out["tp"], "tp1": out["tp1"], "tp2": out["tp2"], "sl": out["sl"]}
+            "tp": out["tp"], "tp1": out["tp1"], "tp2": out["tp2"], "sl": out["sl"],
+            "valid": np.arange(n) >= 2 * int(SMB_INPUTS["swing_size"])}
 
 
 def _c_ch(o, h, l, c, v, t, **_):
     out = channel_events(h, l, c)
-    return {"buy": out["buy"], "sell": out["sell"]}
+    return {"buy": out["buy"], "sell": out["sell"], "valid": np.arange(len(np.asarray(c))) >= CH_LEN + 1}
 
 
 C.attach(SERIES, _c_smb)
@@ -617,7 +635,10 @@ def _video_row(symbol: str) -> M.Variant:
 
 def claim55_stats(ctx: M.Context, start, end) -> Dict[str, object]:
     """Claim 55 on the 4H bars decided inside [start, end): (a) ST's whipsaw stretches and those in which SMB prints no
-    event; (b) the spans of V(SMB)'s events (the port's ``length``). Counts only, no profit or loss."""
+    event; (b) the spans of V(SMB)'s events (the port's ``length``). Counts only, no profit or loss. The window passes
+    the shim's ``score_guard`` first, before any bar or series is read (a sealed window is refused before both
+    freezes, 3.3), as every figure of a window does."""
+    S.score_guard(ctx.symbol, start, end, f"claim 55 ({ctx.symbol} 4H)")
     tf = "4H"
     b = ctx.bars(tf)
     mask = decided(b, start, end)

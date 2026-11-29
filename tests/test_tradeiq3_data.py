@@ -7,22 +7,29 @@ the warm-up rule (3.5) and the rows' examinability (3.5, 6.12, 7.2, 7.6).
     exchange holidays); none on BTC, gold's on silver and the FX pairs. A hole is a silence of more than a minute
     outside the calendar, its length the time outside the closures, counted by its part inside a span.
 (b) The data rule: the expected M1 bars (2019 and 2020, pro-rated), the deficient quarters (fewer than half; a hole
-    longer than 24 hours, strictly), each window's own part quarters, the runs kept and "not examinable (data)".
+    longer than 24 hours, strictly), each window's own part quarters, the runs kept and "not examinable (data)";
+    reading 3's exception for US30m (its reference from its data start, per second) and the guard on any other
+    reference quarter before a data start.
 (c) The bars and the formula: W of 3.5's table from its EMA and Wilder terms, the closed bars at a window's start,
     the compared bars, an EMA's W and a late first valid bar deciding the formula.
 (d) The merge checks: a series that merges late (the merge bar, both offsets where the longer fits, a window that
-    starts before run B), floats by their bits, exact levels, a series of several timeframes on a late-start market,
-    and study 2's dashboard (FS) with its first ready bar.
+    starts before run B), where the longer fits both must pass (either failing alone fails), floats by their bits,
+    exact levels, F's flag ``valid`` left out of the comparison (reading 8), a series of several timeframes on a
+    late-start market, and study 2's dashboard (FS) with its first ready bar.
 (e) Zero volume: runs inside a span ("data"), before it (a merge check from the bar after the run, passing or
-    failing), after it (ignored), a run holding a day's first bar for PS's VWAP; part 1's list of runs of ten and
-    BTC's kline gaps.
-(f) The rows: the words of 3.5 and 7.6 (data, warm-up, matched row's warm-up), the status of 7.2, rows unranked by a
-    "data" series on d, v or dv, and 6.12's counts.
+    failing), after it (ignored), a run in the W bars before a window (inside its span, to the bar), a run holding a
+    day's first bar for PS's VWAP; part 1's list of runs of ten and BTC's kline gaps.
+(f) The rows: the words of 3.5 and 7.6 (data, warm-up, matched row's warm-up), the status of 7.2, a required window
+    the data rule leaves not examinable (data) waived for every row of its symbol (reading 15) while a series-level
+    "data" still fails a row, rows unranked by a "data" series on d, v or dv, and 6.12's counts.
 (g) The commands on synthetic markets (parts 1 and 2, examinable, the command line): every file and block written,
     the selection's readers, and nothing printed that is a value (a price, a level, a spread), only counts, dates,
-    pass or fail and merge bars; the spread diagnostic only in its block and only on d, v and dv.
-(h) The two port additions (ST-PINE's ``pine_supertrend``, RMI-R's ``rmi(osc="rsi")``) through part 2's checks;
-    skipped while they do not exist.
+    pass or fail and merge bars; the spread diagnostic only in its block and only on d, v and dv; part 2 refused on a
+    load that ends before a window of part 1 (reading 13) and on a transfer market (reading 12), and an error inside
+    a read's checks reported by its type only (reading 16).
+(h) The rule modules' series through part 2's checks with their production computes: the two port additions
+    (``tradeiq3_rules_st``'s ST-PINE on ``pine_supertrend``, ``tradeiq3_rules_rmi``'s RMI-R on ``rmi(osc="rsi")``),
+    PPST's tie series and AT-ALT, and their F on the bars (reading 7).
 
 Synthetic markets only (PREREG 3.3): M1 times and bars made here, no store, no Binance file, no real bar. Prices lie
 near 7.8e8 (gold) and 5.6e8 (BTC), so that a printed price or level would show as a number with nine digits before
@@ -31,7 +38,6 @@ its decimal point. No profit, loss or trade of any rule is computed.
 
 from __future__ import annotations
 
-import inspect
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -43,8 +49,6 @@ from dateutil.easter import easter
 
 from backtesting.research import tradeiq_ind as I
 from backtesting.research import tradeiq3_data as D
-from backtesting.research import tradeiq3_ind_rmi as RMIP
-from backtesting.research import tradeiq3_ind_st as STP
 from backtesting.research import tradeiq3_market as S
 from backtesting.research import tradeiq3_rules_common as C
 
@@ -54,8 +58,6 @@ LEVEL = {GOLD: 777_777_777.0, BTC: 555_555_555.0}      # nine digits before the 
 AMP = {GOLD: 40.0, BTC: 300.0}
 SPREAD = {GOLD: 0.4321, BTC: 12.3456}
 PRICE = re.compile(r"(?<![\d.])\d{9}\.\d")              # a price or a level as DATA.md or a CSV would show it
-HAS_PINE = hasattr(STP, "pine_supertrend")
-HAS_RSI = "osc" in inspect.signature(RMIP.rmi).parameters
 
 
 # ───────────────────────────── synthetic markets ─────────────────────────────
@@ -315,6 +317,60 @@ def test_b_the_runs_are_read_back_by_the_selection(tmp_path):
     assert list(D.read_table("runs", tmp_path)["symbol"])[0] == GOLD                # in the plan's symbol order
 
 
+def open_minutes(symbol, a, z):
+    """Every minute of [a, z) outside the module's own scheduled closures of ``symbol`` (reading 1): a clock with no
+    hole, the calendar making none."""
+    t = minutes(a, z)
+    cv = D.closures(symbol, S.s_of(a) - DAY, S.s_of(z) + DAY)
+    i = np.searchsorted(cv[:, 0], t, side="right") - 1
+    return t[~((i >= 0) & (t < cv[np.maximum(i, 0), 1]))]
+
+
+def thinned(t, spans):
+    """``t`` without 3 of every 5 minutes inside each [a, z) of ``spans``: 40% of their bars, no hole of an hour."""
+    m = np.zeros(len(t), bool)
+    for a, z in spans:
+        m |= (t >= S.s_of(a)) & (t < S.s_of(z))
+    return t[~(m & np.isin((t // 60) % 5, (1, 2, 3)))]
+
+
+def test_b_us30m_reads_its_reference_from_its_data_start_and_any_other_late_start_raises(monkeypatch):
+    """Reading 3: US30m's data start (2020-06-01) leaves 2019's quarters and 2020-Q1 without a bar and 2020-Q2 with
+    June only, so 3.7's mean would expect 0 bars in a Q1 and a sixth of a Q2. Its expectation is the bars of the
+    whole reference quarters from its data start (2020-Q3, 2020-Q4) per calendar second, times the quarter's
+    seconds: three quarters thinned to 40% are deficient, the others kept. Any other symbol with a reference quarter
+    before its data start raises, naming the quarter; one with no ruled window (USTECm in part 1) passes."""
+    thin = (("2021-01-01", "2021-04-01"), ("2021-07-01", "2021-10-01"), ("2022-04-01", "2022-07-01"))
+    t = thinned(open_minutes("US30m", "2020-06-01", "2023-01-01"), thin)
+    tr = {"tr": (S.s_of("2021-01-01"), S.s_of("2023-01-01"))}
+    rate, used = D.late_reference(t, S.DATA_START["US30m"])
+    a, z = S.s_of("2020-07-01"), S.s_of("2021-01-01")
+    assert used == ["2020-Q3", "2020-Q4"]
+    assert rate == int(np.searchsorted(t, z) - np.searchsorted(t, a)) / float(z - a)
+    rule = D.data_rule("US30m", t, tr)
+    assert list(rule.quarter) == [f"{y}-Q{q}" for y in (2021, 2022) for q in (1, 2, 3, 4)]
+    for r in rule.itertuples(index=False):
+        assert r.expected_m1 == round(rate * (r.end_s - r.start_s), 1), r.quarter
+        assert r.reference == "2020-Q3, 2020-Q4 (per calendar second; reading 3)", r.quarter
+        if r.quarter in ("2021-Q1", "2021-Q3", "2022-Q2"):
+            assert r.deficient and r.reason == "fewer than half of the expected M1 bars" and 0.38 < r.share < 0.42
+        else:
+            assert not r.deficient and 0.95 < r.share < 1.05, (r.quarter, r.share)
+    # 3.7's mean as written would keep them all: 2019's quarters hold no bar of a market that starts in 2020-06
+    ref = D.reference_counts(t)
+    assert ref[(2019, 1)] == ref[(2020, 1)] == 0 and D.expected_m1(ref, "2021-01-01", "2021-04-01") == 0.0
+    # the guard: any other symbol (here USTECm, which has no ruled window in the plan) raises per quarter judged
+    with pytest.raises(ValueError, match=r"USTECm tr 2021-Q1: its reference quarter 2019-Q1 starts before the "
+                                         r"symbol's data start 2020-06-01"):
+        D.data_rule("USTECm", t, tr)
+    assert len(D.data_rule("USTECm", t, {})) == 0                       # part 1's call: no ruled window, no raise
+    monkeypatch.setattr(D, "LATE_REFERENCE", ())
+    with pytest.raises(ValueError, match="US30m tr 2021-Q1"):
+        D.data_rule("US30m", t, tr)
+    # markets whose data start precedes 2019 are untouched (the synthetic e1 of part 1's flow starts after it)
+    assert all(S.s_of(S.DATA_START[s]) <= S.s_of("2019-01-01") for s in S.ALL_SYMBOLS if s not in ("USTECm", "US30m"))
+
+
 # ───────────────────────────── (c) the bars and the formula ─────────────────────────────
 
 def test_c_w_is_3_5s_formula():
@@ -428,6 +484,69 @@ def test_d_a_series_that_merges_late(scratch_series):
     out2 = D.series_checks(ctx, [read], plan)
     assert set(out2["merge"].check) == {"182 days", "7 days"}
     assert not out2["merge"][out2["merge"].check == "182 days"].applies.any()
+
+
+def _toggles(t0, days):
+    """A state that toggles on each of ``days`` (days from the data start) and keeps its value between them."""
+    at = {t0 + k * DAY for k in days}
+
+    def compute(o, h, l, c, v, t, **_):
+        s, out = 0, np.zeros(len(t), np.int8)
+        for i, x in enumerate(np.asarray(t, np.int64)):
+            if int(x) in at:
+                s ^= 1
+            out[i] = s
+        return {"state": out}
+    return compute
+
+
+@pytest.mark.parametrize("days, fails", [((20, 60), "30 days"), ((3, 20), "7 days")])
+def test_d_where_the_longer_offset_fits_both_must_pass(scratch_series, days, fails):
+    """3.5 Part 2: "Where 182 days fits, both offsets are run and both must pass". On [day 40, day 50] the 30-day check
+    (standing in for 182) fits. Toggles on days 20 and 60 fail it alone (run B from day 30 misses day 20; run B from
+    day 7 sees both); toggles on days 3 and 20 fail the 7-day check alone (run B from day 7 misses day 3; run B from
+    day 30 misses both and agrees). Either way the series is not examinable."""
+    mk = market(BTC, minutes("2021-03-01", "2021-05-20"), seed=13)
+    ctx = S.Context3(mk)
+    t0 = int(mk.t[0])
+    scratch_series.append(series(C.SeriesSpec("TEST TOGGLES", ("1H",), {"1H": 5}, True, compute=_toggles(t0, days))))
+    d = lambda k: S.utc(t0 + k * DAY).strftime("%Y-%m-%d %H:%M")      # noqa: E731
+    out = D.series_checks(ctx, [C.Read("TEST TOGGLES", "1H", "")], plan_of(("w", [(d(40), d(50))])), offsets=(30, 7))
+    m = out["merge"].set_index("check")
+    assert m.applies.all()
+    assert {c: bool(p) for c, p in m.passed.items()} == {"30 days": fails != "30 days", "7 days": fails != "7 days"}
+    ex = out["examinable"].iloc[0]
+    assert not ex.examinable and ex.reason == "warm-up" and ex.merge == "fail"
+    assert ex.detail == f"the merge check from the data start plus {fails} fails"
+
+
+def test_d_the_flag_valid_gives_f_and_the_merge_check_leaves_it_out(scratch_series):
+    """Reading 7 and 8: ``valid`` gives F, and the merge check leaves it out (3.5 Part 2 compares the values a rule
+    reads): a run B whose ``valid`` is still False on a window's bars, where every other output agrees, passes there.
+    The two runs must still give the same outputs."""
+    a = np.arange(6, dtype=np.int8)
+    assert D._agreement({"x": a, "valid": np.ones(6, bool)}, {"x": a[2:], "valid": np.zeros(4, bool)}, 2).all()
+    assert not D._agreement({"x": a, "valid": np.ones(6, bool)}, {"x": a[2:] + 1, "valid": np.ones(4, bool)}, 2).any()
+    with pytest.raises(AssertionError):
+        D._agreement({"x": a, "valid": np.ones(6, bool)}, {"x": a[2:]}, 2)
+    mk = market(BTC, minutes("2021-03-01", "2021-04-20"), seed=5)
+    ctx = S.Context3(mk)
+
+    def late_flag(o, h, l, c, v, t, **_):                    # a bar's own event; the flag 30 bars after the run's start
+        return {"up": np.asarray(c) > np.asarray(o), "valid": np.arange(len(c)) >= 30}
+
+    scratch_series.append(series(C.SeriesSpec("TEST FLAG", ("4H",), {"4H": 5}, True, compute=late_flag)))
+    b = mk.tbars("4H")
+    j = D.first_bar_at(b, int(mk.t[0]) + 7 * DAY)
+    iso = lambda k: S.utc(int(b.tc[k])).strftime("%Y-%m-%d %H:%M")    # noqa: E731
+    out = D.series_checks(ctx, [C.Read("TEST FLAG", "4H", "")], plan_of(("w", [(iso(j + 2), iso(j + 20))])),
+                          offsets=(7,))
+    assert out["series"].iloc[0].F == 30 and out["series"].iloc[0].W_used == 30
+    m = out["merge"].iloc[0]
+    assert m.applies and m.passed and m.merge_bar == S.utc(int(b.t[j])).strftime("%Y-%m-%d %H:%M")
+    assert out["examinable"].iloc[0].merge == "pass" and out["examinable"].iloc[0].examinable
+    Bv = C.series_values(ctx, C.Read("TEST FLAG", "4H", ""), start=j)          # the flag itself differs there
+    assert not np.array_equal(C.series_values(ctx, C.Read("TEST FLAG", "4H", ""))["valid"][j:], Bv["valid"])
 
 
 def test_d_floats_by_their_bits_and_the_exact_levels(scratch_series):
@@ -592,6 +711,28 @@ def test_e_zero_volume_inside_before_and_after_a_span(btc_outages, scratch_serie
     assert set(dec[dec.zero_volume != ""].series) == {"TEST VST-LIKE", "TEST STICKY-VOL", "TEST VWAP-LIKE"}
 
 
+def test_e_a_run_in_the_w_bars_before_a_window_is_inside_its_span(scratch_series):
+    """3.5 Part 3: the span runs "from W bars before the start of the window's first run". A 12-hour Binance outage
+    (1H bars 624-635) and TEST VST-LIKE (W 20): a window starting on bar 644 (the run 8 bars before it) or on bar 655
+    (its span starts on the run's last bar) holds the run, "data", though the run lies outside the window; one
+    starting on bar 656 does not (the run is a warm-up event, and the 20-bar blanking after it still covers bar 655,
+    the bar in force at the window's start, so its zero-volume merge check fails). The same edge as the VST rule
+    module's own "edge" / "next" case, whose decisions 6.7's assertion compares with these."""
+    mk = with_klines(market(BTC, minutes("2021-03-01", "2021-04-20"), seed=9), (("2021-03-27 00:00", 12),))
+    scratch_series.append(series(_zero_series()[0]))
+    plan = plan_of(("lead-in", [("2021-03-27 20:00", "2021-04-05")]), ("edge", [("2021-03-28 07:00", "2021-04-05")]),
+                   ("next", [("2021-03-28 08:00", "2021-04-05")]))
+    ex = D.series_checks(S.Context3(mk), [C.Read("TEST VST-LIKE", "1H", "auto")], plan)["examinable"]
+    ex = ex.set_index("window")
+    assert list(ex.bars_at_start) == [644, 655, 656] and set(ex.W_used) == {20}
+    for w in ("lead-in", "edge"):
+        assert (ex.loc[w, "zero_volume"], ex.loc[w, "examinable"], ex.loc[w, "reason"]) == ("inside the span", False,
+                                                                                             "data"), w
+        assert "2021-03-27 00:00 to 2021-03-27 12:00" in ex.loc[w, "detail"], w
+    assert ex.loc["next", "zero_volume"] == "before the span" and ex.loc["next", "reason"] == "warm-up"
+    assert ex.loc["next", "zero_merge"] == "fail" and not ex.loc["next", "examinable"]
+
+
 def test_e_part_1_lists_runs_of_ten_and_the_kline_gaps(btc_outages):
     ctx = S.Context3(btc_outages)
     z = D.zero_volume_table(ctx)
@@ -648,6 +789,8 @@ def test_f_the_rows_words_follow_3_5_and_7_6():
     assert word(st1d, "e2") == "not examinable (warm-up)" and word(st1d, "e1") == ""
     assert word(vs, "e1") == "not examinable (data)" and word(vs, "d") == "not examinable (data)"
     assert word(tick, "e1") == "" and word(pplo, "e0") == "not examinable (data)"     # BTC's e0: the data rule
+    assert r.loc[(pplo, "e0"), "window_data_fail"] and not r.loc[(vs, "e1"), "window_data_fail"]   # series-level
+    assert r.window_data_fail.sum() == sum(v.symbol == BTC for v in rows)          # BTC's e0 only, every BTC row
     assert word(claim, "e1") == "" and set(r.loc[claim].index) == {"cw", "e1"}
     assert r.loc[(pplo, "e1"), "matched_id"] == "BTCUSDm|4H|ST|ST|LO|F0|X0|S2"
     s = D.row_status(D.row_examinability(rows, ex, runs)).set_index("vid")
@@ -660,6 +803,74 @@ def test_f_the_rows_words_follow_3_5_and_7_6():
         D.row_examinability(rows, ex[ex.series != "PPST"], runs)
     with pytest.raises(KeyError):                                                    # a required window missing
         D.row_status(D.row_examinability(rows, ex, runs[runs.window != "e2"]))
+    assert (s.required_waived == "").all()                                           # e0 is no required window
+
+
+def _grid_of(rows):
+    """grid.csv's columns ``tradeiq3_select.statuses`` reads, for the rows of ``_row_tables``."""
+    return pd.DataFrame([{"symbol": v.symbol, "vid": v.id, "status": v.params.get("status", ""),
+                          "module": v.params.get("module", ""), "family": v.family} for v in rows])
+
+
+@pytest.mark.parametrize("sym, w", [(GOLD, "e2"), (GOLD, "e1"), (BTC, "e1")])
+def test_f_a_required_window_the_data_rule_leaves_out_is_waived(sym, w, tmp_path):
+    """Reading 15 (3.7: "the champions of that symbol can at most 'pass the windows that remain'"; round 2's item 11):
+    a required window that the data rule leaves not examinable (data) is waived for every row of the symbol. Every row
+    keeps "not examinable (data)" there; the selectable test and examinable_required read the remaining required
+    windows (on BTC none: examinable_required stays a bool, True); required_waived names the window; the other symbol
+    is untouched; and the selection's reader (``tradeiq3_select.statuses``) accepts the files. Without the column
+    (an older file), the strict reading: nothing is waived."""
+    from backtesting.research import tradeiq3_select as SEL
+    rows, ex, runs = _row_tables()
+    st, pp, st1d, vs, tick, pplo, claim = (v.id for v in rows)
+    runs = runs.copy()
+    runs.loc[(runs.symbol == sym) & (runs.window == w), "examinable_data"] = False
+    r = D.row_examinability(rows, ex, runs)
+    here = (r.symbol == sym) & (r.window == w)
+    assert r[here].window_data_fail.all() and set(r[here].word) == {"not examinable (data)"}
+    assert set(r[here].detail) == {"the data rule keeps fewer than half of the window's quarters"}
+    s = D.row_status(r).set_index("vid")
+    mine = [v.id for v in rows if v.symbol == sym]
+    assert (s.loc[mine, "required_waived"] == w).all() and (s.drop(index=mine).required_waived == "").all()
+    want = {(GOLD, "e2"): {st: "selectable", pp: "selectable", st1d: "selectable"},          # st1d failed e2 only
+            (GOLD, "e1"): {st: "selectable", pp: "selectable", st1d: "not examinable"},      # its e2 still fails
+            (BTC, "e1"): {pplo: "selectable", vs: "VST information", tick: "not eligible"}}[(sym, w)]
+    assert {v: s.loc[v, "status_7_2"] for v in want} == want
+    if (sym, w) == (GOLD, "e1"):
+        assert s.loc[st1d, "not_examinable_on"] == "e2 (warm-up)" and not s.loc[st1d, "examinable_required"]
+    if sym == BTC:                       # its only required window waived: a bool, True (the zero-volume run is moot)
+        assert s.loc[pplo, "examinable_required"] is True and s.loc[vs, "examinable_required"] is True
+    other = {GOLD: (pplo,), BTC: (st, pp)}[sym]
+    assert all(s.loc[v, "status_7_2"] == "selectable" for v in other) and s.loc[claim, "examinable_required"] == ""
+    # the selection reads the files: data_status.csv recomputed from data_rows.csv, and its own checks
+    out = tmp_path / "study"
+    symbols = list(dict.fromkeys(v.symbol for v in rows))
+    D._upsert("rows", r, symbols, out)
+    D._upsert("status", D.row_status(r), symbols, out)
+    got = SEL.statuses(out, _grid_of(rows))
+    assert {v: got.loc[v, "status_7_2"] for v in want} == want
+    assert all(bool(got.loc[v, "examinable_required"]) for v in want if want[v] == "selectable")
+    # an older file without the column: the strict reading, nothing waived
+    strict = D.row_status(r.drop(columns="window_data_fail")).set_index("vid")
+    assert (strict.required_waived == "").all()
+    assert all(strict.loc[v, "status_7_2"] != "selectable" for v in mine if want.get(v) == "selectable")
+
+
+def test_f_a_zero_volume_data_series_on_a_required_window_still_fails_its_rows():
+    """Reading 15 waives the window-level data rule only: a series-level "data" (3.5 Part 3, a zero-volume run in the
+    span) on a required window leaves the window examinable (data) and the rows that read the series not
+    examinable there, with nothing waived."""
+    rows, ex, runs = _row_tables()
+    st, pp = rows[0].id, rows[1].id
+    ex = ex.copy()
+    k = (ex.symbol == GOLD) & (ex.window == "e1") & (ex.series == "ATR(14)") & (ex.tf == "4H")
+    ex.loc[k, "examinable"], ex.loc[k, "reason"] = False, "data"
+    r = D.row_examinability(rows, ex, runs).set_index(["vid", "window"])
+    assert r.loc[(st, "e1"), "word"] == "not examinable (data)" and not r.loc[(st, "e1"), "window_data_fail"]
+    s = D.row_status(r.reset_index()).set_index("vid")
+    for v in (st, pp):
+        assert (s.loc[v, "status_7_2"], s.loc[v, "not_examinable_on"], s.loc[v, "required_waived"]) == \
+            ("not examinable", "e1 (data)", "")
 
 
 def test_f_6_12s_counts_add_up_and_are_compared():
@@ -871,6 +1082,85 @@ def test_g_a_missing_computation_or_rule_module_is_refused(scratch_series):
         D.part2([GOLD], Path("/nonexistent/folder/for/tradeiq3/data"), variants_fn=_variants)
 
 
+def _one_st_row(sym):
+    return [C.variant(sym, "4H", "st", "ST", "LS", "F0")]
+
+
+def test_g_part_2_refuses_a_load_that_ends_before_a_window_of_part_1(syn_markets, tmp_path, capsys):
+    """Reading 13: part 1 ran with a later end (a forward re-score's ``--end``) and part 2 without it. A window of
+    part 1's runs that ends after part 2's load end would hold no bar of its market and be judged on the last bar
+    loaded; part 2 raises, naming the window and both ends, before it writes anything of the symbol. On the same load
+    it passes."""
+    long = syn_markets[BTC]                                   # to 2021-04-05
+    short = C.cut_market(long, "2021-03-29")
+    wins = {**SYN_WINDOWS, "fwd-1": {BTC: ("2021-03-29", "2021-04-05")}}
+    out = tmp_path / "study"
+    D.part1([BTC], out, loader=lambda s: long, spans_fn=_spans, windows=wins)
+    assert "fwd-1" in set(D.read_table("runs", out).window)
+    capsys.readouterr()
+    with pytest.raises(ValueError, match=r"BTCUSDm: part 1's data_runs\.csv holds fwd-1 \(to 2021-04-05\), past part "
+                                         r"2's load end 2021-03-29 00:00: run part 2 with the --end part 1 ran with"):
+        D.part2([BTC], out, loader=lambda s: short, variants_fn=_one_st_row)
+    assert not any((out / D.FILES[k]).exists() for k in ("series", "merge", "examinable", "rows", "status", "counts"))
+    assert capsys.readouterr().out == ""
+    assert D._late_windows(D.read_table("runs", out), BTC, int(long.end_s)) == []
+    D.part2([BTC], out, loader=lambda s: long, variants_fn=_one_st_row)
+    assert "fwd-1" in set(D.read_table("examinable", out).window)
+
+
+def test_g_a_transfer_market_has_no_grid_rows_and_examinable_keeps_rows_it_has_no_variants_for(tmp_path):
+    """Reading 12: ``tr``'s rows are the frozen champions moved by ``C.transfer_variant`` (7.10), checked at the
+    transfer stage. ``grid_variants`` refuses a transfer market (so part 2 without its own variants writes nothing for
+    it), and ``examinable`` recomputes only the grid's markets: a transfer market's rows in the files are kept."""
+    with pytest.raises(ValueError, match="XAGUSDm: a transfer market has no row of the grid"):
+        D.grid_variants("XAGUSDm")
+    with pytest.raises(ValueError, match="not a market of the grid"):
+        D.grid_variants("NOSUCHm")
+    rows, ex, runs = _row_tables()
+    tv = C.transfer_variant(rows[0], "XAGUSDm")              # gold's ST row on silver (its own matched row)
+    tx = pd.DataFrame([{"symbol": "XAGUSDm", "window": "tr", "series": r.key, "tf": r.tf, "volume": r.volume,
+                        "examinable": True, "reason": ""} for r in C.reads_of(tv)])
+    truns = pd.DataFrame([{"symbol": "XAGUSDm", "window": "tr", "examinable_data": True}])
+    out = tmp_path / "study"
+    everyone = [GOLD, BTC, "EURUSDm", "XAGUSDm"]
+    D._upsert("runs", pd.concat([runs, truns], ignore_index=True), everyone, out)
+    D._upsert("examinable", pd.concat([ex, tx], ignore_index=True), everyone, out)
+    D._upsert("rows", D.row_examinability([tv], tx, truns), ["XAGUSDm"], out)
+    with pytest.raises(ValueError, match="transfer market"):
+        D.part2(["XAGUSDm"], out)
+    assert not (out / D.FILES["series"]).exists()
+    by_sym = lambda s: [v for v in rows if v.symbol == s]          # noqa: E731
+    D.examinable(out, variants_fn=by_sym, log=lambda *_: None)
+    got = D.read_table("rows", out)
+    assert set(got.symbol) == {GOLD, BTC, "EURUSDm", "XAGUSDm"} and tv.id in set(got.vid)
+    with pytest.raises(ValueError, match="transfer market"):
+        D.examinable(out, symbols=["XAGUSDm"], log=lambda *_: None)
+    assert tv.id in set(D.read_table("rows", out).vid)
+
+
+def test_g_an_error_in_a_reads_checks_is_reported_by_its_type_only(tmp_path):
+    """Reading 16 (3.4; 11, item 9): a port's message can name a bar and a value (AT's: "got nan at bar ..."). An
+    error inside a read's checks raises RuntimeError naming the read and the error's type, with no chained error,
+    from ``series_checks`` and from part 2, which then writes nothing of the symbol."""
+    mk = with_klines(market(BTC, minutes("2020-10-05", "2021-04-05"), seed=12))
+    v = np.array(mk._binance["volume"], np.float64)
+    v[1234] = np.nan                                         # one bad kline volume (synthetic)
+    mk._binance["volume"] = v
+    plan = plan_of(("w", [("2021-01-04", "2021-02-15")]))
+    with pytest.raises(RuntimeError) as caught:
+        D.series_checks(S.Context3(mk), [C.Read("AT", "1H", "auto")], plan)
+    msg = str(caught.value)
+    assert msg == "BTCUSDm AT 1H auto: ValueError (message withheld, PREREG 3.4; 11, item 9)"
+    assert caught.value.__cause__ is None and caught.value.__context__ is None
+    assert "at bar" not in msg and "nan" not in msg.lower() and not PRICE.search(msg)
+    out = tmp_path / "study"
+    D.part1([BTC], out, loader=lambda s: mk, spans_fn=_spans, windows=SYN_WINDOWS, log=lambda *_: None)
+    at_row = [C.variant(BTC, "4H", "at", "AT", "LS", "F0")]
+    with pytest.raises(RuntimeError, match=r"^BTCUSDm AT 4H auto: ValueError \(message withheld"):
+        D.part2([BTC], out, loader=lambda s: mk, variants_fn=lambda s: at_row, log=lambda *_: None)
+    assert not (out / D.FILES["examinable"]).exists() and not (out / D.FILES["rows"]).exists()
+
+
 @pytest.mark.skipif(S.both_frozen(), reason="after both freezes the shim would load real data")
 def test_g_the_default_loader_is_the_shims_and_its_guard_refuses_first(tmp_path):
     """Before both freezes the shim's guard refuses a load past 2026-11-13 and every transfer market before it reads
@@ -895,42 +1185,74 @@ def test_g_pinned_ends_and_the_spans_table():
     assert g.loc["USDJPYm", "pinned_end"] == "2021-04-05 00:00"
 
 
-# ───────────────────────────── (h) the two port additions ─────────────────────────────
+# ───────────────────────────── (h) the rule modules' series ─────────────────────────────
 
-@pytest.mark.skipif(not HAS_PINE, reason="tradeiq3_ind_st.pine_supertrend is being added by another workflow")
-def test_h_st_pine_from_pine_supertrend_runs_through_part_2(scratch_series):
-    def st_pine(o, h, l, c, v, t, **_):
-        out = STP.pine_supertrend(o, h, l, c, factor=3.0, atr_period=10)
-        line = np.asarray(out["line"], np.float64)
-        return {"buy": np.asarray(out["buy"], bool), "sell": np.asarray(out["sell"], bool),
-                "direction": np.where(np.isfinite(line), np.asarray(out["trend"], np.int64), 0).astype(np.int8),
-                "valid": np.isfinite(line)}
-
-    scratch_series.append(C.derive("ST-PINE", "TEST ST-PINE", st_pine).key)
+def test_h_st_pine_from_pine_supertrend_runs_through_part_2():
+    """ST-PINE's production compute (``tradeiq3_rules_st._c_pine`` on ``pine_supertrend``) through part 2's checks.
+    Its ``direction`` is 0 before bar atr_period - 1 (the port's first bar with an ATR; its line's 0.0 on bar 0 and
+    NaN on bars 1-8 are the reference's warm-up artefacts), so F is 9 (reading 7: ``DIRECTION_KEYS``), and the
+    table's W 53 applies."""
+    from backtesting.research import tradeiq3_rules_st as RST
     mk = market(BTC, minutes("2021-03-01", "2021-05-01"), seed=3)
-    out = D.series_checks(S.Context3(mk), [C.Read("TEST ST-PINE", "4H", "")],
-                          plan_of(("w", [("2021-04-01", "2021-04-25")])))
+    ctx = S.Context3(mk)
+    read = C.Read("ST-PINE", "4H", "")
+    assert C.get("ST-PINE").compute is RST._c_pine
+    out = D.series_checks(ctx, [read], plan_of(("w", [("2021-04-01", "2021-04-25")])))
     s = out["series"].iloc[0]
-    b = mk.tbars("4H")
-    line = np.asarray(STP.pine_supertrend(b.o, b.h, b.l, b.c, factor=3.0, atr_period=10)["line"], np.float64)
-    assert s.F == int(np.argmax(np.isfinite(line))) and s.W_used == 53
+    assert s.F == RST.PINE_INPUTS["atr_period"] - 1 == 9 and s.W == 53 and s.W_used == 53
+    assert not np.asarray(C.series_values(ctx, read)["direction"])[:9].any()
     m = out["merge"]
     assert out["examinable"].examinable.iloc[0] and m[m.applies].passed.all() and m.applies.any()
 
 
-@pytest.mark.skipif(not HAS_RSI, reason='tradeiq3_ind_rmi.rmi(osc="rsi") is being added by another workflow')
-def test_h_rmi_r_from_rmi_osc_rsi_runs_through_part_2(scratch_series):
-    def rmi_r(o, h, l, c, v, t, **_):
-        vol = np.ones(len(c)) if v is None else v
-        out = RMIP.rmi(o, h, l, c, vol, osc="rsi")
-        return {"BUY": np.asarray(out["BUY"], bool), "SELL": np.asarray(out["SELL"], bool),
-                "positive": np.asarray(out["positive"], bool), "negative": np.asarray(out["negative"], bool),
-                "valid": np.isfinite(np.asarray(out["rsi_mfi"], np.float64))}
+def test_h_the_tie_series_and_at_alt_give_f_from_their_production_computes():
+    """Reading 7 on the production computes: PPST's three tie series give F by their ``direction``
+    (``tradeiq3_rules_ppst.direction_of``: 0 where the port's trailing line does not exist), AT-ALT by AlphaTrend's
+    line ``at`` (``tradeiq3_rules_at._c_at_alt``); each F is the port's own first bar with that line, and the
+    table's W applies above it."""
+    from backtesting.research import tradeiq3_rules_at as RA
+    from backtesting.research import tradeiq3_rules_ppst as RP
+    mk = market(GOLD, gold_minutes("2021-03-01", "2021-05-03"), seed=6)
+    ctx = S.Context3(mk)
+    b = ctx.bars("4H")
+    ties = {"PPST (PP-TIE-B)": "both", "PPST (PP-TIE-L)": "left", "PPST (PP-TIE-R)": "right"}
+    reads = [C.Read(k, "4H", "") for k in ties] + [C.Read("AT-ALT", "4H", "auto")]
+    out = D.series_checks(ctx, reads, plan_of(("w", [("2021-04-05", "2021-04-26")])))
+    s = out["series"].set_index("series")
+    for key, tie in ties.items():
+        tsl = np.asarray(RP.PP.ppst(b.o, b.h, b.l, b.c, **RP.port_inputs(tie))["tsl"], np.float64)
+        assert s.loc[key, "F"] == int(np.argmax(np.isfinite(tsl))) and s.loc[key, "W_used"] == 53, key
+    line = np.asarray(RA.AT.at(b.o, b.h, b.l, b.c, D.volume_of(ctx, "4H", "auto"))["at"], np.float64)
+    assert s.loc["AT-ALT", "F"] == int(np.argmax(np.isfinite(line))) and s.loc["AT-ALT", "W_used"] == 17
+    assert (out["series"].F != "").all() and out["examinable"].examinable.all()
 
-    scratch_series.append(C.derive("RMI-R", "TEST RMI-R", rmi_r).key)
+
+def test_h_rmi_r_from_rmi_osc_rsi_runs_through_part_2():
+    """RMI-R's production compute (``tradeiq3_rules_rmi._c_rmi_r`` on ``rmi(osc="rsi")``) through part 2's checks:
+    W 77, both offsets, no volume read (DEVIATIONS 6: RMI-R reads no volume)."""
+    from backtesting.research import tradeiq3_rules_rmi as RR
     mk = market(BTC, minutes("2021-03-01", "2021-05-01"), seed=4)
-    out = D.series_checks(S.Context3(mk), [C.Read("TEST RMI-R", "4H", "")],
-                          plan_of(("w", [("2021-04-01", "2021-04-25")])))
+    ctx = S.Context3(mk)
+    read = C.Read("RMI-R", "4H", "")
+    assert C.get("RMI-R").compute is RR._c_rmi_r and not C.get("RMI-R").volume
+    out = D.series_checks(ctx, [read], plan_of(("w", [("2021-04-01", "2021-04-25")])))
     s = out["series"].iloc[0]
-    assert s.W == 77 and s.W_used == 77 and 0 < s.F <= 77
-    assert set(out["merge"].check) == {"182 days", "7 days"}
+    assert s.W == 77 and s.W_used == 77 and s.volume == ""
+    assert set(out["merge"].check) == {"182 days", "7 days"} and out["examinable"].zero_volume.iloc[0] == ""
+
+
+def test_h_rmi_rs_f_is_its_first_finite_rsi_bar():
+    """Reading 7: RMI-R's F on the bars is the first bar with its RSI (``rsi_mfi`` of ``rsi_only``), from the
+    compute's ``valid`` output, which the rule module gives (the data module's fix list; until then F is not given
+    and the table's W applies, so this test skips)."""
+    from backtesting.research import tradeiq3_rules_rmi as RR
+    mk = market(BTC, minutes("2021-03-01", "2021-05-01"), seed=4)
+    ctx = S.Context3(mk)
+    read = C.Read("RMI-R", "4H", "")
+    if D.F_FLAG not in C.series_values(ctx, read):
+        pytest.skip("tradeiq3_rules_rmi._c_rmi_r gives no `valid` output yet (reading 7: the rule modules' part)")
+    b = ctx.bars("4H")
+    rsi = np.asarray(RR.rsi_only(b.o, b.h, b.l, b.c)["rsi_mfi"], np.float64)
+    out = D.series_checks(ctx, [read], plan_of(("w", [("2021-04-01", "2021-04-25")])))
+    s = out["series"].iloc[0]
+    assert s.F == int(np.argmax(np.isfinite(rsi))) and 0 < s.F <= 77 and s.W_used == 77

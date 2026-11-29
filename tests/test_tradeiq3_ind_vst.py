@@ -61,6 +61,13 @@ shapes; floats with the same 64 bits wherever there is a number (so +0.0 and -0.
 Line numbers l.N are those of the plain-text copy of the owner's script (``textutil -convert txt -stdout "Volume
 SuperTrend AI Indicator.rtf"``; third-party code, cited, never copied). Run with NUMBA_CACHE_DIR set (port A's loops
 compile with ``cache=True``).
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_vst.py
 """
 
 from __future__ import annotations
@@ -70,6 +77,7 @@ import functools
 import inspect
 import itertools
 import math
+import os
 import sys
 from decimal import Decimal
 from fractions import Fraction
@@ -995,6 +1003,9 @@ def between_bands(r, c) -> np.ndarray:
     return np.where(up_branch, (c > r["hi"]) != (c > p_hi), (c < r["lo"]) != (c < p_lo))
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """Per market, its bars from its data start to 2026-11-13 00:00 UTC (exclusive), through study 4's shim:
@@ -1003,6 +1014,8 @@ def real():
     (``source="tick"``) and BTC's Binance volume of the klines load3 set (the default source, PREREG 2.3). The M1
     bars are released at once (one market's bars and outputs in memory at a time). ``run(symbol, tf, source, port,
     **kw)`` gives one port's output (port A's keywords) and keeps the defaults' (about 13 MB each on 1H)."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     cache, outs = {}, {}
 
     def get(symbol):

@@ -42,12 +42,20 @@ specification is ``backtest_results/tradeiq_supertrend/survey/spec_vstai.md``).
 
 Port A (``backtesting/research/tradeiq3_ind_vst.py``) was not imported, and of it only the module docstring was read
 (to align the names, order and dtypes of ``KEYS``); the two are compared later.
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_vst_b.py
 """
 
 from __future__ import annotations
 
 import inspect
 import math
+import os
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -1066,6 +1074,9 @@ def oracle(what, *args, **kw):
     pytest.fail(f"real bars, failed: {what}: the oracle raised {err}", pytrace=False)
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """Per market, its bars from its data start to 2026-11-13 00:00 UTC (exclusive), through study 4's shim:
@@ -1073,6 +1084,8 @@ def real():
     claim markets 4H), with the volumes ``Context3`` serves: every market's tick volume (``source="tick"``), and
     BTC's Binance volume from the klines ``load3`` set (the default source; PREREG 2.3). Only the arrays the tests
     read are kept; one market's M1 bars are in memory at a time."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     cache = {}
 
     def get(symbol):

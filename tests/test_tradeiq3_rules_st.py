@@ -29,19 +29,25 @@ extras (8.2-8.4).
         zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_ST=1 python3 -m pytest -q \\
             tests/test_tradeiq3_rules_st.py -k real
 (g) The claim extras: claim 12's episode checks on hand-made trade tables and on a synthetic evidence, claim 67's and
-    7.12's pairs, 8.4's code facts checked on the port, and the event counts of claim 48.
+    7.12's pairs, 8.4's code facts checked on the port, and the event counts of claim 48; the sealed windows (3.3):
+    ``event_count``, ``video_run`` and ``claim12`` refuse e0, e1, e2 and fwd while either FINALISTS.md is missing or
+    does not match, and open once both match (temporary folders).
 (h) Words, refusals, the warm-up, the cache; (i) no loader or scorer of studies 1-2 here (PREREG 3.3).
 
 Synthetic markets start on 2021-03-01 or later, inside study 4's open span [2021-01-01, 2026-11-13), so the shim's
-guard admits them; no store, no Binance file and no real-market P/L. Section (f) loads the real bars through the
-shim's ``load3`` and prints nothing but pass or fail (PREREG 3.4, 11 item 9).
+guard admits them; the sealed-window tests of (g) build theirs from the symbol's data start, and past 2026-11-13 only
+after both freezes in temporary folders. No store, no Binance file and no real-market P/L. Section (f) loads the real
+bars through the shim's ``load3`` and prints nothing but pass or fail (PREREG 3.4, 11 item 9).
 """
 
 from __future__ import annotations
 
 import ast
+import functools
+import hashlib
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -150,6 +156,8 @@ def test_a_the_claim_markets_have_v_and_k(symbol):
     C.check_counts("st", symbol, vs)
     assert ST.plan_counts(symbol) == {("ST", "claim-market information"): 2}
     assert ST.video_variant(symbol).id == f"{symbol}|4H|ST|ST|LS|F0|X0|S2"
+    ids = ST.video_ids(symbol)                                         # 6.11: V and K only (K1 = K)
+    assert list(ids) == ["V", "K", "K1"] and set(ids.values()) == set(plan_rows(symbol))
 
 
 @pytest.mark.parametrize("symbol", C.TRANSFER_SYMBOLS)
@@ -772,7 +780,7 @@ def test_c_the_series_values_are_what_the_rows_read(gold, btc):
         assert same(late["buy"], o["buy"]) and same(late["sell"], o["sell"]) and len(late["buy"]) == len(b) - k
 
 
-def test_c_event_count_is_the_shims_events_per_year(gold, btc):
+def test_c_event_count_is_the_shims_events_per_year(gold, btc, monkeypatch, tmp_path):
     """``event_count`` (claim 48's ST side; reading 7) equals ``scores3``'s ``events`` and ``events_per_year`` of the
     ST rows on the same window: every ST row shares the events, before filter and side."""
     for ctx, tf in ((gold, "4H"), (btc, "1H"), (gold, "1D")):
@@ -786,6 +794,8 @@ def test_c_event_count_is_the_shims_events_per_year(gold, btc):
             assert got["events"] == sc["events"] and got["per_year"] == pytest.approx(sc["events_per_year"]), vid
             assert got["years"] == pytest.approx(sc["years"])
         assert got["events"] == got["buys"] + got["sells"] > 0 and got["first"] >= a and got["last"] <= z
+    monkeypatch.setattr(S, "STUDY_DIR", tmp_path / "study4")                      # no FINALISTS.md: not frozen
+    monkeypatch.setattr(S, "ROUND2_DIR", tmp_path / "round2")
     with pytest.raises(S.SealedError):
         ST.event_count(gold, "4H", "2020-01-01", "2021-03-10")                    # the guard: before 2021-01-01
 
@@ -1136,7 +1146,8 @@ def test_g_claim_12_runs_v_st_on_the_window_and_cannot_be_tested_outside_it(epis
         ("(d)", "USDJPYm", "e1"), ("(d)", "USDJPYm", "e2")]
     for r in rows_:
         assert set(ST.CLAIM_KEYS) <= set(r) and r["claim"] == 12 and r["class"] == "E"
-        assert r["rows"] == f"{r['symbol']}|4H|ST|ST|LS|F0|X0|S2" and r["information"] is (r["symbol"] == "USDJPYm")
+        assert r["rows"] == f"{r['symbol']}|4H|ST|ST|LS|F0|X0|S2"
+        assert r["information"] is (r["symbol"] == "USDJPYm" or r["window"] != "cw")    # 12(d); e1 (8.1; reading 12)
         if r["window"] == "e1":
             assert r["holds"] is None and r["verdict"] == "cannot be tested here (the episode lies outside the window)"
         elif r["window"] == "e2":
@@ -1205,6 +1216,147 @@ def test_g_the_code_facts_hold_on_the_port():
         assert np.array_equal(a["up1"][t], a["up"][t - 1])                       # the previous bar's final band
 
 
+# ───────────────────────────── (g) the sealed windows (3.3) ─────────────────────────────
+# PREREG 3.3: "Tests show that each sealed window ... is refused while either FINALISTS.md is missing or does not
+# match, and that both open once both match. They drive ... each claim extra ... with e0, e1, e2 and the forward
+# window." The extras here: ``event_count`` (claim 48's ST side), ``video_run`` (V(ST)'s run, 27(a)'s) and ``claim12``.
+# Synthetic markets from the symbol's data start; past 2026-11-13 only once both (temporary) freezes match.
+
+SEALED = {GOLD: ("e0", "e1", "e2", "fwd"), BTC: ("e0", "e1", "fwd")}              # 3.1: e2 is gold's only
+STATES = ("nothing frozen", "study 4 frozen alone", "round 2 frozen alone", "round 2 edited after its hash")
+# spans that hold claim 12's episodes ((a), (c) on BTC; (b) and its 35 days on gold) and reach before 2021-01-01
+EPISODE_SPANS = {GOLD: ("2020-12-01", "2023-06-30"), BTC: ("2020-12-01", "2026-11-01")}
+
+
+def freeze(d, text="# Finalists\n\nFinalists: 0\n"):
+    """A FINALISTS.md and its matching hash (``tests/test_tradeiq3_market.py``'s ``freeze``)."""
+    (d / "FINALISTS.md").write_text(text, encoding="utf-8")
+    (d / "FINALISTS.md.sha256").write_text(hashlib.sha256(text.encode()).hexdigest() + "  FINALISTS.md\n")
+
+
+@pytest.fixture
+def folders(tmp_path, monkeypatch):
+    """Both studies' folders as the guard reads them: empty temporary folders (nothing frozen, 3.3)."""
+    s4, r2 = tmp_path / "study4", tmp_path / "round2"
+    s4.mkdir()
+    r2.mkdir()
+    monkeypatch.setattr(S, "STUDY_DIR", s4)
+    monkeypatch.setattr(S, "ROUND2_DIR", r2)
+    return SimpleNamespace(s4=s4, r2=r2)
+
+
+def set_state(f, state):
+    """One of the guard's closed states (``STATES``): a freeze missing, or one edited after its hash."""
+    if state in ("study 4 frozen alone", "round 2 edited after its hash"):
+        freeze(f.s4)
+    if state in ("round 2 frozen alone", "round 2 edited after its hash"):
+        freeze(f.r2)
+    if state == "round 2 edited after its hash":
+        (f.r2 / "FINALISTS.md").write_text("# edited after the freeze\n", encoding="utf-8")
+    assert not S.both_frozen(), state
+
+
+@functools.lru_cache(maxsize=None)
+def _long_m1(symbol, end, seed=7):
+    """M1 arrays of a synthetic walk from the symbol's data start to ``end`` (exclusive), one bar every 20 minutes, on
+    swings of 23, 4.3 and 0.9 days (Supertrend flips on 4H)."""
+    p0, sp = {GOLD: (1500.0, 0.2), BTC: (20000.0, 5.0)}[symbol]
+    t = np.arange(M.s_of(S.DATA_START[symbol]), M.s_of(end), 20 * 60, dtype=np.int64)
+    k = len(t)
+    rng = np.random.default_rng(seed)
+    x = (t - t[0]) / DAY
+    c = (p0 * (1.0 + 0.03 * np.sin(2 * np.pi * x / 23.0) + 0.0125 * np.sin(2 * np.pi * x / 4.3)
+               + 0.004 * np.sin(2 * np.pi * x / 0.9)) + np.cumsum(rng.normal(0.0, 0.00006 * p0, k)))
+    o = np.concatenate(([c[0]], c[:-1]))
+    h = np.maximum(o, c) + np.abs(rng.normal(0.0, 0.00015 * p0, k))
+    l = np.minimum(o, c) - np.abs(rng.normal(0.0, 0.00015 * p0, k))
+    return {"t": t, "o": o, "h": h, "l": l, "c": c, "spread_mean": np.full(k, sp),
+            "n": rng.integers(1, 60, k).astype(np.float64)}
+
+
+def long_context(symbol, end):
+    """A Context3 of ``_long_m1`` to ``end``: before both freezes at most 2026-11-13 (the guard refuses more, 3.3);
+    after them the symbol's data end."""
+    return S.Context3(S.TMarket3(symbol, {k: v.copy() for k, v in _long_m1(symbol, end).items()}, M.s_of(end)))
+
+
+@pytest.mark.parametrize("state", STATES)
+def test_g_the_extras_refuse_every_sealed_window_before_both_freezes(folders, state):
+    """While either FINALISTS.md is missing or does not match: ``event_count`` and ``video_run`` on e0, e1, e2 and fwd,
+    and ``claim12`` on a span that holds its episodes but reaches before 2021-01-01, raise SealedError (the market
+    holds every window's start; its end stops at 2026-11-13)."""
+    set_state(folders, state)
+    for symbol, windows in SEALED.items():
+        ctx = long_context(symbol, S.PREFREEZE_END)
+        for w in windows:
+            a, z = S.window_span3(w, symbol)
+            with pytest.raises(S.SealedError):
+                ST.event_count(ctx, "4H", a, z)
+            with pytest.raises(S.SealedError):
+                ST.video_run(ctx, a, z, 1.0)
+        ev = SimpleNamespace(symbols=[symbol], context=lambda s, c=ctx: c, windows=("e1",),
+                             span=lambda w, s: EPISODE_SPANS[s])
+        with pytest.raises(S.SealedError):
+            ST.claim12(ev)
+
+
+def test_g_the_extras_open_every_sealed_window_once_both_freezes_match(folders):
+    freeze(folders.s4)
+    freeze(folders.r2)
+    assert S.both_frozen()
+    for symbol, windows in SEALED.items():
+        ctx = long_context(symbol, S.DATA_END[symbol])                  # data past the cut: only after both freezes
+        for w in windows:
+            a, z = S.window_span3(w, symbol)
+            n = ST.event_count(ctx, "4H", a, z)
+            assert n["bars"] > 0 and n["events"] == n["buys"] + n["sells"] and n["first"] >= a, (symbol, w)
+            r = ST.video_run(ctx, a, z, 1.0)
+            assert isinstance(r, S.Run3) and (r.a_s, r.z_s) == (M.s_of(a), M.s_of(z)), (symbol, w)
+            assert r.ex.label == f"{symbol}|4H|ST|ST|LS|F0|X0|S2"
+
+
+@pytest.mark.parametrize("frozen", (False, True))
+def test_g_claim12_on_the_sealed_windows_makes_no_run(folders, monkeypatch, frozen):
+    """Claim 12's episodes lie in 2022-2023, so e0, e1, e2 and fwd hold none: frozen or not, every row cannot be
+    tested, is information (8.1) and makes no run (``build`` patched to fail); e2 is not BTC's window (3.1). 12(d)'s
+    USDJPYm rows are ``test_g_claim_12_runs_v_st_on_the_window_and_cannot_be_tested_outside_it``'s."""
+    if frozen:
+        freeze(folders.s4)
+        freeze(folders.r2)
+    ctxs = {s: long_context(s, S.DATA_END[s] if frozen else S.PREFREEZE_END) for s in SEALED}
+
+    def boom(*a, **k):
+        raise AssertionError("claim 12 ran V(ST) on a window that holds no episode")
+    monkeypatch.setattr(ST, "build", boom)
+    wins = ("e0", "e1", "e2", "fwd")
+    rows_ = ST.claim12(SimpleNamespace(symbols=list(SEALED), context=lambda s: ctxs[s], windows=wins))
+    assert [(r["part"][:3], r["symbol"], r["window"]) for r in rows_] == [
+        (p, s, w) for p, s in (("(a)", BTC), ("(b)", GOLD), ("(c)", BTC)) for w in wins]
+    for r in rows_:
+        why = ("the window e2 is not BTCUSDm's" if (r["symbol"], r["window"]) == (BTC, "e2")
+               else "the episode lies outside the window")
+        assert r["holds"] is None and r["verdict"] == f"cannot be tested here ({why})", (r["symbol"], r["window"])
+        assert r["information"] is True
+
+
+def test_g_claim12_grades_a_span_that_holds_its_episodes_once_both_freezes_match(folders):
+    """The run path of claim 12 is guarded: a span (labelled e1) that holds the episodes and reaches before 2021-01-01
+    is refused before both freezes and graded once both match."""
+    ctxs = {s: long_context(s, S.PREFREEZE_END) for s in SEALED}
+    ev = SimpleNamespace(symbols=list(SEALED), context=lambda s: ctxs[s], windows=("e1",),
+                         span=lambda w, s: EPISODE_SPANS[s])
+    with pytest.raises(S.SealedError):
+        ST.claim12(ev)
+    freeze(folders.s4)
+    freeze(folders.r2)
+    rows_ = ST.claim12(ev)
+    assert [(r["part"][:3], r["symbol"]) for r in rows_] == [("(a)", BTC), ("(b)", GOLD), ("(c)", BTC)]
+    for r in rows_:
+        assert isinstance(r["holds"], bool) and r["verdict"] in ("holds", "does not hold") and r["information"] is True
+        a, z = EPISODE_SPANS[r["symbol"]]
+        assert a <= r["start"][:10] and r["end"][:10] <= z and r["candidates"] >= 1
+
+
 # ───────────────────────────── (h) words, refusals, the warm-up, the cache ─────────────────────────────
 
 @pytest.mark.parametrize("symbol", C.GRID_SYMBOLS)
@@ -1213,9 +1365,11 @@ def test_h_describe_every_row(symbol):
     for v in ST.variants(symbol):
         s = ST.describe(v)
         p = v.params
-        for part in (C.SIDE_WORDS[p["side"]], C.EXIT_WORDS[p["exit"]], C.STOP_WORDS[p["stop"]],
+        for part in (C.SIDE_WORDS[p["side"]], C.exit_words(p["exit"], p["stop"]), C.STOP_WORDS[p["stop"]],
                      C.FILTER_WORDS[p["filter"]], f"on {v.tf} bars", ST.SIGNAL_WORDS[p["rule"]]):
             assert part in s, (v.id, part)
+        if p["stop"] == "S0":                                              # 4.5: no stop, so no word of one
+            assert "out at the stop" not in s and "after a stop or a target" not in s, v.id
         rule = p["rule"]
         assert ("ta.supertrend" in s) is (rule == "ST-PINE") and ("KivancOzbilgic" in s) is (rule != "ST-PINE")
         assert ("the script's own model: no stop" in s) is (rule == "ST-SAR"), v.id

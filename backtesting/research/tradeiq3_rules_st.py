@@ -117,8 +117,9 @@ of the claim; a claim market's row is information), ``ev.context(symbol)`` (the 
 start), ``ev.windows`` (default ``("cw",)``, the video's window, 8.1; after both freezes ``("e1",)`` gives the
 information table) and optionally ``ev.span(window, symbol)`` (default ``tradeiq3_market.window_span3``). A row's keys
 are ``CLAIM_KEYS`` (claim, part, symbol, window, rows, test, class, holds: True / False / None when the part cannot be
-tested, verdict, note, start and end of the trades counted) and the part's figures. The extras are computed with the
-exam, after both freezes (3.4); before them they run only on synthetic markets (the tests).
+tested, verdict, note, start and end of the trades counted, information: reading 12) and the part's figures. The
+extras are computed with the exam, after both freezes (3.4); before them they run only on synthetic markets (the
+tests).
 * ``claim12(ev)`` (8.2 claim 12, 8.3's episodes; V(ST) at x1.0, executed by the extra itself through ``build`` and the
   shim's ``run_exec3``, the same run as the results' row): (a) BTC, January 2023: a long decided on 2023-01-01 to
   2023-01-15, its fill near $16,860, held about 26 days, its exit fill near $22,800, R about 30; (b) gold, March 2023:
@@ -129,11 +130,13 @@ exam, after both freezes (3.4); before them they run only on synthetic markets (
   about -2R. Prices within +-2% (gold, BTC) or +-0.5% (FX), holding times within +-25%, R within +-25% or +-1R,
   whichever is wider (8.3). XRP 2022, BNB 2023, ETH 2025 and BNB 2025 cannot be tested here (8.2, 8.5): no row.
 * ``event_count(ctx, tf, start, end)``: Supertrend's events (flips) at the bars decided inside a window and per year
-  of the window: claim 48's ST side ("the PMAX and ST ports, 4H, cw: events per year"), which the PMAX module grades.
-  It equals the ``events_per_year`` column of every ST row on that window (4.6; they share the events).
+  of the window: claim 48's ST side ("the PMAX and ST ports, 4H, cw: events per year"), which the PMAX module's
+  ``claim48_counts`` reads (no copy of it there) and grades. It equals the ``events_per_year`` column of every ST row
+  on that window (4.6; they share the events).
 * ``video_run(ctx, start, end, cost)`` and ``decision_times(trades, bars)``: V(ST)'s run and its trades' decision
   times, for the episodes of other scripts that count V(ST)'s trades (8.3's 27(a): "V(ST) has 7 +- 1 trades with
-  entry decisions inside that long's holding interval", graded by the PPST module).
+  entry decisions inside that long's holding interval", which the PPST module's ``claim27`` runs with ``video_run``
+  and grades).
 * ``claim67_pairs(symbol)``: claim 67's ST pairs (4H, F0, LS and LO: X0 against XT2 and XT3); X0 wins a pair when its
   R14 per year is strictly higher.
 * ``pairs(symbol)``: 7.12's pair that only this script has: ST-PINE against ST with the same tokens (the control
@@ -193,6 +196,10 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
     only rises except on the bar after a close at or below its own band (a bar wider than 6 ATR closing near its low,
     or an exact tie: ``porting/st.md`` section 4 finds no tie on the study's bars); the trend flips on a close strictly
     through the previous bar's final band.
+12. Every claim-12 row says whether it is information: ``information`` is True for 12(d) (USDJPYm, a claim market,
+    8.2) and on every window but ``cw`` (8.1: "After both freezes the same table on e1 is information"; 3.1 and 7.6
+    list the claims on e1 as information), as the PMAX, RMI, COMBO and VST extras mark theirs, so 12(a)-(c) are
+    graded on ``cw`` only.
 """
 
 from __future__ import annotations
@@ -342,9 +349,12 @@ def row_of(variant: M.Variant) -> M.Variant:
 def video_ids(symbol: str) -> Dict[str, str]:
     """The video's rows of Supertrend (6, 6.1, 8.1): V = ST|4H|LS|F0|X0|S2, K = K1 = ST|4H|LS|E200|X0|S2 (6.1: "K =
     E200 (K1)"), V1H = K2 = ST|1H|LS|F0|X0|S2 (6.1: "V1H(ST) is K2") and VLO = ST|4H|LO|F0|X0|S2. On a claim market only
-    V and K are rows (6.11)."""
+    V and K are rows (6.11), so only V, K and K1 (= K) are named there."""
     ids = C.video_ids(symbol, KEY)
-    return {**ids, "K1": ids["K"], "K2": ids["V1H"]}
+    out = {**ids, "K1": ids["K"]}
+    if "V1H" in ids:                      # 6.1 "V1H(ST) is K2": a row of gold and BTC only (6.11)
+        out["K2"] = ids["V1H"]
+    return out
 
 
 def video_variant(symbol: str) -> M.Variant:
@@ -596,7 +606,7 @@ def describe(variant: M.Variant) -> str:
 # ───────────────────────────── the claims (8.1-8.4) ─────────────────────────────
 
 CLAIM_KEYS = ("claim", "part", "symbol", "window", "rows", "test", "class", "holds", "verdict", "note", "start",
-              "end")
+              "end", "information")
 CLAIM_WINDOWS = ("cw",)                      # 8.1: the video's window (after both freezes, e1 as information)
 PRICE_TOL = {C.GOLD: 0.02, C.BTC: 0.02, "EURUSDm": 0.005, "GBPUSDm": 0.005, "USDJPYm": 0.005}   # 8.3: +-2%, +-0.5% FX
 HOLD_TOL = 0.25                              # 8.3: holding times within +-25%
@@ -853,8 +863,8 @@ def claim12(ev) -> List[Dict[str, object]]:
         b = ctx.bars(str(spec["tf"]))
         d0, d1 = _span_s(spec)
         need = d1 + int(spec["after_days"]) * DAY
-        info = bool(spec["information"])
         for w in _windows(ev):
+            info = bool(spec["information"]) or w != "cw"       # 12(d), and every window but cw (8.1; reading 12)
             try:
                 a, z = _span(ev, w, s)
             except ValueError:
@@ -893,7 +903,10 @@ def claim67_pairs(symbol: str) -> List[Tuple[str, str]]:
 def pairs(symbol: str) -> List[Tuple[str, str, str]]:
     """7.12's pair that only this script has, on gold or BTC (reading 9): ST-PINE against the ST row of the same
     timeframe, side and tokens (F0, X0, S2), as (the row, the row it is paired with, what is compared). Every other
-    pair of 7.12 swaps one shared token (filter, exit, side) or pairs another script with ST, and needs no code here."""
+    pair of 7.12 that holds an ST row swaps one shared token (filter, exit, side) or pairs another script's row with
+    ST's (PPST's and PMAX's, given by their modules), and needs no code here. The other scripts' own pairs that change
+    the rule token (7.12: RMI-R, AT-R and VS-H against their main rules, SNP-X, SMB-CH, SNP-M and SMB-X1) are not
+    ST's."""
     if symbol not in C.SYMBOLS:
         return []
     out = []

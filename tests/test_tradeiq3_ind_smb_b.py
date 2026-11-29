@@ -20,11 +20,12 @@ the specification is ``backtest_results/tradeiq_supertrend/survey/spec_smb.md``)
    They run on random walks, with swing sizes 1-25, both break types and tie grids.
 5. The mirror symmetry (prices negated: the sides swap, bit for bit), the invariants, and truncation invariance: the
    outputs up to bar T are unchanged when the bars after T are removed. The look-ahead reading fails that test.
-6. Real bars (skipped when the tick store is absent; run through the study's heavy-run wrapper):
-   - from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol)`` and ``Context3(mk).bars(tf)``, from each market's
-     data start to 2026-11-13 00:00 UTC, and nothing after it: gold and BTC 1H / 4H / 1D, and the claim markets
-     EURUSDm, GBPUSDm, USDJPYm and USTECm 4H (PREREG 5.6, 6.11). The volume passed is the tick volume, and for BTC
-     also the Binance volume of the klines ``load3`` set (``Context3.volume``, PREREG 2.3);
+6. Real bars (opt-in, TRADEIQ3_REAL_PORTS=1 through heavy.sh, below; skipped otherwise and when the tick store is
+   absent):
+   - from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol, end="2026-11-13")`` and ``Context3(mk).bars(tf)``,
+     from each market's data start to 2026-11-13 00:00 UTC, and nothing after it: gold and BTC 1H / 4H / 1D, and
+     the claim markets EURUSDm, GBPUSDm, USDJPYm and USTECm 4H (PREREG 5.6, 6.11). The volume passed is the tick
+     volume, and for BTC also the Binance volume of the klines ``load3`` set (``Context3.volume``, PREREG 2.3);
    - on every bar: it runs, the volume is not read, and the invariants, the closed forms, the mirror and a cut at one
      T agree;
    - on the ``dv`` decision bars (2021-01-01 to 2026-11-13): the signal counts, and on gold and BTC the facts and the
@@ -37,6 +38,13 @@ the specification is ``backtest_results/tradeiq_supertrend/survey/spec_smb.md``)
    the M1 bars of one market at a time.
 
 Port A (``backtesting/research/tradeiq3_ind_smb.py``) was not read or imported; the two are compared later.
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_smb_b.py
 """
 
 from __future__ import annotations
@@ -44,6 +52,7 @@ from __future__ import annotations
 import contextlib
 import inspect
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -998,6 +1007,9 @@ def real_step(symbol, tf, step):
         raise pytest.fail.Exception(f"real bars, {symbol} {tf}: {step} failed ({failed})", pytrace=False) from None
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """One market's bars of ``REAL_SERIES[symbol]`` from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol)``, from
@@ -1005,6 +1017,8 @@ def real():
     and, for BTC, the Binance volume of the klines load3 set (``Context3.volume``, PREREG 2.3), and the dv decision
     mask. Only the arrays the tests read are kept; one market's M1 bars are in memory at a time. Skips when the store
     (or BTC's kline files) is not on this machine."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     cache = {}
 
     def get(symbol):
@@ -1015,7 +1029,7 @@ def real():
                 mp.delenv("ALCADEIAS_STORE_DIR", raising=False)  # the repository's own store, as the shim's tests do
                 with real_step(symbol, "", "load3"):
                     try:
-                        mk = T3.load3(symbol)
+                        mk = T3.load3(symbol, end=END)                    # written out (3.3)
                     except FileNotFoundError:                   # no store (or no kline files) on this machine
                         mk = None
             if mk is None:

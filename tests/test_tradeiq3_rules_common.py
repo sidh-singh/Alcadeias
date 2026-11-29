@@ -7,15 +7,16 @@ statuses (PREREG 6, 7.1, 7.2), the shared builders and the counts (6, 6.11, 6.12
 (a) Ids, families, statuses and the token checks, from the plan's text (restated here); 7.10's transfer rows and 7.6's
     matched Supertrend row as a Variant.
 (b) The builders: the base set (38 rows = 5.4's CF on 1H, 4H, 1D), the C1 extras (8), the exit variants (12 / 16),
-    the SA rows, the claim rows (6.11), the video's rows; the counts per module and status add up to 6.12's totals
-    (672 / 678 rows; Hull is not tested, 6.9), and ST's 76 rows pass the grid's check once its extras are added.
+    the SA rows, the claim rows (6.11), the video's rows (V, K, V1H and VLO on gold and BTC; on a claim market V and K,
+    its claim rows); the counts per module and status add up to 6.12's totals (672 / 678 rows; Hull is not tested,
+    6.9), and ST's 76 rows pass the grid's check once its extras are added.
 (c) ``signal_exec`` on synthetic markets (``tradeiq2_market.Context``, hand-made events): what it hands the harness,
     token by token, and what it drops before the harness (no ATR(14), no SA stop, no plan level).
 (d) Execution through the shim (``tradeiq3_market.run_exec3`` and ``scores3`` on a synthetic ``TMarket3`` in its
-    ``Context3``): reversal at the same open, same-side events busy, a candidate without ATR(14) opening nothing and
-    making nothing busy, LO, the filter never closing, XTL's first level at bar e + 1 and a crossed level as a market
-    exit, XAT's wrong-side count on LS and LO rows (``score_inputs``), R14 and the events equal to the shim's, and one
-    row of every exit and stop token run and scored at x1.0, x1.5 and x2.0.
+    ``Context3``): reversal at the same open, same-side events busy, a candidate without a positive ATR(14) (none, or
+    0) opening nothing and making nothing busy, LO, the filter never closing, XTL's first level at bar e + 1 and a
+    crossed level as a market exit, XAT's wrong-side count on LS and LO rows (``score_inputs``), R14 and the events
+    equal to the shim's, and one row of every exit and stop token run and scored at x1.0, x1.5 and x2.0.
 (e) The series registry: 3.5's table (every row's W and merge flag), ``reads_of``, the filters' series names
     (``tradeiq3_filters.series_of``), the compute functions (causal, run B from a later bar, equal to the filters'
     masks), the compute protocol's keywords (close times, timeframe, symbol, the market's tick) and PS's pattern on
@@ -359,17 +360,37 @@ def test_b_c1_exits_sa_and_claim_rows(module):
     assert C.shared_rows("US30m", module) == []
 
 
+@pytest.mark.parametrize("symbol", C.SYMBOLS)
 @pytest.mark.parametrize("module", C.SCRIPTS)
-def test_b_the_video_rows_are_rows_of_the_base_set(module):
-    ids = {v.id for v in C.base_set("BTCUSDm", module)}
-    v = C.video_ids("BTCUSDm", module)
+def test_b_the_video_rows_are_rows_of_the_base_set(module, symbol):
+    ids = {v.id for v in C.base_set(symbol, module)}
+    v = C.video_ids(symbol, module)
     f, r = C.FAMILY_OF[module], C.MAIN_RULE[module]
-    assert v["V"] == vid("BTCUSDm", "4H", f, r) and v["V1H"] == vid("BTCUSDm", "1H", f, r)
-    assert v["VLO"] == vid("BTCUSDm", "4H", f, r, "LO")
-    assert v["K"] == vid("BTCUSDm", "4H", f, r, "LO" if module == "pmax" else "LS", PLAN_K[module])
+    assert list(v) == ["V", "K", "V1H", "VLO"]                                  # all four on gold and BTC (6, 8.1)
+    assert v["V"] == vid(symbol, "4H", f, r) and v["V1H"] == vid(symbol, "1H", f, r)
+    assert v["VLO"] == vid(symbol, "4H", f, r, "LO")
+    assert v["K"] == vid(symbol, "4H", f, r, "LO" if module == "pmax" else "LS", PLAN_K[module])
     assert set(v.values()) <= ids
     assert C.video_ids("XAUUSDm", "st")["K"] == "XAUUSDm|4H|ST|ST|LS|E200|X0|S2"          # K1
     assert C.video_ids("XAUUSDm", "pmax")["K"] == "XAUUSDm|4H|PMAX|PMAX|LO|D50|X0|S2"      # K7
+
+
+@pytest.mark.parametrize("cm", C.CLAIM_SYMBOLS)
+def test_b_the_video_rows_on_a_claim_market_are_its_claim_rows(cm):
+    """6.11: a claim market has V(s) and K(s) of ST and the six, and nothing else, so the video's rows there are those
+    two (V1H and VLO are rows of gold and BTC only: claims 9, 46, 47 and 68 are graded there); AT has no row there, so
+    ``video_ids`` refuses it as ``claim_rows`` does. A transfer market has no grid row at all (7.10)."""
+    for module in C.CLAIM_MODULES:
+        v = C.video_ids(cm, module)
+        assert list(v) == ["V", "K"] and list(v.values()) == [r.id for r in C.claim_rows(cm, module)], module
+        assert list(v.values()) == [r.id for r in C.shared_rows(cm, module)], module
+    assert set(C.SCRIPTS) - set(C.CLAIM_MODULES) == {"at"}
+    with pytest.raises(ValueError, match="6.11"):
+        C.video_ids(cm, "at")
+    assert C.shared_rows(cm, "at") == []
+    for bad in ("XAGUSDm", "US30m"):
+        with pytest.raises(ValueError):
+            C.video_ids(bad, "st")
 
 
 def test_b_the_counts_add_up_to_6_12():
@@ -718,6 +739,34 @@ def test_d_a_candidate_without_atr_opens_nothing_and_makes_nothing_busy(ctx3):
     assert _trades(r) == [(1, 60 * 21, len(mk.t) - 1, "end")] and r.counts["busy"] == 0
 
 
+def test_d_a_candidate_with_a_zero_atr_opens_nothing_and_makes_nothing_busy():
+    """4.2 step 3's other half: ATR(14) exists but is 0 (no range on bars 0-29) on bars 13-29. The candidates of bars
+    20 and 25 (and bar 5's, whose ATR does not exist) open nothing under S2, S0's risk, SA and SP (every row's R14),
+    on either side, so the same-side event of bar 40 is not busy; its R14 is finite."""
+    S = _shim()
+    k = 60 * 80
+    o = np.full(k, 100.0)
+    h, l = o.copy(), o.copy()
+    h[60 * 30:] += 0.02
+    l[60 * 30:] -= 0.02
+    ctx = S.Context3(S.TMarket3("XAUUSDm", {"t": T0 + 60 * np.arange(k, dtype=np.int64), "o": o, "h": h, "l": l,
+                                            "c": o.copy(), "spread_mean": np.full(k, 0.02), "n": np.ones(k)}))
+    mk, n = ctx.mk, len(ctx.bars("1H"))
+    atr = np.asarray(ctx.atr("1H", 14))
+    assert np.isnan(atr[12]) and (atr[13:30] == 0.0).all() and atr[40] > 0
+    for d in (1, -1):
+        ev = (5, 20, 25, 40)
+        buy, sell = events(n, ev, ()) if d == 1 else events(n, (), ev)
+        plan = C.Plan(stop=np.full(n, 100.0 - 10.0 * d), target=np.full(n, 100.0 + 50.0 * d))
+        for kw in ({}, {"stop": "S0"}, {"stop": "SA", "sa_atr": np.full(n, 0.5)},
+                   {"exit": "XP", "stop": "SP", "plan": plan}):
+            ex = C.signal_exec(ctx, "1H", buy, sell, **kw)
+            assert ex.dropped["no_atr"].tolist() == [5, 20, 25] and ex.entries.bar.tolist() == [40], (d, kw)
+            r = _run(mk, ex)
+            assert _trades(r) == [(d, 60 * 41, len(mk.t) - 1, "end")] and r.counts["busy"] == 0, (d, kw)
+            assert np.isfinite(r.trades.r14).all(), (d, kw)
+
+
 def test_d_xtl_starts_at_bar_e_plus_1_and_a_crossed_level_exits(ctx3):
     flat_ctx = ctx3
     mk = flat_ctx.mk
@@ -995,8 +1044,15 @@ def test_e_compute_is_causal_and_equals_the_filters(gold):
     out = C.series_values(gold, C.Read("study 2's Heikin Ashi", "4H", ""))
     ov = H.overlay_arrays(gold, "4H", "M2")
     assert np.array_equal(out["tighten_long"], np.isfinite(ov["tighten_long"]))
-    with pytest.raises(ValueError):
-        C.series_values(gold, C.Read("RMI", "4H", "auto"))                 # the RMI module attaches its compute
+    rmi = C.get("RMI")                 # the RMI module attaches its compute, not this layer: none, or the RMI module's
+    assert rmi.compute_ctx is None and (rmi.compute is None
+                                        or rmi.compute.__module__ == "backtesting.research.tradeiq3_rules_rmi")
+    C.register(C.SeriesSpec("TEST unattached", ("4H",), {"4H": 1}, False))      # a series no module attaches
+    try:                                                    # refused in any session, whatever else is imported
+        with pytest.raises(ValueError, match="no compute attached yet"):
+            C.series_values(gold, C.Read("TEST unattached", "4H", ""))
+    finally:
+        C.unregister("TEST unattached")
     n = len(gold.bars("4H"))
     for bad in (-1, n, 2.0, True):
         with pytest.raises(ValueError):
@@ -1303,7 +1359,23 @@ def test_g_every_token_has_words_and_rows_read_in_words():
     for part in (C.SIDE_WORDS["LO"], C.EXIT_WORDS["XTL"], C.STOP_WORDS["S2"], C.FILTER_WORDS["D50"], "4H bars"):
         assert part in s
     assert "never closes a trade" in s
-    assert "never closes" not in C.describe_row(C.variant("XAUUSDm", "4H", "st", "ST"), "x")
+    s2 = C.describe_row(C.variant("XAUUSDm", "4H", "st", "ST"), "x")
+    assert "never closes" not in s2
+    # an S0 row has no stop (4.5): its exit words say so, and nothing about a stop or a target ending a trade
+    s0 = C.describe_row(C.variant("XAUUSDm", "4H", "st", "ST-SAR", "LS", "F0", "X0", "S0"), "x")
+    assert C.STOP_WORDS["S0"] in s0 and C.exit_words("X0", "S0") in s0 and "out only at the opposite event" in s0
+    assert "out at the stop" not in s0 and "after a stop or a target" not in s0
+    assert C.EXIT_WORDS["X0"] in s2 and "after a stop or a target" in s2 and "out only" not in s2
+    for x in C.EXITS:
+        for st in C.STOPS:
+            if st != "S0":
+                assert C.exit_words(x, st) == C.EXIT_WORDS[x], (x, st)
+            elif x != "X0":
+                with pytest.raises(ValueError):                           # S0 pairs with X0 only in the plan
+                    C.exit_words(x, st)
+    for bad in (("X9", "S0"), ("X9", "S2"), ("X0", "S9")):
+        with pytest.raises(ValueError):
+            C.exit_words(*bad)
 
 
 FORBIDDEN = {"load", "load_market", "load_m1", "load_binance", "binance_volume", "run", "run_exec", "run_variant",

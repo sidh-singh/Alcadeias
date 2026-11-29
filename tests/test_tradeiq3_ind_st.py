@@ -67,6 +67,13 @@ port B's); port B also has five switches that are misreadings, not readings of t
 Line numbers l. are those of the plain-text copy of the owner's script (``textutil -convert txt -stdout "Supertrend
 Indicator.rtf"``; third-party code, cited, never copied). Run with NUMBA_CACHE_DIR set (port A's loops compile with
 ``cache=True``), and through the study's memory lock when the real bars are on the machine.
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_st.py
 """
 
 from __future__ import annotations
@@ -75,6 +82,7 @@ import functools
 import inspect
 import itertools
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -988,6 +996,9 @@ def event_table(r, b, crossed: bool):
     return out
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """Per market, the bars of ``SERIES`` from its data start to 2026-11-13 00:00 UTC (exclusive), through the shim:
@@ -997,6 +1008,8 @@ def real():
     set, which is ``v``, the PREREG's volume, there). The M1 bars are released as soon as the bars are built, one
     market at a time. ``run(symbol, tf, port, fn="st" | "pine", **kw)`` gives a port's output (the defaults'
     cached)."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     cache, outs = {}, {}
 
     def get(symbol):

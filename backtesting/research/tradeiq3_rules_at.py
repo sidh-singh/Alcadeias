@@ -1,8 +1,8 @@
 """
 AlphaTrend (KivancOzbilgic) as rules (study 4, PREREG 6.8): the at module of the driver (``tradeiq3.py``), with
 ``variants(symbol)``, ``build(variant, ctx)``, ``describe(variant)``, ``warm(ctx, variants)`` and
-``plan_counts(symbol)``, and what the combo module reads of AlphaTrend: ``main_signal(ctx, tf)``, ``at_line(ctx, tf)``
-(XAT) and ``lines(ctx, tf)``.
+``plan_counts(symbol)``, what the combo module reads of AlphaTrend: ``main_signal(ctx, tf)``, ``at_line(ctx, tf)``
+(XAT) and ``lines(ctx, tf)``, and 7.12's pair that only this script has: ``pairs(symbol)`` (AT-R against AT).
 
     from backtesting.research import tradeiq3_market as S, tradeiq3_rules_at as A, tradeiq3_rules_common as C
     ctx = S.Context3(S.load3("BTCUSDm"))        # the shim's guarded market (BTC: its Binance klines set, PREREG 2.3)
@@ -16,14 +16,14 @@ The plan is ``backtest_results/tradeiq_supertrend/PREREG.md`` (frozen; read with
 their tokens, statuses and counts), 6's shared part (the base set, the exit variants, the video's rows, the SA rows,
 the ids), 2.3 (volume), 3.5 (the series AT, AT-C and AT-R of the warm-up table, and AT-ALT's derived from AT's row),
 4.1-4.5 (execution, the video's protocol X0 with stop S2, costs, R, the exit and stop tokens XT2, XT3, XBE, XTL, XAX
-and SA), 5.3-5.5 (the filters and how they apply), 6.10-6.12 (the combinations that read AT, the counts), 7.1-7.2
-(family AT, the statuses), reading 2 (same-side labels) and reading 20 (AT) of section 10. 8.2 has no claim whose
-measurement names AlphaTrend (it is not in the video), so this module has no claim extra. The indicator is the
-reconciled port A ``tradeiq3_ind_at`` (equal bit for bit to port B on the study's bars; ``porting/at.md``), every
-input the script's default: multiplier 1, common period 14, the MFI switch (6.8). The video's protocol, the ids, the
-statuses and the series registry are ``tradeiq3_rules_common`` (C); the filters ``tradeiq3_filters``; the execution
-study 2's engine through the shim ``tradeiq3_market``. This module loads nothing and scores nothing. Nothing is
-tuned: every number is the plan's, with its section.
+and SA), 5.3-5.5 (the filters and how they apply), 6.10-6.12 (the combinations that read AT, the counts; C5), 7.1-7.2
+(family AT, the statuses), 7.12 (the pairs), reading 2 (same-side labels) and reading 20 (AT) of section 10. 8.2 has
+no claim whose measurement names AlphaTrend (it is not in the video), so this module has no claim extra. The indicator
+is the reconciled port A ``tradeiq3_ind_at`` (equal bit for bit to port B on the study's bars; ``porting/at.md``),
+every input the script's default: multiplier 1, common period 14, the MFI switch (6.8). The video's protocol, the
+ids, the statuses and the series registry are ``tradeiq3_rules_common`` (C); the filters ``tradeiq3_filters``; the
+execution study 2's engine through the shim ``tradeiq3_market``. This module loads nothing and scores nothing.
+Nothing is tuned: every number is the plan's, with its section.
 
 The rows (6.8; per symbol: gold 76, BTC 78; the claim markets none, since 6.11 runs ST and the six only)
 --------------------------------------------------------------------------------------------------------
@@ -143,6 +143,13 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
    BUY label the line has just risen to low - ATR (or, one bar after such a rise, kept it), so only a gap of more
    than 2 ATR followed by a fall of more than an ATR below the previous low can put the close on the other side
    (and a SELL label the mirror). Where they could differ the plan's text governs (5.6).
+10. 7.12's pairs that only this script has (``pairs``): "the controls against their script's main rule with the same
+    tokens: ... AT-R against AT ... (does volume help?)", which 6.10's C5 repeats ("RMI-R, AT-R and VS-H against their
+    volume versions"): each AT-R row (1H, 4H, 1D; LS, LO; F0, X0, S2) against the AT row of the same timeframe, side
+    and tokens, 6 pairs on gold and on BTC, none elsewhere (6.11: AT has no row there). 7.12 names no other AT rule
+    among its controls (AT-C, AT-X, AT-ALT and AT-TICK are not paired by rule); every other pair of 7.12 that holds an
+    AT row swaps one shared token (the filter, the exit, the side) and needs no module code. As every pair, it is
+    information: no comparison feeds a selection (7.12).
 """
 
 from __future__ import annotations
@@ -158,7 +165,8 @@ from . import tradeiq3_rules_common as C
 
 __all__ = ["MODULE", "KEY", "FAMILY", "TFS", "SIDES", "VOLUMES", "SWITCHES", "RULES", "ALT_SERIES", "SIGNAL_KEYS",
            "variants", "build", "describe", "warm", "plan_counts", "row_of", "events_of", "signal_words",
-           "main_signal", "at_line", "lines", "at_of", "port_params", "volume_of", "alternate", "alt_labels"]
+           "main_signal", "at_line", "lines", "at_of", "port_params", "volume_of", "alternate", "alt_labels",
+           "pairs"]
 
 MODULE = "tradeiq3_rules_at"                 # the Context cache's module key
 KEY = "at"                                   # 1.1's module key
@@ -474,3 +482,24 @@ def plan_counts(symbol: str) -> Dict[Tuple[str, str], int]:
     """The rows ``variants(symbol)`` gives per (family, status), for the grid's check (6.12): gold {(AT, eligible): 72,
     (AT, sensitivity): 4}, BTC the same with 6 sensitivity rows, a claim market none."""
     return C.plan_counts(variants(symbol))
+
+
+# ───────────────────────────── 7.12's pairs ─────────────────────────────
+
+def pairs(symbol: str) -> List[Tuple[str, str, str]]:
+    """7.12's pairs that only this script has, on gold or BTC (reading 10): (the row, the row it is paired with, what is
+    compared): AT-R against AT with the same tokens (timeframe, side, F0, X0, S2): does volume help? (the RSI switch in
+    place of the MFI; C5). Every other pair of 7.12 that holds an AT row swaps one shared token (the filter, the exit,
+    the side) and needs no module code. None on another market (6.11: AT has no row there)."""
+    if symbol not in C.SYMBOLS:
+        return []
+    out = []
+    for tf in TFS:
+        for side in SIDES:
+            out.append((C.make_id(symbol, tf, FAMILY, "AT-R", side, "F0", "X0", "S2"),
+                        C.make_id(symbol, tf, FAMILY, "AT", side, "F0", "X0", "S2"),
+                        "AT-R against AT: does volume help? (the RSI switch in place of the MFI; C5)"))
+    ids = set(_canonical(symbol))
+    if not all(a in ids and b in ids for a, b, _ in out):
+        raise AssertionError("7.12's AT pairs are rows of the grid")
+    return out

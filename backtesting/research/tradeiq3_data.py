@@ -68,8 +68,11 @@ window by the three parts of 3.5 (``series_checks``), applied at the start of th
   before it writes anything of the symbol (``_vst_assertion``).
 Then every row's examinability per window (``row_examinability``): every series it reads, its matched Supertrend
 row and the data rule; its status of 7.2 (``row_status``: selectable when eligible and examinable on every window
-its symbol must pass, gold ``e1`` and ``e2``, BTC ``e1``) and 6.12's counts against the plan's (``counts_6_12``).
-``examinable`` recomputes the rows from the CSV files of parts 1 and 2 and the rule modules' variants.
+its symbol must pass, gold ``e1`` and ``e2``, BTC ``e1``, but a required window the data rule leaves not examinable
+(data), which is waived: reading 15) and 6.12's counts against the plan's (``counts_6_12``). ``examinable``
+recomputes the rows of the grid's markets from the CSV files of parts 1 and 2 and the rule modules' variants. Part 2
+refuses a window of part 1's ``data_runs.csv`` that ends after its own load end (reading 13), and a transfer market
+(reading 12).
 
 The files (``out``, default the study folder, read at each call)
 ----------------------------------------------------------------
@@ -104,6 +107,12 @@ How the plan is read where it is silent (logged in DEVIATIONS.md before any resu
    calendar quarter's seconds (its calendar days at 00:00 edges). "Fewer than half" is strict. A window's quarters
    are the shim's (``window_quarters3``); each part quarter of a window is judged on its own part, so BTC's 2018-Q4
    is two decisions, one for ``e0``'s stub and one for ``e1``'s, and ``kept_runs3`` gets each window's own list.
+   A reference quarter that starts before the symbol's data start (the shim's ``DATA_START``, where ``load3`` reads
+   from) holds no bar of it, and 3.7 is silent there. US30m (data start 2020-06-01; its ``tr`` is under the rule,
+   7.10) is the named exception (``LATE_REFERENCE``): every quarter's expectation is the M1 bars of the whole
+   reference quarters at or after its data start (2020-Q3 and 2020-Q4) per calendar second, times the quarter's (or
+   the part's) seconds, so the reference stays outside ``tr`` and a thin quarter never lowers its own expectation.
+   ``data_rule`` raises for any other such quarter (USTECm, should it ever get a ruled window).
 4. The data rule is applied to the exam windows (``e1``, ``e2``, ``e0``) and, when their data may be loaded,
    ``fwd-1``, ``fwd-2`` and ``tr`` (2.4); every other window is one run that starts flat (3.1).
 5. The data start of the warm-up rule is the market's first M1 bar (gold 2016-01-03 23:00, BTC 2018-01-01 00:00 UTC:
@@ -112,37 +121,59 @@ How the plan is read where it is silent (logged in DEVIATIONS.md before any resu
 6. The bars compared on a run: from the bar in force at the run's start (the last one closed at or before it, so
    that a higher timeframe's read is covered) to the last bar that closes before the run's end. That holds every
    bar whose close lies in the run, and at most one bar more.
-7. F on the real bars (``first_valid``): the first True of an output named ``valid`` or ``ready``, else, for ST,
-   PPST and PMAX, the first nonzero ``direction`` (0 where the script's line does not exist: the registry's own
-   computes; another module's ``direction`` may be a side from bar 0), else the first bar at which the line behind
-   the series exists, for the series whose line is a library call (``_LINE_VALID``: the EMAs, the SMAs, HMA(200),
-   ADX, RSI(14), the volume mean, AlphaTrend's line, study 2's ribbon). Where none of these applies, F is not given
-   and the table's W applies. A series that never has a value has F = its number of bars (it sits no window). The W
-   applied is the larger of the table's W and F (FS: F).
-8. The merge check compares every output of the series' computation (its discrete values and its exact levels,
-   floats by their bits, two NaN equal; FS's ``ready`` too). A window whose first compared bar lies before run B's
-   first bar fails. The merge bar is the first bar from which A and B agree on every later bar loaded; "none" when
-   they differ on the last one.
+7. F on the real bars (``first_valid``): the first True of an output named ``valid`` (F's own flag: True where the
+   series has its value at the bar's close) or ``ready``, else, for ST, ST-PINE, PPST and its three tie series and
+   PMAX (``DIRECTION_KEYS``), the first nonzero ``direction`` (0 where the script's line does not exist: the
+   registry's own computes and the ST and PPST rule modules'; VST's ``direction`` is a side from bar 0, so it is not
+   read), else the first bar at which the line behind the series exists, for the series whose line is a library
+   call or an output of its computation (``_LINE_VALID``: the EMAs, the SMAs, HMA(200), ADX, RSI(14), the volume
+   mean, AlphaTrend's line of AT and AT-ALT, study 2's ribbon). Where none of these applies, F is not given and the
+   table's W applies. A series that never has a value has F = its number of bars (it sits no window). The W applied
+   is the larger of the table's W and F (FS: F).
+8. The merge check compares every output of the series' computation but ``valid`` (its discrete values and its
+   exact levels, floats by their bits, two NaN equal; FS's ``ready`` too). ``valid`` is F's flag (reading 7), not a
+   value a rule reads (3.5 Part 2 compares those): comparing it would decide examinability beyond F (a run B
+   without SMB's swings yet, on bars where every value a rule reads already agrees). No merge-checked series reads
+   it as a rule's value (ATR(14)'s ``valid``, which the stop reads, has no merge check). Both runs must give the same
+   outputs. A window whose first compared bar lies before run B's first bar fails. The merge bar is the first bar
+   from which A and B agree on every later bar loaded; "none" when they differ on the last one.
 9. Zero volume: a run is a maximal stretch of consecutive bars of the read's timeframe with volume 0 (exactly), on
    the read's own source. A day's first bar is a bar whose UTC day (of its open time) differs from the previous
    bar's (6.4). Each run that ends before a window's span gets its own merge check from the bar after it. Every
    series that reads volume gets this check, whatever its merge flag.
 10. A series' reason on a window: "data" when a zero-volume run lies inside its span, else "warm-up" when the formula
     or a merge check fails. A row's word: "not examinable (data)" when the data rule leaves fewer than half of the
-    window's quarters, or a series it reads is "data"; else "(warm-up)" when a series it reads fails; else "(matched
-    row's warm-up)" when its matched Supertrend row's series fail. A row that is its own matched row has no matched
-    check.
+    window's quarters (``window_data_fail``), or a series it reads is "data"; else "(warm-up)" when a series it reads
+    fails; else "(matched row's warm-up)" when its matched Supertrend row's series fail. A row that is its own matched
+    row has no matched check.
 11. The Binance check prints its counts, the dates of the runs of hours without a kline, and pass or fail against
     its thresholds (a correlation of closes above 0.999, lag 0 the best for returns, times increasing, no hour past
     2026-11-13 without a kline), not the correlations, which are values of bars outside ``dv``. BTC's 2018 median
     spread is not printed in part 1 either: it is the R-cost of a sealed window, printed after both freezes (3.4).
 12. The windows of part 2 before both freezes: ``d``, ``v``, ``dv``, ``cw``, ``cw-a``, ``cw-b`` and the exam windows
-    defined for the symbol; ``fwd-1``, ``fwd-2`` and ``tr`` once their data may be loaded.
+    defined for the symbol; ``fwd-1`` and ``fwd-2`` once their data may be loaded (parts 1 and 2 again, with the
+    same ``--end``). ``tr`` is checked at the transfer stage (7.10), on the rows moved there (the frozen champions
+    and their matched rows, ``C.transfer_variant``), through ``series_checks``: a transfer market has no row of the
+    grid, so ``grid_variants`` refuses it (part 2 without its own variants) and ``examinable`` recomputes only the
+    grid's markets (``LOADED``), never deleting rows it has no variants for.
 13. Parts 1 and 2 load every market to 2026-11-13 (``load3(symbol, end="2026-11-13")``), frozen or not, as ``run``
     does (3.3), so that DATA.md's counts and merge bars are those of the selection's inputs and do not move after
-    both freezes; a forward re-score's counts are made with ``--end`` (2.4).
+    both freezes; a forward re-score's counts are made with ``--end`` (2.4), the same for both parts. Part 2 refuses
+    a symbol when a window of part 1's ``data_runs.csv`` ends after its own load end (its bars would not be loaded,
+    and the window would be judged on the last bar loaded): nothing of the symbol is written.
 14. The holes of the score column ``hole_trades`` (3.7, 4.6): every hole longer than an hour from the data start to
     the load end, each as its whole silence [start, end), not cut to a window (``holes_s``).
+15. A required window that the data rule leaves not examinable (data) (3.7: fewer than half of its quarters kept;
+    ``window_data_fail``, from part 1's runs) is waived for every row of the symbol, as round 2's DEVIATIONS item 11
+    waives its T0 (3.7: "Round 2 uses the same rule"); otherwise 3.7's "the champions of that symbol can at most
+    'pass the windows that remain'" (and 7.6's sentence on it) could never apply. The selectable test (7.2) and
+    ``examinable_required`` then read the remaining required windows (True when they all pass, also when none
+    remains, BTC's ``e1``), ``required_waived`` lists the waived ones, and every row keeps "not examinable (data)"
+    there, so its exam can at most give "passes the windows that remain". A series-level "data" (3.5 Part 3: a
+    zero-volume run in the span) on a required window stays a reason for "not examinable".
+16. An error inside a read's checks (``series_checks``: a port, the shim, a shape) is reported by its type and the
+    read only, ``RuntimeError(... "(message withheld ...)") from None``: its message could name a bar or a value of
+    the real bars (3.4; 11, item 9).
 """
 
 from __future__ import annotations
@@ -166,9 +197,9 @@ from . import tradeiq3_rules_common as C
 __all__ = [
     "GOLD", "BTC", "SYMBOLS", "CLAIM_SYMBOLS", "TRANSFER_SYMBOLS", "LOADED", "TFS", "REQUIRED", "EXAM",
     "DATA_RULE_WINDOWS", "CHECK_WINDOWS", "ALL_WINDOWS", "EXPECT_YEARS", "OFFSETS", "ZERO_LIST", "CALENDAR",
-    "PLAN_6_12", "FILES",
+    "PLAN_6_12", "FILES", "LATE_REFERENCE", "F_FLAG",
     "market_kind", "holidays", "closures", "silences", "outside_seconds", "holes",
-    "reference_counts", "expected_m1", "window_spans", "data_rule", "deficient", "runs_table",
+    "reference_counts", "expected_m1", "late_reference", "window_spans", "data_rule", "deficient", "runs_table",
     "closed_bars", "first_bar_at", "segments", "bar_counts", "volume_of", "zero_runs", "day_first",
     "zero_volume_table", "kline_gaps", "counted_runs", "flagged_table", "binance_table", "spread_table",
     "pinned_end", "spans_table",
@@ -193,12 +224,17 @@ CHECK_WINDOWS = S.RUN_WINDOWS + EXAM                  # reading 12: where examin
 ALL_WINDOWS = tuple(dict.fromkeys(CHECK_WINDOWS + DATA_RULE_WINDOWS))   # every window a table may hold, in order
 RANKED = ("d", "v", "dv")                             # 3.5 Part 3: a "data" series there leaves its rows unranked
 EXPECT_YEARS = (2019, 2020)                           # 3.7: the expected M1 bars are those of 2019 and 2020
+# reading 3: the market whose data start falls after a reference quarter's start and that has a reading (US30m, 2.1:
+# 2020-06-01; its tr is under the data rule, 7.10): the bars per second of its whole reference quarters from its data
+# start. data_rule raises for any other market in that case
+LATE_REFERENCE = ("US30m",)
 HOLE_MIN_S = MINUTE                                   # 3.7: a hole is a stretch of more than a minute
 HOLE_LIST_S = HOUR                                    # 2.4, 3.7: holes longer than an hour are listed (and counted)
 HOLE_DEFICIENT_S = 24 * HOUR                          # 3.7: a hole longer than 24 hours makes its quarter deficient
 DEFICIENT_SHARE = 0.5                                 # 3.7: fewer than half of the expected M1 bars
 OFFSETS = (182, 7)                                    # 3.5 Part 2: run B from the data start + 182 days, + 7 days
 ZERO_LIST = 10                                        # 2.4: every run of 10 or more zero-volume bars is listed
+F_FLAG = "valid"                                      # reading 7: F's flag, an output the merge check does not compare
 WEIGHT = 0.01                                         # 3.5 Part 1: a starting value's weight falls below 1%
 CLOSE_TOL_S = 300                                     # reading 1: each scheduled closure widened by 5 minutes
 FIRST_LIST = 200                                      # flagged bars and holes listed one by one in DATA.md, at most
@@ -510,6 +546,27 @@ def expected_m1(ref: Mapping[Tuple[int, int], int], qa, qz, years: Sequence[int]
     return mean * (qz - qa) / float(z - a)
 
 
+def late_reference(t, first_s, years: Sequence[int] = EXPECT_YEARS) -> Tuple[float, List[str]]:
+    """Reading 3's exception (``LATE_REFERENCE``: US30m): the M1 bars per calendar second of the whole calendar
+    quarters of ``years`` that start at or after the data start ``first_s`` (US30m: 2020-Q3 and 2020-Q4), and their
+    labels; a quarter's expectation is that rate times its (or its part's) seconds. ValueError when no such quarter
+    exists."""
+    t = np.asarray(t, np.int64)
+    first_s = S.s_of(first_s)
+    bars, seconds, used = 0, 0, []
+    for y in years:
+        for q in (1, 2, 3, 4):
+            a, z = _quarter_bounds(int(y), q)
+            if a >= first_s:
+                bars += int(np.searchsorted(t, z, side="left") - np.searchsorted(t, a, side="left"))
+                seconds += z - a
+                used.append(f"{int(y)}-Q{q}")
+    if not seconds:
+        raise ValueError(f"no whole reference quarter of {', '.join(str(int(y)) for y in years)} starts at or after "
+                         f"the data start {_when(first_s)} (PREREG 3.7; reading 3)")
+    return bars / float(seconds), used
+
+
 def window_spans(symbol: str, names: Optional[Sequence[str]] = None, windows: Optional[Mapping] = None,
                  end_s: Optional[int] = None) -> Dict[str, Tuple[int, int]]:
     """
@@ -538,16 +595,34 @@ def data_rule(symbol: str, t, spans: Mapping[str, Tuple[int, int]], years: Seque
     an edge counts as one; ``tradeiq3_market.window_quarters3``): its M1 bars, the expected M1 bars (reading 3), their
     share, the longest hole and every hole longer than an hour (counted by its part inside the quarter, reading 2),
     and whether the quarter is deficient (fewer than half of the expected bars, or a hole longer than 24 hours).
-    Counts and dates only. ``t``: the market's M1 open times.
+    Counts and dates only. ``t``: the market's M1 open times, from the symbol's data start (``S.DATA_START``, where
+    ``load3`` reads from). A quarter one of whose reference quarters starts before that data start holds no
+    reference bar there: US30m takes reading 3's exception (``late_reference``), any other symbol raises, naming the
+    window, the quarter and the reference quarter (checked per quarter judged, so a symbol with no ruled window
+    passes).
     """
     t = np.asarray(t, np.int64)
     ref = reference_counts(t, years)
+    first = S.s_of(S.DATA_START[symbol])
+    late: Optional[Tuple[float, List[str]]] = None
     rows = []
     for wname, (a_s, z_s) in spans.items():
         cv = closures(symbol, a_s, z_s) if cover is None else cover
         for label, qa, qz in S.window_quarters3(a_s, z_s):
             n = int(np.searchsorted(t, qz, side="left") - np.searchsorted(t, qa, side="left"))
-            exp = expected_m1(ref, qa, qz, years)
+            _, q = _quarter(qa)
+            early = [f"{int(yy)}-Q{q}" for yy in years if _quarter_bounds(int(yy), q)[0] < first]
+            if not early:
+                exp = expected_m1(ref, qa, qz, years)
+                reference = ", ".join(f"{int(yy)}-Q{q}" for yy in years)
+            elif symbol in LATE_REFERENCE:
+                late = late_reference(t, first, years) if late is None else late
+                exp = late[0] * (S.s_of(qz) - S.s_of(qa))
+                reference = ", ".join(late[1]) + " (per calendar second; reading 3)"
+            else:
+                raise ValueError(f"{symbol} {wname} {label}: its reference quarter {early[0]} starts before the "
+                                 f"symbol's data start {S.DATA_START[symbol]} (PREREG 3.7 is silent there; reading 3 "
+                                 f"has an exception for {', '.join(LATE_REFERENCE)} only): log a reading first")
             hs = holes(symbol, t, qa, qz, cv)
             longest = int(hs["seconds"].max()) if len(hs) else 0
             big = hs[hs["seconds"] > HOLE_LIST_S]
@@ -556,7 +631,6 @@ def data_rule(symbol: str, t, spans: Mapping[str, Tuple[int, int]], years: Seque
                 why.append("fewer than half of the expected M1 bars")
             if longest > HOLE_DEFICIENT_S:
                 why.append("a hole longer than 24 hours")
-            y, q = _quarter(qa)
             rows.append({
                 "symbol": symbol, "window": wname, "quarter": label, "start": _when(qa), "end": _when(qz),
                 "start_s": qa, "end_s": qz, "m1_bars": n, "expected_m1": round(exp, 1),
@@ -564,8 +638,7 @@ def data_rule(symbol: str, t, spans: Mapping[str, Tuple[int, int]], years: Seque
                 "holes_over_1h": int(len(big)),
                 "holes": "; ".join(f"{_t(a)} to {_t(z)} ({_h(s)})" for a, z, s in
                                    zip(big["start_s"], big["end_s"], big["seconds"])),
-                "deficient": bool(why), "reason": "; ".join(why),
-                "reference": ", ".join(f"{yy}-Q{q}" for yy in years),
+                "deficient": bool(why), "reason": "; ".join(why), "reference": reference,
             })
     cols = ["symbol", "window", "quarter", "start", "end", "start_s", "end_s", "m1_bars", "expected_m1", "share",
             "longest_hole_s", "holes_over_1h", "holes", "deficient", "reason", "reference"]
@@ -855,10 +928,11 @@ def _first_true(mask) -> int:
 
 def _line_valid(ctx, read, out: Optional[Mapping[str, np.ndarray]]) -> Optional[np.ndarray]:
     """Reading 7: per bar, whether the line behind a series exists, for the series whose line is a library call (the
-    computations the registry's own series use); None for the others."""
+    computations the registry's own series use) or an output of its computation (AlphaTrend's line ``at`` of AT and
+    of AT-ALT, whose labels the AT rule module derives from AT's port); None for the others."""
     tf, key = read.tf, read.key
     b = ctx.bars(tf)
-    if key == "AT" and out is not None and "at" in out:
+    if key in ("AT", "AT-ALT") and out is not None and "at" in out:
         return np.isfinite(np.asarray(out["at"], np.float64))
     if key == "EMA(200)":
         return np.isfinite(F3.ema_line(ctx, tf, 200))
@@ -885,12 +959,12 @@ def _line_valid(ctx, read, out: Optional[Mapping[str, np.ndarray]]) -> Optional[
 
 
 def first_valid(ctx, read, out: Optional[Mapping[str, np.ndarray]]) -> Optional[int]:
-    """F on the real bars (reading 7): the first True of an output ``valid`` or ``ready``, else (ST, PPST, PMAX:
-    ``DIRECTION_KEYS``) the first nonzero ``direction``, else the first bar at which the series' library line exists
-    (``_LINE_VALID``); the number of bars when it never has a value; None when the series gives none of these (the
-    table's W then applies)."""
+    """F on the real bars (reading 7): the first True of an output ``valid`` (``F_FLAG``) or ``ready``, else (ST,
+    ST-PINE, PPST and its tie series, PMAX: ``DIRECTION_KEYS``) the first nonzero ``direction``, else the first bar
+    at which the series' line exists (``_LINE_VALID``); the number of bars when it never has a value; None when the
+    series gives none of these (the table's W then applies)."""
     if out is not None:
-        for k in ("valid", "ready"):
+        for k in (F_FLAG, "ready"):
             if k in out:
                 return _first_true(out[k])
         if "direction" in out and read.key in DIRECTION_KEYS:
@@ -899,11 +973,13 @@ def first_valid(ctx, read, out: Optional[Mapping[str, np.ndarray]]) -> Optional[
     return None if v is None else _first_true(v)
 
 
-# the series whose computation gives ``direction`` 0 where the script's line does not exist (the registry's own
-# computes, rules_common's reading 14); another module's ``direction`` may be a side from bar 0, so it is not read
-DIRECTION_KEYS = ("ST (10, 3)", "PPST", "PMAX")
-_LINE_VALID = ("AT", "EMA(200)", "EMA(50) of 1D", "the slope of that EMA(50)", "SMA(200)", "HMA(200)", "ADX(14, 14)",
-               "RSI(14)", "SMA(20) of volume", "study 2's ribbon")
+# the series whose computation gives ``direction`` 0 where the script's line does not exist: the registry's own
+# computes (rules_common's reading 14), ST-PINE's (``tradeiq3_rules_st._c_pine``: 0 before bar atr_period - 1, the
+# port's first bar with an ATR) and PPST's tie series (``tradeiq3_rules_ppst.direction_of``: 0 where the trailing
+# line does not exist); another module's ``direction`` may be a side from bar 0 (VST's), so it is not read
+DIRECTION_KEYS = ("ST (10, 3)", "ST-PINE", "PPST", "PPST (PP-TIE-B)", "PPST (PP-TIE-L)", "PPST (PP-TIE-R)", "PMAX")
+_LINE_VALID = ("AT", "AT-ALT", "EMA(200)", "EMA(50) of 1D", "the slope of that EMA(50)", "SMA(200)", "HMA(200)",
+               "ADX(14, 14)", "RSI(14)", "SMA(20) of volume", "study 2's ribbon")
 
 
 def warm_bars(w: Optional[int], f: Optional[int]) -> Optional[int]:
@@ -953,12 +1029,13 @@ def _run_b(ctx, read, j: int) -> Tuple[Dict[str, np.ndarray], Optional[np.ndarra
 
 def _agreement(A: Mapping[str, np.ndarray], B: Mapping[str, np.ndarray], j: int,
                present: Optional[np.ndarray] = None) -> np.ndarray:
-    """Per bar j.., whether run A and run B agree on every output (reading 8)."""
+    """Per bar j.., whether run A and run B agree on every output but F's flag ``valid`` (reading 8: 3.5 Part 2
+    compares the values a rule reads); the two runs must give the same outputs, the flag included."""
     if set(A) != set(B):
         raise AssertionError(f"run A gives {sorted(A)}, run B {sorted(B)}")
     n = len(next(iter(A.values())))
     m = np.ones(n - j, bool)
-    for k in sorted(A):
+    for k in sorted(set(A) - {F_FLAG}):
         m &= _same(np.asarray(A[k])[j:], np.asarray(B[k]))
     if present is not None:
         m &= np.asarray(present, bool)
@@ -1025,7 +1102,8 @@ def series_checks(ctx, reads: Sequence, plan: Mapping[str, Mapping[str, object]]
     applied), ``merge`` (per read, check and window: run B's first bar, the merge bar, pass or fail), ``zero_series``
     (per read and counted zero-volume run: its dates and its place on each window) and ``examinable`` (per read and
     window: the closed bars at the first run's start, the formula, the merge checks, zero volume, the result and
-    the reason word). Counts, dates, pass or fail and merge bars only.
+    the reason word). Counts, dates, pass or fail and merge bars only. An error inside a read's checks raises
+    RuntimeError naming the read and the error's type only (reading 16), with no chained error.
     """
     mk = ctx.mk
     sym = str(ctx.symbol)
@@ -1038,102 +1116,18 @@ def series_checks(ctx, reads: Sequence, plan: Mapping[str, Mapping[str, object]]
                          + " (its rule module attaches it at import)")
     s_rows, m_rows, z_rows, e_rows = [], [], [], []
     for read in reads:
-        spec = C.get(read.key)
-        b = ctx.bars(read.tf)
-        n = len(b)
-        A = C.series_values(ctx, read) if _has_values(spec) else None
-        F = first_valid(ctx, read, A)
-        W = spec.w[read.tf]
-        Wu = warm_bars(W, F)
-        s_rows.append({"symbol": sym, "series": read.key, "tf": read.tf, "volume": read.volume,
-                       "F": "" if F is None else F, "F_time": "" if F is None or F >= n else _t(b.t[F]),
-                       "W": "" if W is None else W, "W_used": "" if Wu is None else Wu, "merge": bool(spec.merge),
-                       "exact": " ".join(spec.exact), "zero_run": int(spec.zero_run),
-                       "day_first": " ".join(spec.day_first), "bars": n, "how": spec.how})
-        # 3.5 Part 2: the shortest offset (7 days) runs on every window, a longer one (182 days) where it fits
-        checks: Dict[str, Tuple[int, Optional[np.ndarray], Optional[int]]] = {}
-        conditional: Dict[str, bool] = {}
-        if spec.merge and A is not None:
-            for off in offsets:
-                name = f"{int(off)} days"
-                conditional[name] = int(off) != min(int(x) for x in offsets)
-                j = first_bar_at(b, t0 + int(off) * DAY)
-                if j >= n:
-                    checks[name] = (j, None, None)
-                    continue
-                Bv, present = _run_b(ctx, read, j)
-                mask = _agreement(A, Bv, j, present)
-                checks[name] = (j, mask, _merge_bar(mask, j))
-        zr: List[Tuple[int, int]] = []
-        zchecks: Dict[Tuple[int, int], Tuple[int, Optional[np.ndarray], Optional[int]]] = {}
-        if spec.volume and read.volume:
-            zr = counted_runs(spec, read.tf, volume_of(ctx, read.tf, read.volume), b)
-            for r0, r1 in zr:
-                j = r1 + 1
-                if A is None or j >= n:
-                    zchecks[(r0, r1)] = (j, None, None)
-                    continue
-                Bv, present = _run_b(ctx, read, j)
-                mask = _agreement(A, Bv, j, present)
-                zchecks[(r0, r1)] = (j, mask, _merge_bar(mask, j))
-        for name, (j, mask, mb) in checks.items():
-            for w, wp in plan.items():
-                runs = list(wp["runs"])
-                fits = bool(runs) and (not conditional[name] or _fits(b, j, runs))
-                m_rows.append({"symbol": sym, "series": read.key, "tf": read.tf, "volume": read.volume,
-                               "check": name, "b_start": _t(b.t[j]) if j < n else "",
-                               "merge_bar": _t(b.t[mb]) if mb is not None else "none", "window": w,
-                               "applies": fits, "passed": bool(fits and _passes(mask, j, segments(b, runs)))})
-        for (r0, r1), (j, mask, mb) in zchecks.items():
-            z_rows.append({"symbol": sym, "series": read.key, "tf": read.tf, "volume": read.volume,
-                           "run_start": _t(b.t[r0]), "run_end": _t(b.tc[r1]), "bars": r1 - r0 + 1,
-                           "b_start": _t(b.t[j]) if j < n else "",
-                           "merge_bar": _t(b.t[mb]) if mb is not None else "none"})
-        for w, wp in plan.items():
-            runs = list(wp["runs"])
-            rec = {"symbol": sym, "window": w, "series": read.key, "tf": read.tf, "volume": read.volume,
-                   "window_data": bool(wp["data"])}
-            if not runs:
-                e_rows.append({**rec, "bars_at_start": "", "W_used": "" if Wu is None else Wu, "formula": False,
-                               "merge": "", "zero_volume": "", "zero_merge": "", "examinable": False,
-                               "reason": "data", "detail": "the data rule keeps no quarter of the window"})
-                continue
-            at = closed_bars(b, runs[0][0])
-            segs = segments(b, runs)
-            formula = Wu is not None and at >= Wu
-            why: List[str] = []
-            if not formula:
-                why.append("W not known" if Wu is None else f"{_n(at)} closed bars, W {_n(Wu)}")
-            mres: List[bool] = []
-            for name, (j, mask, _) in checks.items():
-                if conditional[name] and not _fits(b, j, runs):
-                    continue
-                ok = _passes(mask, j, segs)
-                mres.append(ok)
-                if not ok:
-                    why.append(f"the merge check from the data start plus {name} fails")
-            zone, zres, inside = "", [], []
-            if spec.volume and read.volume:
-                span0 = max(at - (Wu or 0), 0)
-                span1 = segs[-1][1]
-                inside = [r for r in zr if r[1] >= span0 and r[0] <= span1]
-                before = [r for r in zr if r[1] < span0]
-                zone = "inside the span" if inside else ("before the span" if before else "none")
-                if inside:
-                    why.append("a zero-volume run inside the span (" + "; ".join(
-                        f"{_t(b.t[r0])} to {_t(b.tc[r1])}" for r0, r1 in inside) + ")")
-                for r in before:
-                    j, mask, _ = zchecks[r]
-                    ok = _passes(mask, j, segs)
-                    zres.append(ok)
-                    if not ok:
-                        why.append(f"the merge check after the zero-volume run from {_t(b.t[r[0]])} fails")
-            ok = bool(formula and all(mres) and all(zres) and not inside)
-            reason = "data" if inside else ("" if ok else "warm-up")
-            e_rows.append({**rec, "bars_at_start": at, "W_used": "" if Wu is None else Wu, "formula": bool(formula),
-                           "merge": _pf(all(mres)) if mres else "", "zero_volume": zone,
-                           "zero_merge": _pf(all(zres)) if zres else "", "examinable": ok, "reason": reason,
-                           "detail": "; ".join(why)})
+        err = None
+        try:
+            s_row, ms, zs, es = _read_checks(ctx, read, plan, offsets, t0, sym)
+        except Exception as e:  # noqa: BLE001 - its message could name a bar or a value (PREREG 3.4; 11, item 9)
+            err = type(e).__name__
+        if err is not None:
+            raise RuntimeError(f"{sym} {read.key} {read.tf} {read.volume or '-'}: {err} (message withheld, PREREG "
+                               "3.4; 11, item 9)") from None
+        s_rows.append(s_row)
+        m_rows += ms
+        z_rows += zs
+        e_rows += es
         if log is not None:
             log(f"{sym} {read.key} {read.tf} {read.volume or '-'}: checked")
     return {
@@ -1149,11 +1143,125 @@ def series_checks(ctx, reads: Sequence, plan: Mapping[str, Mapping[str, object]]
     }
 
 
+def _read_checks(ctx, read, plan: Mapping[str, Mapping[str, object]], offsets: Sequence[int], t0: int, sym: str
+                 ) -> Tuple[Dict[str, object], List[Dict[str, object]], List[Dict[str, object]],
+                            List[Dict[str, object]]]:
+    """``series_checks``' three parts for one read: its row of the ``series`` table and its rows of ``merge``,
+    ``zero_series`` and ``examinable``."""
+    m_rows: List[Dict[str, object]] = []
+    z_rows: List[Dict[str, object]] = []
+    e_rows: List[Dict[str, object]] = []
+    spec = C.get(read.key)
+    b = ctx.bars(read.tf)
+    n = len(b)
+    A = C.series_values(ctx, read) if _has_values(spec) else None
+    F = first_valid(ctx, read, A)
+    W = spec.w[read.tf]
+    Wu = warm_bars(W, F)
+    s_row = {"symbol": sym, "series": read.key, "tf": read.tf, "volume": read.volume,
+             "F": "" if F is None else F, "F_time": "" if F is None or F >= n else _t(b.t[F]),
+             "W": "" if W is None else W, "W_used": "" if Wu is None else Wu, "merge": bool(spec.merge),
+             "exact": " ".join(spec.exact), "zero_run": int(spec.zero_run),
+             "day_first": " ".join(spec.day_first), "bars": n, "how": spec.how}
+    # 3.5 Part 2: the shortest offset (7 days) runs on every window, a longer one (182 days) where it fits
+    checks: Dict[str, Tuple[int, Optional[np.ndarray], Optional[int]]] = {}
+    conditional: Dict[str, bool] = {}
+    if spec.merge and A is not None:
+        for off in offsets:
+            name = f"{int(off)} days"
+            conditional[name] = int(off) != min(int(x) for x in offsets)
+            j = first_bar_at(b, t0 + int(off) * DAY)
+            if j >= n:
+                checks[name] = (j, None, None)
+                continue
+            Bv, present = _run_b(ctx, read, j)
+            mask = _agreement(A, Bv, j, present)
+            checks[name] = (j, mask, _merge_bar(mask, j))
+    zr: List[Tuple[int, int]] = []
+    zchecks: Dict[Tuple[int, int], Tuple[int, Optional[np.ndarray], Optional[int]]] = {}
+    if spec.volume and read.volume:
+        zr = counted_runs(spec, read.tf, volume_of(ctx, read.tf, read.volume), b)
+        for r0, r1 in zr:
+            j = r1 + 1
+            if A is None or j >= n:
+                zchecks[(r0, r1)] = (j, None, None)
+                continue
+            Bv, present = _run_b(ctx, read, j)
+            mask = _agreement(A, Bv, j, present)
+            zchecks[(r0, r1)] = (j, mask, _merge_bar(mask, j))
+    for name, (j, mask, mb) in checks.items():
+        for w, wp in plan.items():
+            runs = list(wp["runs"])
+            fits = bool(runs) and (not conditional[name] or _fits(b, j, runs))
+            m_rows.append({"symbol": sym, "series": read.key, "tf": read.tf, "volume": read.volume,
+                           "check": name, "b_start": _t(b.t[j]) if j < n else "",
+                           "merge_bar": _t(b.t[mb]) if mb is not None else "none", "window": w,
+                           "applies": fits, "passed": bool(fits and _passes(mask, j, segments(b, runs)))})
+    for (r0, r1), (j, mask, mb) in zchecks.items():
+        z_rows.append({"symbol": sym, "series": read.key, "tf": read.tf, "volume": read.volume,
+                       "run_start": _t(b.t[r0]), "run_end": _t(b.tc[r1]), "bars": r1 - r0 + 1,
+                       "b_start": _t(b.t[j]) if j < n else "",
+                       "merge_bar": _t(b.t[mb]) if mb is not None else "none"})
+    for w, wp in plan.items():
+        runs = list(wp["runs"])
+        rec = {"symbol": sym, "window": w, "series": read.key, "tf": read.tf, "volume": read.volume,
+               "window_data": bool(wp["data"])}
+        if not runs:
+            e_rows.append({**rec, "bars_at_start": "", "W_used": "" if Wu is None else Wu, "formula": False,
+                           "merge": "", "zero_volume": "", "zero_merge": "", "examinable": False,
+                           "reason": "data", "detail": "the data rule keeps no quarter of the window"})
+            continue
+        at = closed_bars(b, runs[0][0])
+        segs = segments(b, runs)
+        formula = Wu is not None and at >= Wu
+        why: List[str] = []
+        if not formula:
+            why.append("W not known" if Wu is None else f"{_n(at)} closed bars, W {_n(Wu)}")
+        mres: List[bool] = []
+        for name, (j, mask, _) in checks.items():
+            if conditional[name] and not _fits(b, j, runs):
+                continue
+            ok = _passes(mask, j, segs)
+            mres.append(ok)
+            if not ok:
+                why.append(f"the merge check from the data start plus {name} fails")
+        zone, zres, inside = "", [], []
+        if spec.volume and read.volume:
+            span0 = max(at - (Wu or 0), 0)
+            span1 = segs[-1][1]
+            inside = [r for r in zr if r[1] >= span0 and r[0] <= span1]
+            before = [r for r in zr if r[1] < span0]
+            zone = "inside the span" if inside else ("before the span" if before else "none")
+            if inside:
+                why.append("a zero-volume run inside the span (" + "; ".join(
+                    f"{_t(b.t[r0])} to {_t(b.tc[r1])}" for r0, r1 in inside) + ")")
+            for r in before:
+                j, mask, _ = zchecks[r]
+                ok = _passes(mask, j, segs)
+                zres.append(ok)
+                if not ok:
+                    why.append(f"the merge check after the zero-volume run from {_t(b.t[r[0]])} fails")
+        ok = bool(formula and all(mres) and all(zres) and not inside)
+        reason = "data" if inside else ("" if ok else "warm-up")
+        e_rows.append({**rec, "bars_at_start": at, "W_used": "" if Wu is None else Wu, "formula": bool(formula),
+                       "merge": _pf(all(mres)) if mres else "", "zero_volume": zone,
+                       "zero_merge": _pf(all(zres)) if zres else "", "examinable": ok, "reason": reason,
+                       "detail": "; ".join(why)})
+    return s_row, m_rows, z_rows, e_rows
+
+
 # ───────────────────────────── rows: examinability, status and 6.12's counts (3.5, 7.2, 7.6) ─────────────────────
 
 def grid_variants(symbol: str, modules: Sequence[str] = C.MODULES) -> List:
     """Every row of the grid of ``symbol`` (the rule modules' ``variants``, 6.1-6.11), each module's checked against
-    6.12 (``C.check_counts``). Raises when a rule module does not exist yet: part 2 reads them all (2.4)."""
+    6.12 (``C.check_counts``). Raises when a rule module does not exist yet: part 2 reads them all (2.4). Raises
+    ValueError for a market outside the grid (``LOADED``): a transfer market has no row of it (reading 12)."""
+    if symbol not in LOADED:
+        if symbol in TRANSFER_SYMBOLS:
+            raise ValueError(f"{symbol}: a transfer market has no row of the grid; its rows are the frozen champions "
+                             "and their matched rows moved there by C.transfer_variant (PREREG 7.10), checked at the "
+                             "transfer stage with their own variants (reading 12)")
+        raise ValueError(f"{symbol}: not a market of the grid ({', '.join(LOADED)}; PREREG 6, 6.11)")
     out = []
     for key in modules:
         name = f"{__package__}.tradeiq3_rules_{key}"
@@ -1199,7 +1307,9 @@ def row_examinability(variants: Sequence, ex: pd.DataFrame, runs: pd.DataFrame,
     3.5 and 7.6: every row's examinability on every window its symbol's tables hold. A row is examinable on a window
     only if the data rule keeps the window (``runs``), every series it reads is examinable there (``ex``, the series
     table) and so is every series its matched Supertrend row reads. The word (reading 10): "not examinable (data)",
-    "not examinable (warm-up)" or "not examinable (matched row's warm-up)".
+    "not examinable (warm-up)" or "not examinable (matched row's warm-up)". ``window_data_fail``: True where the
+    window itself is not examinable (data) (3.7: fewer than half of its quarters kept), which ``row_status`` waives
+    on a required window (reading 15); a series-level "data" leaves it False.
     """
     idx = _ex_index(ex)
     data = {}
@@ -1231,7 +1341,8 @@ def row_examinability(variants: Sequence, ex: pd.DataFrame, runs: pd.DataFrame,
         base = {"symbol": sym, "vid": v.id, "module": p.get("module", ""), "family": v.family, "script": v.script,
                 "status": p.get("status", ""), "matched_id": mid}
         for w in [x for x in names if x in order.get(sym, [])]:
-            if not data[(sym, w)]:
+            wfail = not data[(sym, w)]
+            if wfail:
                 ok, reason, detail = False, "data", "the data rule keeps fewer than half of the window's quarters"
             else:
                 bad = failing(v.id, sym, w, own)
@@ -1248,9 +1359,10 @@ def row_examinability(variants: Sequence, ex: pd.DataFrame, runs: pd.DataFrame,
                     ("; " if bad and mbad else "") + "; ".join(f"the matched row's {r.key} on {r.tf}: {why}"
                                                                for r, why in mbad))
             rows.append({**base, "window": w, "examinable": ok, "reason": reason,
-                         "word": "" if ok else f"not examinable ({reason})", "detail": detail})
+                         "word": "" if ok else f"not examinable ({reason})", "detail": detail,
+                         "window_data_fail": wfail})
     return pd.DataFrame(rows, columns=["symbol", "vid", "module", "family", "script", "status", "matched_id",
-                                       "window", "examinable", "reason", "word", "detail"])
+                                       "window", "examinable", "reason", "word", "detail", "window_data_fail"])
 
 
 def row_status(rows: pd.DataFrame, required: Mapping[str, Sequence[str]] = REQUIRED) -> pd.DataFrame:
@@ -1258,19 +1370,25 @@ def row_status(rows: pd.DataFrame, required: Mapping[str, Sequence[str]] = REQUI
     7.2 per row: "selectable" (eligible and examinable on every window its symbol must pass: gold ``e1`` and ``e2``,
     BTC ``e1``), "not examinable" (eligible but not examinable on one of them), "VST information" (with whether it is
     examinable on every required window), "not eligible" (sensitivities, controls marked so, VS-P, C7) or
-    "claim-market information". ``not_ranked``: a row not examinable (data) on ``d``, ``v`` or ``dv`` (3.5 Part 3:
-    such rows are not ranked, and that is logged before ``run``).
+    "claim-market information". A required window the data rule leaves not examinable (data) (``window_data_fail``;
+    absent or blank: False) is waived for every row of the symbol (reading 15): ``required_waived`` lists it, and
+    ``examinable_required`` (a bool on gold and BTC, even when every required window is waived; '' on a claim
+    market) reads the remaining ones. ``not_ranked``: a row not examinable (data) on ``d``, ``v`` or ``dv`` (3.5 Part
+    3: such rows are not ranked, and that is logged before ``run``).
     """
     out = []
+    has_wf = "window_data_fail" in rows.columns
     for vid, g in rows.groupby("vid", sort=False):
         first = g.iloc[0]
         sym, status = str(first["symbol"]), str(first["status"])
         by_w = {str(w): (_truthy(e), str(r)) for w, e, r in zip(g["window"], g["examinable"], g["reason"])}
+        wf = {str(w): _truthy(x) for w, x in zip(g["window"], g["window_data_fail"])} if has_wf else {}
         need = tuple(required.get(sym, ()))
         missing = [w for w in need if w not in by_w]
         if missing:
             raise KeyError(f"{vid}: no examinability on {', '.join(missing)}, which its symbol must pass (7.2)")
-        fails = [w for w in need if not by_w[w][0]]
+        waived = [w for w in need if wf.get(w, False)]
+        fails = [w for w in need if w not in waived and not by_w[w][0]]
         ex_req = not fails
         if status == "eligible":
             word = "selectable" if ex_req else "not examinable"
@@ -1283,9 +1401,11 @@ def row_status(rows: pd.DataFrame, required: Mapping[str, Sequence[str]] = REQUI
                     "script": first["script"], "status": status, "status_7_2": word,
                     "examinable_required": ex_req if need else "",
                     "not_examinable_on": " ".join(f"{w} ({by_w[w][1]})" for w in fails),
+                    "required_waived": " ".join(waived),
                     "not_ranked": bool(unranked), "not_ranked_on": " ".join(unranked)})
     return pd.DataFrame(out, columns=["symbol", "vid", "module", "family", "script", "status", "status_7_2",
-                                      "examinable_required", "not_examinable_on", "not_ranked", "not_ranked_on"])
+                                      "examinable_required", "not_examinable_on", "required_waived", "not_ranked",
+                                      "not_ranked_on"])
 
 
 def counts_6_12(status: pd.DataFrame) -> pd.DataFrame:
@@ -1587,9 +1707,16 @@ def _render_quarters(q: pd.DataFrame) -> str:
             body.append([r.window, r.quarter, f"{r.start} .. {r.end}", _n(r.m1_bars), _n(round(exp)), share,
                          _h(r.longest_hole_s), r.holes_over_1h, r.holes or "—",
                          ("**deficient**: " + r.reason) if _truthy(r.deficient) else "kept"])
-        parts.append(f"**{sym}**\n\n" + _md(["Window", "Quarter", "Span", "M1 bars", "Expected", "Share",
-                                              "Longest hole", "Holes > 1 h", "Holes longer than an hour",
-                                              "Decision"], body))
+        txt = f"**{sym}**\n\n" + _md(["Window", "Quarter", "Span", "M1 bars", "Expected", "Share", "Longest hole",
+                                       "Holes > 1 h", "Holes longer than an hour", "Decision"], body)
+        late = sorted({str(x) for x in g["reference"]} if "reference" in g else set())
+        late = [x for x in late if "reading 3" in x]
+        if late:
+            txt += (f"\n\nThe expected M1 bars of {sym}: its data start ({S.DATA_START.get(sym, '?')}) falls after the "
+                    "start of a reference quarter, so each quarter's expectation is the M1 bars of "
+                    + "; ".join(x.replace(" (per calendar second; reading 3)", "") for x in late)
+                    + " per calendar second, times the quarter's seconds (reading 3).")
+        parts.append(txt)
     return "\n\n".join(parts)
 
 
@@ -1814,6 +1941,14 @@ def _render_rows(counts: pd.DataFrame, status: pd.DataFrame) -> str:
     claims = status[status["symbol"].isin(CLAIM_SYMBOLS)] if len(status) else status
     if len(claims):
         txt += f" The claim markets' rows: {len(claims)} (6.12: {PLAN_CLAIM_ROWS})."
+    if len(status) and "required_waived" in status:
+        wv = status[status["required_waived"].astype(str).str.strip() != ""]
+        if len(wv):
+            per = {s: " ".join(dict.fromkeys(" ".join(wv.loc[wv["symbol"] == s, "required_waived"]).split()))
+                   for s in _sym_order(wv)}
+            txt += ("\n\nRequired windows the data rule leaves not examinable (data), waived for every row of the "
+                    "symbol (reading 15; 3.7: its champions can at most \"pass the windows that remain\"): "
+                    + "; ".join(f"{s}: {w}" for s, w in per.items()) + ".")
     req = status[status["status_7_2"] == "not examinable"] if len(status) else status
     if len(req):
         txt += "\n\nThe eligible rows that are not examinable on a required window (7.2):\n\n" + _md(
@@ -1954,6 +2089,37 @@ def _vst_assertion(ctx, ex: pd.DataFrame, plan: Mapping[str, Mapping[str, object
                              "(PREREG 6.7); nothing more is printed (PREREG 3.4)")
 
 
+def _late_windows(runs: pd.DataFrame, symbol: str, end_s: int) -> List[Tuple[str, str]]:
+    """(window, part 1's window end) of every window of ``symbol`` in part 1's ``data_runs.csv`` that ends after
+    ``end_s`` (part 2's load end; reading 13): its bars are not loaded."""
+    r = runs[runs["symbol"].astype(str) == symbol]
+    out = []
+    for w, g in r.groupby("window", sort=False):
+        ends = [str(x).strip() for x in g["window_end"]] if "window_end" in g else []
+        if ends and ends[0]:
+            we, we_s = ends[0], S.s_of(ends[0])
+        else:
+            zz = [_int_or_none(x) for x in g["end_s"]]
+            zz = [x for x in zz if x is not None]
+            if not zz:
+                continue
+            we_s = max(zz)
+            we = _when(we_s)
+        if we_s > int(end_s):
+            out.append((str(w), we))
+    return out
+
+
+def _check_end(runs: pd.DataFrame, symbol: str, end_s: int) -> None:
+    """Reading 13: part 2 decides a window only on a load that holds it. Raises when a window of part 1's runs of
+    ``symbol`` ends after part 2's load end ``end_s`` (a forward re-score's part 1 run with a later ``--end``)."""
+    late = _late_windows(runs, symbol, end_s)
+    if late:
+        raise ValueError(f"{symbol}: part 1's {FILES['runs']} holds " + ", ".join(f"{w} (to {we})" for w, we in late)
+                         + f", past part 2's load end {_t(end_s)}: run part 2 with the --end part 1 ran with "
+                           "(reading 13); nothing of the symbol is written")
+
+
 def part2(symbols: Optional[Sequence[str]] = None, out=None, *, end=None, loader: Optional[Callable] = None,
           variants_fn: Optional[Callable[[str], Sequence]] = None, log: Callable[[str], None] = print,
           verbose: bool = False) -> Path:
@@ -1963,7 +2129,9 @@ def part2(symbols: Optional[Sequence[str]] = None, out=None, *, end=None, loader
     hold (``series_checks``), with 6.7's assertion where the rows read VST's line (``_vst_assertion``: it prints
     passed or failed, and a failure stops part 2 before the symbol's tables are written), then every row's
     examinability, its status of 7.2 and 6.12's counts. Needs part 1's ``data_runs.csv``. ``end`` as for ``part1``
-    (the merge bars are found on the bars to it); ``loader`` and ``variants_fn`` are for tests.
+    (the merge bars are found on the bars to it), the same as part 1's: a window of part 1's runs that ends after
+    part 2's load end raises before anything of the symbol is written (reading 13). A transfer market needs its own
+    ``variants_fn`` (``grid_variants`` refuses it, reading 12). ``loader`` and ``variants_fn`` are for tests.
     """
     runs = read_table("runs", out)
     syms = tuple(LOADED if symbols is None else symbols)
@@ -1974,7 +2142,10 @@ def part2(symbols: Optional[Sequence[str]] = None, out=None, *, end=None, loader
         plan = window_plan(sym, runs, ALL_WINDOWS)
         if not plan:
             raise ValueError(f"{sym}: part 1's {FILES['runs']} holds no window of it (run part1 first)")
+        if loader is None and _LOADER is None:            # the shim's load3 ends at ``end`` exactly: check before it
+            _check_end(runs, sym, S.s_of(S.PREFREEZE_END if end is None else end))
         mk = _load(sym, loader, end)
+        _check_end(runs, sym, int(mk.end_s))
         ctx = S.Context3(mk)
         tabs = series_checks(ctx, reads, plan, log=log if verbose else None)
         if any(r.key == VST_SERIES and r.volume for r in reads):
@@ -1999,10 +2170,12 @@ def part2(symbols: Optional[Sequence[str]] = None, out=None, *, end=None, loader
 def examinable(out=None, *, symbols: Optional[Sequence[str]] = None,
                variants_fn: Optional[Callable[[str], Sequence]] = None, log: Callable[[str], None] = print) -> Path:
     """The rows' examinability, their status of 7.2 and 6.12's counts again from parts 1 and 2's CSV files
-    (``data_runs.csv``, ``data_examinable.csv``) and the rule modules' variants. Loads no market data."""
+    (``data_runs.csv``, ``data_examinable.csv``) and the rule modules' variants. Loads no market data. By default
+    the grid's markets (``LOADED``) that part 2 has checked; the rows of any other symbol in the files are kept as
+    they are (a transfer market's rows have their own variants, reading 12)."""
     runs = read_table("runs", out)
     ex = read_table("examinable", out)
-    have = [s for s in S.ALL_SYMBOLS if s in set(ex["symbol"])]
+    have = [s for s in LOADED if s in set(ex["symbol"])]
     syms = tuple(have if symbols is None else symbols)
     vf = variants_fn or _VARIANTS or grid_variants
     for sym in syms:

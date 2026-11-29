@@ -19,12 +19,15 @@ Study 4's SMB rule rows (``backtesting/research/tradeiq3_rules_smb.py``): PREREG
 (e) Causality (7.5 item 2): every rule kind passes the truncation test on synthetic markets; the look-ahead pivot
     reading is caught; the real-market check runs only when asked for, through the memory lock, pass or fail only.
 (f) The claims: whipsaw stretches by hand, claim 55's counts against a plain transcription, claim 56's seeded draws
-    (a skip gates the entry only) executed by the harness, claim 57's episode check on hand-made trades, and the three
-    extras' rows on a synthetic evidence.
+    (a skip gates the entry only) executed by the harness, claim 57's episode check on hand-made trades, the three
+    extras' rows on a synthetic evidence, and the guard (3.3): each extra driven with e0, e1, e2 and the forward window,
+    refused (or, for claim 57's episode, nothing computed) while the guard's folders hold no FINALISTS.md, open once
+    both are frozen (tmp folders).
 (g) The words of every row, ``warm`` and ``main_signal``, and the hygiene of both files (PREREG 3.3).
 
 Synthetic markets only (PREREG 3.3), from 2021-03-01 or 2022-05-01, inside study 4's open span [2021-01-01,
-2026-11-13), so every guard passes: no store, no Binance file, no real-market profit or loss. The one test that reads
+2026-11-13), so every guard passes, and one from 2020-06-01, inside e1, which (f)'s guard test executes on only once
+both tmp folders are frozen: no store, no Binance file, no real-market profit or loss. The one test that reads
 real bars, (e)'s truncation check, loads gold and BTC through the shim's ``load3`` only when TRADEIQ3_REAL_SMB=1, under
 the lock for memory-heavy jobs (PREREG 3.6), and prints only whether it passed (``values=False``; 3.4, 11 item 9):
 
@@ -35,6 +38,7 @@ the lock for memory-heavy jobs (PREREG 3.6), and prints only whether it passed (
 from __future__ import annotations
 
 import ast
+import hashlib
 import os
 import zlib
 from pathlib import Path
@@ -354,14 +358,18 @@ def test_b_use_series_puts_a_hand_made_series_and_refuses_a_second(gold):
 
 def test_b_the_registry_computes_events_state_and_the_exact_levels(gold):
     """3.5: SMB's compute gives the events, the state (the side of the last event) and the exact levels (reading 1);
-    SMB-CH's its events. Both causal (a prefix of the bars gives a prefix of the values) and with run B."""
-    for key, names in (("SMB", {"buy", "sell", "state", "tp", "tp1", "tp2", "sl"}), ("SMB-CH", {"buy", "sell"})):
+    SMB-CH's its events; each F's flag ``valid`` (from bar 50 and 51: DATA.md part 2's F). Both causal (a prefix of
+    the bars gives a prefix of the values) and with run B."""
+    for key, names in (("SMB", {"buy", "sell", "state", "tp", "tp1", "tp2", "sl", "valid"}),
+                       ("SMB-CH", {"buy", "sell", "valid"})):
         spec = C.get(key)
         assert spec.compute is not None and spec.compute_ctx is None
         for tf in C.TFS:
             b = gold.bars(tf)
             out = C.series_values(gold, C.Read(key, tf, ""))
             assert set(out) == names, key
+            first = 50 if key == "SMB" else 51               # F's flag (DATA.md part 2): 3.5's W 50 and 51
+            assert same(out["valid"], np.arange(len(b)) >= first) and not (out["buy"] | out["sell"])[:50].any()
             if key == "SMB":
                 port = A.smb(b.o, b.h, b.l, b.c)
                 assert same(out["buy"], port["high_broken"]) and same(out["sell"], port["low_broken"])
@@ -760,14 +768,31 @@ REAL_ROWS = ("{s}|1H|SMB|SMB|LS|F0|X0|S2", "{s}|4H|SMB|SMB|LS|ADX20|XBE|S2", "{s
 def test_e_real_markets_truncation_through_the_lock(symbol):
     """7.5 item 2's "sampled bars of the real ones": one row of each rule kind on the shim's market from the data start
     to 2026-11-13 (BTC with its Binance klines), decisions unchanged when the bars after t are removed. Run only through
-    heavy.sh with TRADEIQ3_REAL_SMB=1; ``values=False``, so a failure says only that it failed (3.4, 11 item 9)."""
+    heavy.sh with TRADEIQ3_REAL_SMB=1; ``values=False``, so a failure says only that it failed (3.4, 11 item 9). Any
+    error, ``load3``'s included, is reported by the row (or "load3") and its type only, once, after the loop and
+    outside every ``except`` block: no traceback, no argument of the frame that raised it (the bars of the whole
+    span), no chained message. A missing store skips."""
     if os.environ.get(REAL_ENV) != "1":
         pytest.skip(f"the real-market truncation check: run it through heavy.sh with {REAL_ENV}=1 (PREREG 3.6)")
-    mk = S.load3(symbol)
-    canon = {v.id: v for v in R.variants(symbol)}
-    for pat in REAL_ROWS:
-        v = canon[pat.format(s=symbol)]
-        C.assert_causal(mk, lambda c, v=v: R.build(v, c), values=False, samples=3)
+    failed = []
+    try:
+        mk = S.load3(symbol)
+    except FileNotFoundError:                     # its message names store months: a skip prints none of it
+        pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
+    except Exception as e:                        # noqa: BLE001 - pass or fail only (PREREG 3.4, 11 item 9)
+        failed.append(f"load3 ({type(e).__name__})")
+    else:
+        canon = {v.id: v for v in R.variants(symbol)}
+        for pat in REAL_ROWS:
+            v = canon[pat.format(s=symbol)]
+            try:
+                C.assert_causal(mk, lambda c, v=v: R.build(v, c), values=False, samples=3)
+            except Exception as e:                # noqa: BLE001 - pass or fail only (PREREG 3.4, 11 item 9)
+                failed.append(f"{v.id} ({type(e).__name__})")
+        del mk
+    if failed:                                    # outside the handlers: nothing chained, no traceback, no funcargs
+        pytest.fail(f"{symbol}: the truncation check failed for {', '.join(failed)} (values=False: nothing more is "
+                    "printed; PREREG 3.4, 11 item 9)", pytrace=False)
 
 
 # ───────────────────────────── (f) the claims (8.1-8.3) ─────────────────────────────
@@ -954,6 +979,112 @@ def test_f_the_claim_extras_rows_on_a_synthetic_evidence(chop):
     assert rows[0]["holds"] is None and rows[0]["verdict"].startswith("cannot be tested here")
 
 
+# PREREG 3.3: the tests "drive every guarded entry point of 4.1, each claim extra and the placebo with e0, e1, e2 and
+# the forward window": refused while either FINALISTS.md is missing or does not match, open once both match
+SEALED = ("e0", "e1", "e2", "fwd")
+
+
+@pytest.fixture
+def folders(tmp_path, monkeypatch):
+    """Both studies' folders as the shim's guard reads them: empty tmp folders, so the seal is closed whatever the
+    repository holds (``freeze_both`` opens it). The one monkeypatching of this file, the one the study's static scan
+    allows a test (the guard's two folders, ``STUDY_DIR`` and ``ROUND2_DIR``)."""
+    s4, r2 = tmp_path / "study4", tmp_path / "round2"
+    s4.mkdir()
+    r2.mkdir()
+    monkeypatch.setattr(S, "STUDY_DIR", s4)
+    monkeypatch.setattr(S, "ROUND2_DIR", r2)
+    return SimpleNamespace(s4=s4, r2=r2)
+
+
+def freeze_both(f) -> None:
+    """Both tmp folders frozen: FINALISTS.md and a matching FINALISTS.md.sha256 (PREREG 7.5)."""
+    for d in (f.s4, f.r2):
+        text = "# Finalists\n\nFinalists: 0\n"
+        (d / "FINALISTS.md").write_text(text, encoding="utf-8")
+        (d / "FINALISTS.md.sha256").write_text(hashlib.sha256(text.encode()).hexdigest() + "  FINALISTS.md\n")
+
+
+def windows_of(symbol):
+    """The sealed windows the plan defines for ``symbol`` (e2 is gold's only, 3.1)."""
+    return tuple(w for w in SEALED if w != "e2" or symbol == GOLD)
+
+
+def on(ctxs, windows, span=None):
+    """The driver's evidence on ``windows``; without ``span`` the extras take the windows' own spans (window_span3)."""
+    ev = SimpleNamespace(symbols=list(ctxs), context=lambda s: ctxs[s], windows=tuple(windows))
+    if span is not None:
+        ev.span = lambda w, s: span
+    return ev
+
+
+def test_f_claim55_refuses_every_sealed_window_before_both_freezes_and_opens_after(gold, btc, folders):
+    """3.3 on claim 55's extra: its counts pass the shim's score guard before any bar is read, so before both freezes
+    e0, e1, e2 (gold) and the forward window raise SealedError, through ``claim55_stats`` and through ``claim55`` on the
+    windows' own spans, while cw still runs. Once both folders are frozen the same calls give the two rows (no bar of
+    these 2021-2022 markets is decided inside those windows, so neither part can be tested there)."""
+    assert not S.both_frozen()
+    with pytest.raises(ValueError):
+        S.window_span3("e2", BTC)                                    # e2 is gold's only
+    for s, ctx in ((GOLD, gold), (BTC, btc)):
+        for w in windows_of(s):
+            with pytest.raises(S.SealedError):
+                R.claim55_stats(ctx, *S.window_span3(w, s))
+            with pytest.raises(S.SealedError):
+                R.claim55(on({s: ctx}, (w,)))
+        assert [r["window"] for r in R.claim55(on({s: ctx}, ("cw",)))] == ["cw", "cw"]
+    freeze_both(folders)
+    assert S.both_frozen()
+    for s, ctx in ((GOLD, gold), (BTC, btc)):
+        for w in windows_of(s):
+            rows = R.claim55(on({s: ctx}, (w,)))
+            assert [(r["claim"], r["window"], r["symbol"]) for r in rows] == [(55, w, s)] * 2
+            assert all(r["holds"] is None and r["start"] == r["end"] == "" for r in rows), w
+            assert R.claim55_stats(ctx, *S.window_span3(w, s))["bars"] == 0
+
+
+@pytest.fixture(scope="module")
+def gold_2020():
+    """Gold-like bars from 2020-06-01 to 2020-12-18 (synthetic): a span inside e1 that the market holds, so that an
+    extra can execute there once both folders are frozen."""
+    return S.Context3(walk(200, 9, start=M.s_of("2020-06-01")))
+
+
+def test_f_claim56_refuses_every_sealed_window_before_both_freezes_and_opens_after(gold, gold_2020, folders):
+    """3.3 on claim 56's extra, which executes V(SMB) through the shim's ``run_exec3``: before both freezes every
+    sealed window of gold raises SealedError (on its own span, and on a span inside e1 that the evidence gives and the
+    market holds); once both folders are frozen the e1 span gives the two rows."""
+    inside = ("2020-09-01", "2020-12-01")                                    # inside e1 (2018-11-13 to 2021-01-01)
+    for w in windows_of(GOLD):
+        with pytest.raises(S.SealedError):
+            R.claim56(on({GOLD: gold}, (w,)), draws=2)
+    with pytest.raises(S.SealedError):
+        R.claim56(on({GOLD: gold_2020}, ("e1",), inside), draws=2)
+    freeze_both(folders)
+    rows = R.claim56(on({GOLD: gold_2020}, ("e1",), inside), draws=2)
+    assert [(r["claim"], r["window"], r["class"]) for r in rows] == [(56, "e1", "B")] * 2 and rows[1]["draws"] == 2
+    assert all(r["start"] == "" or inside[0] <= r["start"][:10] <= r["end"][:10] <= inside[1] for r in rows)
+
+
+def test_f_claim57_computes_nothing_on_a_sealed_window(btc, gold, folders):
+    """3.3 on claim 57's extra: no sealed window of BTC (e0, e1, fwd) holds the episode's June 2022, so before both
+    freezes, as after, each gets one row that cannot be tested there, from the dates alone; nothing is executed (any
+    ``run_exec3`` on these spans would raise SealedError while the seal is closed). e2 is not BTC's; gold has no claim
+    57 row."""
+    want = "cannot be tested here (the episode lies outside the window)"
+    for frozen in (False, True):
+        if frozen:
+            freeze_both(folders)
+        assert S.both_frozen() is frozen
+        for w in windows_of(BTC):
+            rows = R.claim57(on({BTC: btc}, (w,)))
+            assert len(rows) == 1 and rows[0]["window"] == w and rows[0]["holds"] is None, w
+            assert rows[0]["verdict"] == want and rows[0]["start"] == rows[0]["end"] == "", w
+        with pytest.raises(ValueError):
+            R.claim57(on({BTC: btc}, ("e2",)))
+        assert R.claim57(on({GOLD: gold}, ("e1",))) == []
+
+
 # ───────────────────────────── (g) words, warm, hygiene ─────────────────────────────
 
 def test_g_every_row_reads_in_words():
@@ -987,12 +1118,15 @@ def test_g_warm_fills_the_cache_that_build_reads(gold):
 
 FORBIDDEN = {"load", "load_market", "load_m1", "load_binance", "binance_volume", "run", "run_exec", "run_variant",
              "metrics", "scores", "account_curve", "unit_curve", "buy_and_hold", "run_path", "account", "r_stats"}
+INJECTABLE = ("STUDY_DIR", "ROUND2_DIR")       # the guard's folders a test may point elsewhere (static scan, rule 3)
 
 
 @pytest.mark.parametrize("path", ["backtesting/research/tradeiq3_rules_smb.py", "tests/test_tradeiq3_rules_smb.py"])
 def test_g_no_loader_or_scorer_of_studies_1_2_is_called(path):
     """PREREG 3.3: study 4's code calls no loader or scorer of tradeiq_market, tradeiq2_market, external or store, and
-    assigns to no module attribute of theirs (the shim's static test is the study's; this is the module's own)."""
+    assigns to no module attribute of theirs (the shim's static test is the study's; this is the module's own). No
+    monkeypatching either, but the one the static scan allows a test: ``monkeypatch.setattr(S, "STUDY_DIR" |
+    "ROUND2_DIR", ...)``, the guard's two folders (the sealed-window tests of the claim extras, 3.3)."""
     tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
     mods = {"M", "TM", "X", "store", "M2", "F2", "external", "tradeiq_market", "tradeiq2_market"}
     for node in ast.walk(tree):
@@ -1000,7 +1134,11 @@ def test_g_no_loader_or_scorer_of_studies_1_2_is_called(path):
             if isinstance(node.func.value, ast.Name) and node.func.value.id in mods:
                 assert node.func.attr not in FORBIDDEN, f"{path}:{node.lineno}: {node.func.value.id}.{node.func.attr}"
             if isinstance(node.func.value, ast.Name) and node.func.value.id == "monkeypatch":
-                raise AssertionError(f"{path}:{node.lineno}: monkeypatch")
+                folders = (path.startswith("tests/") and node.func.attr == "setattr" and len(node.args) >= 2
+                           and isinstance(node.args[0], ast.Name) and node.args[0].id == "S"
+                           and isinstance(node.args[1], ast.Constant) and node.args[1].value in INJECTABLE)
+                if not folders:
+                    raise AssertionError(f"{path}:{node.lineno}: monkeypatch")
         if isinstance(node, (ast.Assign, ast.AugAssign)):
             for tgt in (node.targets if isinstance(node, ast.Assign) else [node.target]):
                 if isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id in mods:

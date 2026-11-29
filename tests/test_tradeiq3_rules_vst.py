@@ -20,7 +20,8 @@ truncation test, the zero-volume check and claim 58.
 (d) CAUSALITY (7.5 item 2): ``C.assert_causal`` on every rule kind, on synthetic markets (gold-like sessions, BTC
     with synthetic klines, a claim market); a planted one-bar peek is caught.
 (e) THE ZERO-VOLUME CHECK of 6.7 (3.5 Part 3) on synthetic markets: the runs, the spans, the decisions, the
-    assertion's single line.
+    assertion's single line, and the assertion on DATA.md part 2's table. That assertion sees both kinds of
+    decision: a run inside a window's span, and a warm-up event that part 2 misses or invents.
 (f) CLAIM 58: its counts, the F class of 8.1 (the exact intervals, checked against scipy), the rows, the guard.
 (g) describe, warm, plan_counts, main_signal; the refusals.
 (h) REAL MARKETS, only when asked for (``TRADEIQ3_REAL_VST=1``, or the rule modules' ``TRADEIQ3_REAL_RULES=1``),
@@ -925,13 +926,27 @@ def test_e_the_assertion_prints_only_whether_it_passed(capsys):
                                  "printed (PREREG 3.4, 11 item 9)")
     assert capsys.readouterr().out == ""
     RV.assert_zero_volume(ctx, exp, series=series, windows=windows, echo=None)
+    # part 2's form (data_expected): examinable and, where the series is examinable, whether it has a warm-up event
+    word = lambda ex, wu: {"examinable": ex, "warm_up": wu}             # noqa: E731
+    part2 = {("1H", "auto", "inside"): word(False, False), ("1H", "auto", "after"): word(True, True),
+             ("4H", "auto", "inside"): word(True, False), ("4H", "auto", "after"): word(True, False)}
+    assert RV.check_zero_volume(ctx, part2, series=series, windows=windows, echo=None)
+    assert RV.check_zero_volume(ctx, {**part2, ("1H", "auto", "inside"): word(False, True)}, series=series,
+                                windows=windows, echo=None)            # not examinable: warm_up is not compared
+    for k, x in ((("1H", "auto", "after"), word(True, False)),           # a warm-up event missed
+                 (("4H", "auto", "after"), word(True, True)),            # a warm-up event invented
+                 (("1H", "auto", "inside"), word(True, False))):         # a run inside the span missed
+        assert not RV.check_zero_volume(ctx, {**part2, k: x}, series=series, windows=windows, echo=None)
+    assert capsys.readouterr().out == ""
 
 
 def test_e_the_assertion_on_data_md_part_2s_table(capsys):
     """6.7's assertion as DATA.md part 2 runs it (``check_data_decisions``): part 2's table (window, series, tf, volume,
     zero_volume) gives ``expected`` (other series, other symbols and windows without a decision left out), compared
-    on part 2's windows only; a decision or a key that differs fails. Then the two modules on one market: the
-    decisions ``tradeiq3_data.series_checks`` makes are this module's."""
+    on part 2's windows only. Both kinds of decision of 3.5 Part 3 are compared: a key that differs fails, and so does
+    a run inside the span that part 2 misses, or a warm-up event that it misses ('none' where a run ends before the
+    span) or invents ('before the span' where none does). Then the two modules on one market: the decisions
+    ``tradeiq3_data.series_checks`` makes are this module's, and the same changes to that table fail."""
     import pandas as pd
 
     from backtesting.research import tradeiq3_data as DA
@@ -949,22 +964,59 @@ def test_e_the_assertion_on_data_md_part_2s_table(capsys):
              {"symbol": GOLD, "window": "inside", "series": "VST", "tf": "1H", "volume": "auto", "zero_volume": "none"},
              {"symbol": BTC, "window": "inside", "series": "VS-H", "tf": "1H", "volume": "", "zero_volume": ""}]
     table = pd.DataFrame(rows)
-    want = {(tf, src, w): not ((tf, src) == ("1H", "auto") and w == "inside") for tf, src in series for w in windows}
+    one_h = lambda tf, src: (tf, src) == ("1H", "auto")                 # noqa: E731 - the series with the run
+    want = {(tf, src, w): {"examinable": not (one_h(tf, src) and w == "inside"),
+                           "warm_up": one_h(tf, src) and w == "after"} for tf, src in series for w in windows}
     assert RV.data_expected(table, BTC) == want
     assert RV.check_data_decisions(ctx, table, {**windows, "later": [(h(610), h(700))]})    # "later": not decided
     assert capsys.readouterr().out == "VST zero-volume assertion (PREREG 6.7), BTCUSDm: passed\n"
-    flipped = table.copy()
-    one = (flipped.series == "VST") & (flipped.tf == "1H") & (flipped.window == "inside") & (flipped.symbol == BTC)
-    flipped.loc[one, "zero_volume"] = "none"
+
+    def turned(t, tf, src, w, word):
+        """``t`` with part 2's word of BTC's VST series (tf, src) on window w replaced by ``word``."""
+        t = t.copy()
+        t.loc[(t.series == "VST") & (t.tf == tf) & (t.volume == src) & (t.window == w) & (t.symbol == BTC),
+              "zero_volume"] = word
+        return t
+    flipped = turned(table, "1H", "auto", "inside", "none")              # a run inside the span missed
+    missed = turned(table, "1H", "auto", "after", "none")                # a warm-up event missed
+    invented = turned(table, "4H", "auto", "after", RV.BEFORE)           # a warm-up event invented
     lacking = table[~((table.tf == "4H") & (table.volume == "tick") & (table.window == "after"))]
-    for bad in (flipped, lacking):
+    for bad in (flipped, missed, invented, lacking):
         assert not RV.check_data_decisions(ctx, bad, windows)
         assert capsys.readouterr().out == "VST zero-volume assertion (PREREG 6.7), BTCUSDm: failed\n"
     plan = {w: {"runs": rr, "data": True} for w, rr in windows.items()}
     ex = DA.series_checks(ctx, [C.Read("VST", tf, src) for tf, src in series], plan)["examinable"]
     one = (ex.tf == "1H") & (ex.volume == "auto")
-    assert dict(zip(ex.window[one], ex.zero_volume[one])) == {"inside": "inside the span", "after": "before the span"}
-    assert RV.check_data_decisions(ctx, ex, {w: p["runs"] for w, p in plan.items()}, echo=None)
+    assert dict(zip(ex.window[one], ex.zero_volume[one])) == {"inside": RV.INSIDE, "after": RV.BEFORE}
+    runs = {w: p["runs"] for w, p in plan.items()}
+    assert RV.check_data_decisions(ctx, ex, runs, echo=None)
+    for bad in (turned(ex, "1H", "auto", "inside", "none"), turned(ex, "1H", "auto", "after", "none"),
+                turned(ex, "4H", "tick", "after", RV.BEFORE)):
+        assert not RV.check_data_decisions(ctx, bad, runs, echo=None)
+    assert capsys.readouterr().out == ""
+
+
+def test_e_a_run_inside_the_span_and_another_before_it():
+    """Two runs (hours 40-55 and 300-315). On window "w", the second lies inside the span and the first ends before
+    it: this module gives "not examinable (data)" with a merge start after the first, and part 2 gives 'inside the
+    span'. The two agree, because that word says nothing of the runs before the span. On "late", whose span starts
+    after both runs, both modules give a warm-up event, and a part 2 that misses it fails."""
+    from backtesting.research import tradeiq3_data as DA
+    mk = with_klines(walk(30, 3, symbol=BTC, sp=0.5), zero=list(range(40, 56)) + list(range(300, 316)))
+    ctx = context(mk)
+    h = lambda k: int(T0) + 3600 * k                                   # noqa: E731
+    windows = {"w": [(h(420), h(600))], "late": [(h(450), h(600))]}
+    got = RV.zero_volume_decisions(ctx, windows=windows)
+    assert got[("1H", "auto", "w")] == RV.ZeroVolume(False, h(56))
+    assert got[("1H", "auto", "late")] == RV.ZeroVolume(True, h(316))
+    plan = {w: {"runs": rr, "data": True} for w, rr in windows.items()}
+    ex = DA.series_checks(ctx, [C.Read("VST", tf, src) for tf, src in RV.zero_volume_series(BTC)], plan)["examinable"]
+    one = (ex.tf == "1H") & (ex.volume == "auto")
+    assert dict(zip(ex.window[one], ex.zero_volume[one])) == {"w": RV.INSIDE, "late": RV.BEFORE}
+    assert RV.check_data_decisions(ctx, ex, windows, echo=None)
+    missed = ex.copy()
+    missed.loc[one & (ex.window == "late"), "zero_volume"] = "none"
+    assert not RV.check_data_decisions(ctx, missed, windows, echo=None)
 
 
 def test_e_the_windows_and_their_runs():

@@ -121,7 +121,10 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
    BTC's RMI-R rows need no klines. The tests show its events equal under any volume.
 3. The merge-check outputs of "RMI" and "RMI-R" are buy, sell and state (+1 / -1 / 0; "events, state", 3.5, Part 2's
    "the side or state (+1, -1, 0)"). The display band (the range-weighted average, the ATR(30) band) is read by no
-   rule and is not compared; ``exact`` stays empty, as registered.
+   rule and is not compared; ``exact`` stays empty, as registered. Each also gives ``valid``, F's flag for DATA.md
+   part 2 (2.4: "Each series' first valid bar F on the real bars"; the data module's reading 7, which reads it and
+   leaves it out of the merge check): True where the line both tests read, ``rsi_mfi`` (the mean of RSI(14) and
+   MFI(14), RMI-R's RSI(14)), exists, from bar 14 (3.5's "RSI(14) from bar 14"; port A's first possible event).
 4. Volume "auto" is ``tradeiq3_filters.volume`` (the function ``C.series_values`` reads), so a BTC row's MFI reads the
    Binance volume only through the shim's ``Context3`` and a study 2 Context is refused; "tick" is a read-only float
    copy of the bars' tick volume.
@@ -276,12 +279,15 @@ def main_signal(ctx: M.Context, tf: str) -> Tuple[np.ndarray, np.ndarray]:
 
 def discrete(out: Mapping[str, np.ndarray]) -> Dict[str, np.ndarray]:
     """What 3.5's merge check compares of a port output (reading 3): ``buy`` and ``sell`` (the BUY / SELL events) and
-    ``state`` (int8: +1 positive, -1 negative, 0 neither, before the first event)."""
+    ``state`` (int8: +1 positive, -1 negative, 0 neither, before the first event); and ``valid``, F's flag (reading
+    3: the bars on which the line ``rsi_mfi`` exists), which the merge check leaves out."""
     pos, neg = np.asarray(out["positive"], bool), np.asarray(out["negative"], bool)
     if (pos & neg).any():
         raise AssertionError("RMI's state is positive and negative on one bar")
+    with np.errstate(invalid="ignore"):
+        valid = np.isfinite(np.asarray(out["rsi_mfi"], np.float64))
     return {"buy": np.array(out["BUY"], bool), "sell": np.array(out["SELL"], bool),
-            "state": np.where(pos, 1, np.where(neg, -1, 0)).astype(np.int8)}
+            "state": np.where(pos, 1, np.where(neg, -1, 0)).astype(np.int8), "valid": valid}
 
 
 # ───────────────────────────── the series of the warm-up rule (3.5) ─────────────────────────────

@@ -66,9 +66,10 @@ What a row does (6.2, 4.2, 4.5, 5.5)
   confirmation bar, 2 bars after the pivot's own bar; on that bar the centre becomes ((centre x 2) + pivot) / 3, or the
   pivot itself while the centre is na, the high winning on a bar that confirms a pivot high and a pivot low (the centre
   never moves on the pivot's own bar, spec trap 2); the bands are the centre -/+ 3 x Wilder's ATR(10), ratcheted
-  against the previous close with no fallback (TUp = max(Up, TUp[t - 1]) while the previous close is above TUp[t - 1],
-  else Up; TDown the mirror); the trend is +1 when the close is above the previous bar's TDown, -1 when it is below the
-  previous bar's TUp, and otherwise unchanged (the up test first; the test does not depend on the current trend). A
+  against the previous close with no fallback (TUp = max(Up, TUp[t - 1]) while the previous close is strictly above
+  TUp[t - 1], else Up, whatever TUp[t - 1] was, so a reset can raise it; TDown the mirror); the trend starts at +1 on
+  bar 0 (spec trap 9) and is +1 when the close is strictly above the previous bar's TDown, -1 when it is strictly below
+  the previous bar's TUp, and otherwise unchanged (the up test first; the test does not depend on the current trend). A
   buy event is the trend turning +1, a sell event its turning -1 (the port's ``buy`` / ``sell``); they alternate, so no
   bar holds both. The rules by their rule token:
   - PP (the base set, the C1 extras, the exits, SA): those events;
@@ -127,7 +128,7 @@ shim's ``Context3`` from the data start) and optionally ``ev.span(window, symbol
 ``tradeiq3_market.window_span3``). A row's keys are ``CLAIM_KEYS`` (claim, part, symbol, window, rows, test, class (8.1's
 tolerance class), holds (True / False; None when the part cannot be tested), verdict ("holds", "does not hold" or
 "cannot be tested here (reason)"), note, start and end: the first open and the last close of the bars or trades
-counted, inside the window) and the part's figures.
+counted, inside the window, and information: True on every window but ``cw``, reading 11) and the part's figures.
 * ``claim26`` (8.2 claim 26: "One fast candle does not move the line; it moves only when the swings move"; the PPST port,
   4H, ``cw``): the share of the window's 4H bars on which the trailing line changes while no pivot is confirmed on that
   bar and the trend does not flip. C: the literal claim holds only at 0. The plan expects it not to hold, because the
@@ -137,8 +138,9 @@ counted, inside the window) and the part's figures.
   March 2023, its fill near $1,863, held about 35 days, its exit fill near $1,995 and R about 6.3, and V(ST) has 7 +- 1
   trades with entry decisions inside that long's holding interval; (b) BTC: V(PPST) has a long with its entry decision
   in October 2026 that ends at its stop less than 24 hours after its fill. Prices within +-2%, holding times within
-  +-25%, R within +-25% or +-1R, whichever is wider (8.3). Each executes V(PPST) with ``build`` (and, for (a), V(ST),
-  ``st_video_exec``) through the shim's ``run_exec3`` at x1.0 on the window, the same run as the results' row.
+  +-25%, R within +-25% or +-1R, whichever is wider (8.3). Each executes V(PPST) with ``build`` through the shim's
+  ``run_exec3`` at x1.0 on the window and, for (a), V(ST) with the ST module's ``video_run`` (its own ``build``
+  through the same ``run_exec3``): the same runs as the results' rows.
 * Claims 23, 24 and 25 (V(PPST), K(PPST), V(ST); the claim markets for 24) and the parts of claims 10, 13-22, 66 and
   67-68 that name V(PPST), K(PPST) or the AG-PPST rows read only the rows' results; they are the driver's, with no
   module code. 7.12's PPST-ST pairs are ``st_pairs(symbol)``.
@@ -186,9 +188,10 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
    exit reason 'stop' or 'gap stop'; "less than 24 hours after its fill": exit fill minus entry fill strictly below 24
    hours. An episode holds when one long of its month passes every part; the closest long (the most parts held, then
    the smallest R error for (a) and the shortest holding for (b)) is reported either way. A window that does not hold
-   the whole month cannot test it. V(ST) is V(PPST)'s matched Supertrend row ST|4H|LS|F0|X0|S2 (``C.matched_variant``)
-   with ST's port A events under 6.1's inputs (``tradeiq3_filters.ST_INPUTS``, the inputs STH and AG-ST read): that row
-   reads no input beyond its events, so this is the Exec the ST module builds for it.
+   the whole month cannot test it. V(ST) is V(PPST)'s matched Supertrend row ST|4H|LS|F0|X0|S2 (``C.matched_id``),
+   built and executed by the ST module itself (``tradeiq3_rules_st.video_run``; ``st_video_exec`` is its
+   ``build``), not by a copy of the ST rule here: claim 27(a) counts the trades of the results' row V(ST), and any
+   change to the ST module reaches it.
 8. 7.12's pairs (6.2: "pairing every PPST row with the ST row of the same symbol, timeframe, side, filter, exit and
    stop"): the rule PP pairs with ST, PP-SAR with ST-SAR (the only ST rows with S0), and PP-TIE-L, PP-TIE-R and
    PP-TIE-B (4H, LS, F0, X0, S2) with ST's main rule ST, not ST-PINE (a control that is a different algorithm, 6.1).
@@ -199,6 +202,10 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
    ``main_signal``.
 10. ``main_signal`` and ``lines`` give the default computation (strict ties) on the timeframe asked: the combo module's
     rows that trade PPST's signal (PPST with AG-PMAX, HF200, FS, FR and XM2; 6.10) trade ``main_signal``.
+11. Every claim row says whether it is information (8.1: "After both freezes the same table on e1 is information";
+    3.1 and 7.6 list the claims on e1 as information): ``information`` is True on every window but ``cw`` and False
+    on ``cw``, as the PMAX, RMI, COMBO and VST extras mark theirs, and an e1 row's note starts "information (8.1: the
+    claims on e1)". Claims 26 and 27 are graded on ``cw`` only.
 """
 
 from __future__ import annotations
@@ -210,11 +217,10 @@ import numpy as np
 import pandas as pd
 
 from . import tradeiq2_market as M
-from . import tradeiq3_filters as F3
 from . import tradeiq3_ind_ppst as PP
-from . import tradeiq3_ind_st as STP
 from . import tradeiq3_market as S
 from . import tradeiq3_rules_common as C
+from . import tradeiq3_rules_st as STR
 
 __all__ = [
     "MODULE", "KEY", "FAMILY", "MAIN", "RULES", "SERIES", "VIDEO_FILTER", "TFS", "SIDES", "PP_INPUTS", "TIES",
@@ -532,10 +538,15 @@ def signal_words(variant: M.Variant) -> str:
             "their confirmation bar, 2 bars after the pivot's own bar; on that bar the centre becomes (2 x centre + "
             "pivot) / 3 (the first pivot starts it; a bar that confirms a pivot high and a pivot low feeds only the "
             "high); the bands are the centre minus and plus 3 x Wilder's ATR(10), ratcheted against the previous "
-            "close (TUp rises only while the previous close is above it, TDown falls only while it is below); the "
-            "trend turns +1 on a close above the previous bar's TDown and -1 on a close below the previous bar's TUp "
-            "(the up test first, whatever the current trend); a buy (sell) event is the trend turning +1 (-1), so "
-            "the events alternate")
+            "close (TUp, the lower band, is the greater of this bar's raw lower band, the centre minus 3 x ATR(10), "
+            "and the previous bar's TUp while the previous close is strictly above the previous TUp, and otherwise "
+            "the raw lower band; TDown, the upper band, is the smaller of the raw upper band and the previous TDown "
+            "while the previous close is strictly below the previous TDown, and otherwise the raw upper band; no "
+            "fallback: while the previous bar has no TUp or TDown, in the warm-up, its test fails and the band is its "
+            "raw value); the trend starts at +1 and turns +1 on a close strictly above the previous bar's TDown and "
+            "-1 on a close strictly below the previous bar's TUp (no turn while the previous bar has no bands; the up "
+            "test first, whatever the current trend); a buy (sell) event is the trend turning +1 (-1), so the events "
+            "alternate")
     if rule == "PP-SAR":
         text += ("; the script's own model: always in the market on LS (each flip reverses the position), long or "
                  "flat on LO, with no stop")
@@ -572,8 +583,9 @@ def st_pairs(symbol: str) -> List[Tuple[str, str, str]]:
 # ───────────────────────────── the claims (8.1-8.3) ─────────────────────────────
 
 CLAIM_KEYS = ("claim", "part", "symbol", "window", "rows", "test", "class", "holds", "verdict", "note", "start",
-              "end")
+              "end", "information")
 CLAIM_WINDOWS = ("cw",)                 # 8.1: the video's window (after both freezes, e1 as information)
+_E1_NOTE = "information (8.1: the claims on e1)"
 CLAIM_TF = "4H"                         # 8.2 claims 26 and 27: the PPST port and V(PPST), 4H
 PRICE_TOL: Dict[str, float] = {C.GOLD: 0.02, C.BTC: 0.02}          # 8.3: prices within +-2% (gold, BTC)
 HOLD_TOL = 0.25                         # 8.3: holding times within +-25%
@@ -608,9 +620,14 @@ def _symbols(ev) -> List[str]:
 
 def _claim_row(claim: int, part: str, symbol: str, window: str, rows: str, test: str, cls: str,
                holds: Optional[bool], note: str, start: str, end: str, why: str = "", **figures) -> Dict[str, object]:
+    """One claim row (``CLAIM_KEYS``). ``information``: every window but ``cw`` (8.1: "After both freezes the same table
+    on e1 is information"; reading 11), and an e1 row's note says so."""
     verdict = ("holds" if holds else "does not hold") if holds is not None else f"cannot be tested here ({why})"
+    if window == "e1":
+        note = f"{_E1_NOTE}; {note}" if note else _E1_NOTE
     return {"claim": claim, "part": part, "symbol": symbol, "window": window, "rows": rows, "test": test,
-            "class": cls, "holds": holds, "verdict": verdict, "note": note, "start": start, "end": end, **figures}
+            "class": cls, "holds": holds, "verdict": verdict, "note": note, "start": start, "end": end,
+            "information": window != "cw", **figures}
 
 
 def _secs(col: pd.Series) -> np.ndarray:
@@ -677,17 +694,13 @@ def claim26_stats(ctx: M.Context, start, end) -> Dict[str, object]:
 
 
 def st_video_exec(ctx: M.Context) -> C.SignalExec:
-    """V(ST) on ``ctx`` (reading 7): V(PPST)'s matched Supertrend row ST|4H|LS|F0|X0|S2 (``C.matched_variant``) with
-    the events of ST's port A under 6.1's inputs (``tradeiq3_filters.ST_INPUTS``: ATR(10) Wilder, multiplier 3, hl2),
-    through the video's protocol (``C.exec_of``). The ST port's events are cached in the context."""
-    v = C.matched_variant(video_row(ctx.symbol))
-
-    def make():
-        b = ctx.bars(CLAIM_TF)
-        o = STP.st(b.o, b.h, b.l, b.c, **F3.ST_INPUTS)
-        return {k: _ro(np.array(o[k], bool)) for k in ("buy", "sell")}
-    st = ctx.get(MODULE, CLAIM_TF, {"series": C.MAIN_SERIES["st"], **F3.ST_INPUTS}, make)
-    return C.exec_of(ctx, v, st["buy"], st["sell"])
+    """V(ST) on ``ctx`` (reading 7): the ST module's own Exec of its row V(ST) = ST|4H|LS|F0|X0|S2
+    (``tradeiq3_rules_st.build`` of ``tradeiq3_rules_st.video_variant``), which is V(PPST)'s matched Supertrend row
+    (``C.matched_id``; checked). No copy of the ST rule is kept here, so what claim 27(a) counts is the results' row."""
+    v = STR.video_variant(ctx.symbol)
+    if v.id != C.matched_id(video_row(ctx.symbol)):
+        raise AssertionError(f"{v.id}: V(ST) is V(PPST)'s matched Supertrend row (PREREG 7.6, 8.3)")
+    return STR.build(v, ctx)
 
 
 def _candidates(trades: pd.DataFrame, tc, spec: Mapping[str, object]) -> Tuple[np.ndarray, np.ndarray]:
@@ -817,9 +830,10 @@ def claim27(ev) -> List[Dict[str, object]]:
     The driver's claim-27 extra (8.2 claim 27, 8.3's episodes): "Gold 4H, March 2023: one buy, no flip, +6.3R while ST
     took seven trades. BTC, October 2026: a buy stopped within a day". Per window of ``ev.windows`` that holds the
     episode's month, E: (a) on gold V(PPST)'s March 2023 long and V(ST)'s trades inside it; (b) on BTC V(PPST)'s
-    October 2026 long stopped within a day (reading 7). Each executes V(PPST) (``build``) and, for (a), V(ST)
-    (``st_video_exec``) through the shim's ``run_exec3`` at x1.0 on the window. A window without the month cannot test
-    it; a market not in ``ev.symbols`` gives no row.
+    October 2026 long stopped within a day (reading 7). Each executes V(PPST) (``build``) through the shim's
+    ``run_exec3`` at x1.0 on the window and, for (a), V(ST) through the ST module's ``video_run`` (the same
+    ``run_exec3`` of ``tradeiq3_rules_st.build``). A window without the month cannot test it; a market not in
+    ``ev.symbols`` gives no row.
     """
     out = []
     syms = _symbols(ev)
@@ -839,7 +853,7 @@ def claim27(ev) -> List[Dict[str, object]]:
                 continue
             r = S.run_exec3(ctx.mk, build(v, ctx), a, z, 1.0)
             if name == "27(a)":
-                rs = S.run_exec3(ctx.mk, st_video_exec(ctx), a, z, 1.0)
+                rs = STR.video_run(ctx, a, z, 1.0)                  # V(ST), executed by the ST module (reading 7)
                 x = episode27a(r.trades, rs.trades, b.tc, spec, s)
                 best = x["best"]
                 note = f"{x['candidates']} long(s) of V(PPST) decided in March 2023" + (

@@ -71,7 +71,8 @@ The truncation test (7.5 item 2):
     truncation_check(mk, build, tf=, at=, samples=, seed=, context=, warmup=, skip=, values=) -> [Mismatch]
     assert_causal(mk, build, **same), cut_market(mk, end, start=), decisions(ex, upto), fs_calendar_bars(ctx, tf)
 Words (FINALISTS.md):
-    SIDE_WORDS, EXIT_WORDS, STOP_WORDS, FILTER_WORDS, STATUS_WORDS, words(kind, token), describe_row(v, signal)
+    SIDE_WORDS, EXIT_WORDS, S0_EXIT_WORDS, STOP_WORDS, FILTER_WORDS, STATUS_WORDS, words(kind, token),
+    exit_words(exit, stop), describe_row(v, signal)
 
 How a rule module is written on it (study 2's contract: variants, build, describe, warm; ST as the example)
 ----------------------------------------------------------------------------------------------------------
@@ -213,10 +214,12 @@ Rows: ids, families, statuses and the shared builders (6, 7.1, 7.2, 7.6, 7.10)
   and E200-1D on 4H, both sides: 8), ``exit_variants`` (4H x {XT2, XT3, XBE, and XTL where the script has a line} x
   {F0, K} x {LS, LO}: 12 or 16), ``sa_rows`` (4H, F0, X0, SA, LS and LO, sensitivity), ``claim_rows`` (6.11: V and K
   on a claim market), ``shared_rows`` (all that apply to the symbol and module). ``video_ids`` names the video's rows:
-  V = s|4H|LS|F0|X0|S2, K = his filter row (PMAX's K7 is LO with D50), V1H = s|1H|LS|F0|X0|S2, VLO = s|4H|LO|F0|X0|S2.
-  ``matched_id`` is 7.6's matched Supertrend row ST|tf|side|F0|X0|S2 and ``matched_variant`` that row as a Variant
-  (on a transfer market, its champion's matched row transferred too). ``expected_rows`` holds 6.1-6.10's counts per
-  module, symbol and status (no Hull rows, 6.9: 672 gold and 678 BTC rows, 6.12), ``check_counts`` the grid's check.
+  V = s|4H|LS|F0|X0|S2, K = his filter row (PMAX's K7 is LO with D50), and on gold and BTC only V1H = s|1H|LS|F0|X0|S2
+  and VLO = s|4H|LO|F0|X0|S2; on a claim market only V and K, for ST and the six (6.11: AT has no row there and
+  raises). Every id it names is a row of the grid. ``matched_id`` is 7.6's matched Supertrend row
+  ST|tf|side|F0|X0|S2 and ``matched_variant`` that row as a Variant (on a transfer market, its champion's matched row
+  transferred too). ``expected_rows`` holds 6.1-6.10's counts per module, symbol and status (no Hull rows, 6.9: 672
+  gold and 678 BTC rows, 6.12), ``check_counts`` the grid's check.
 
 The series registry (3.5)
 ------------------------
@@ -382,7 +385,8 @@ __all__ = [
     "SeriesSpec", "Read", "register", "get", "all_series", "derive", "attach", "unregister", "reads_of",
     "filter_reads", "warmup", "series_values",
     "Mismatch", "cut_market", "decisions", "truncation_check", "assert_causal", "fs_calendar_bars",
-    "SIDE_WORDS", "EXIT_WORDS", "STOP_WORDS", "FILTER_WORDS", "STATUS_WORDS", "words", "describe_row",
+    "SIDE_WORDS", "EXIT_WORDS", "S0_EXIT_WORDS", "STOP_WORDS", "FILTER_WORDS", "STATUS_WORDS", "words",
+    "exit_words", "describe_row",
 ]
 
 MODULE = "tradeiq3_rules_common"            # the Context cache's module key
@@ -744,14 +748,22 @@ def sa_rows(symbol: str, module: str, **params) -> List[M.Variant]:
 
 
 def video_ids(symbol: str, module: str) -> Dict[str, str]:
-    """The video's rows of a script (6, 8.1): V = s|4H|LS|F0|X0|S2, K = his filter row (s|4H|LS|K|X0|S2; PMAX's K7 =
-    PMAX|4H|LO|D50|X0|S2), V1H = s|1H|LS|F0|X0|S2 and VLO = s|4H|LO|F0|X0|S2. All are rows of the base set."""
+    """The video's rows of a script that are rows of the grid on ``symbol`` (6, 6.11, 8.1), in the order V, K, V1H,
+    VLO. V = s|4H|LS|F0|X0|S2 and K = his filter row (s|4H|LS|K|X0|S2; PMAX's K7 = PMAX|4H|LO|D50|X0|S2) on every grid
+    market; V1H = s|1H|LS|F0|X0|S2 and VLO = s|4H|LO|F0|X0|S2 on gold and BTC only (claims 9, 46, 47 and 68, which read
+    them, are graded there only). On gold and BTC all four are rows of the base set; on a claim market V and K are its
+    two rows (``claim_rows``), for ST and the six only: AT has no row there (6.11), so it raises, as ``claim_rows``
+    does."""
     _member(symbol, GRID_SYMBOLS, "symbol of the grid")
     fam, rule = FAMILY_OF[_script(module)], MAIN_RULE[module]
-    return {"V": make_id(symbol, "4H", fam, rule, "LS", "F0", "X0", "S2"),
-            "K": make_id(symbol, "4H", fam, rule, VIDEO_SIDE.get(module, "LS"), VIDEO_FILTER[module], "X0", "S2"),
-            "V1H": make_id(symbol, "1H", fam, rule, "LS", "F0", "X0", "S2"),
-            "VLO": make_id(symbol, "4H", fam, rule, "LO", "F0", "X0", "S2")}
+    if symbol in CLAIM_SYMBOLS and module not in CLAIM_MODULES:
+        raise ValueError(f"the claim markets run ST and the six (PREREG 6.11), not {module}")
+    out = {"V": make_id(symbol, "4H", fam, rule, "LS", "F0", "X0", "S2"),
+           "K": make_id(symbol, "4H", fam, rule, VIDEO_SIDE.get(module, "LS"), VIDEO_FILTER[module], "X0", "S2")}
+    if symbol in SYMBOLS:
+        out["V1H"] = make_id(symbol, "1H", fam, rule, "LS", "F0", "X0", "S2")
+        out["VLO"] = make_id(symbol, "4H", fam, rule, "LO", "F0", "X0", "S2")
+    return out
 
 
 def claim_rows(symbol: str, module: str, **params) -> List[M.Variant]:
@@ -2036,6 +2048,10 @@ EXIT_WORDS: Dict[str, str] = {
     "XP": ("the script's own trade plan: its absolute target levels (and its step stops where it has them); also out "
            "at the opposite event"),
 }
+S0_EXIT_WORDS: Dict[str, str] = {   # PREREG 4.5 'S0 | no stop'; 4.2 steps 4-5; 4.1 and 3.7 window edges
+    "X0": ("no target and no stop: out only at the opposite event, or, still open at the end of the window (of each "
+           "of its runs, PREREG 3.7), at its last M1 close"),
+}
 STOP_WORDS: Dict[str, str] = {
     "S2": "2 x ATR(14) of the signal timeframe at the decision bar, set from the fill (1R)",
     "SA": "2 x the script's own ATR at the decision bar, set from the fill (1R; a sensitivity)",
@@ -2092,14 +2108,29 @@ def words(kind: str, token: str) -> str:
     return table[token]
 
 
+def exit_words(exit: str, stop: str) -> str:
+    """The exit part of a row's words: the exit token's (``EXIT_WORDS``), or on an S0 row, which has no stop (4.5),
+    its S0 form (``S0_EXIT_WORDS``; the plan pairs S0 with X0 only)."""
+    words("stop", stop)
+    if stop == "S0":
+        if exit not in S0_EXIT_WORDS:
+            words("exit", exit)
+            raise ValueError(f"{exit} with S0: not a row of the plan (PREREG 4.5)")
+        return S0_EXIT_WORDS[exit]
+    return words("exit", exit)
+
+
 def describe_row(v: M.Variant, signal: str) -> str:
     """The row in words (FINALISTS.md): ``signal`` (the module's words for its events) on the row's bars, then the
-    side, the execution, the stop, the exit and the filter of the row's tokens."""
+    side, the execution, the stop, the exit (``exit_words``: an S0 row has no stop) and the filter of the row's
+    tokens."""
     p = v.params
     filt = words("filter", p["filter"])
     filt = filt if p["filter"] == "F0" else f"{filt}, read at the entry's decision close (it never closes a trade)"
+    after = ("" if p["stop"] == "S0" else
+             ", and after a stop or a target the row waits for the next event of either side")      # S0: neither
     return (f"{signal}, on {v.tf} bars of the bid (UTC): {words('side', p['side'])}. Every decision is taken at a "
             "bar's close and filled at the open of the next M1 bar (a buy at the ask, a sell at the bid); one position "
-            "at a time: an event of the open trade's side is ignored, and after a stop or a target the row waits for "
-            f"the next event of either side. Stop: {words('stop', p['stop'])}. Exit: {words('exit', p['exit'])}. "
-            f"Filter: {filt}. An event whose ATR(14) is missing or not above 0 opens nothing")
+            f"at a time: an event of the open trade's side is ignored{after}. Stop: {words('stop', p['stop'])}. "
+            f"Exit: {exit_words(p['exit'], p['stop'])}. Filter: {filt}. An event whose ATR(14) is missing or not above "
+            "0 opens nothing")

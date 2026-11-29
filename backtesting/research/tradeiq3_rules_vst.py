@@ -133,7 +133,15 @@ runs it itself (``tradeiq3_data.part2`` calls ``check_data_decisions`` on the ma
 and the runs part 1 kept, and stops when the two differ): 6.7's "Each decision is DATA.md's (part 2, 2.4) and is made
 before any result. The rule module asserts that its own check gives the same decisions". It compares the windows
 part 2 decides before both freezes (the run windows and the exam windows); ``full``, ``8y``, ``5y``, ``new`` and
-``1y`` are the accounts' (after both freezes) and are not compared there. Expected (2.3, 3.5
+``1y`` are the accounts' (after both freezes) and are not compared there. Both kinds of decision are compared: part
+2's word per series and window ('inside the span', 'before the span' or 'none'; ``data_expected``) gives whether the
+series is examinable and, where it is, whether it has a warm-up event (``merge_from`` not None). Where a run lies
+inside the span, the word does not say whether another ends before it, so only ``examinable`` is compared there. The
+word is per window: a window whose warm-up events part 2 all missed, or all invented, fails the assertion, but one
+missed run while another also ends before that span does not. On the expected data that is enough: the two runs that
+3.5 Part 3 places inside ``e0``'s and ``e1``'s spans are the only counted runs in the range of 6.7's check (missing
+either changes an ``examinable``), and the third ends before that range. The runs themselves are compared with
+DATA.md part 1's list by the port's real-bar tests (``tests/test_tradeiq3_ind_vst.py``). Expected (2.3, 3.5
 Part 3): BTC's 1H Binance volume holds the three outage runs of 2.3; 1H is then not examinable (data) on ``e0`` and
 ``e1`` (and on ``full``, ``8y`` and ``new``, which hold ``e1``'s run), and every other window has warm-up events only;
 gold, BTC 4H and 1D, BTC's tick volume and the claim markets have no run.
@@ -175,7 +183,10 @@ V7. SA's ATR is the port's ``atr`` (the script's ATR(10), Wilder, l.63; ``tradei
 V8. The zero-volume check: the run, the span and the windows as stated above (the span's start counts the 117 bars
     closing at or before the first run's start; its end the last bar closing at or before the last run's end, clipped
     to the last loaded bar; a window without loaded bars, such as ``fwd`` before both freezes, gets no decision; a
-    warm-up event's run B starts at the first bar after the latest run that ends before the span).
+    warm-up event's run B starts at the first bar after the latest run that ends before the span). 6.7's assertion
+    on part 2's table compares, per series and window, ``examinable`` and, where the series is examinable, whether
+    it has a warm-up event (part 2's 'before the span'). Where a run lies inside the span, part 2's word does not say
+    whether another ends before it, so that is not compared.
 V9. Claim 58: (a) both sides counted at the decision bars of the window; (b) the share's interval is the exact
     binomial (Clopper-Pearson) interval, the exact analogue for a share of events of the count's Poisson interval
     (8.1 gives the bootstrap of the trades for figures computed from trades, and no trade enters this claim); (c)
@@ -208,7 +219,7 @@ __all__ = [
     "vst_out", "use_vst", "flips", "rule_events", "discrete", "placebo_rates", "rates_on", "use_placebo_rates",
     "placebo_keep", "placebo_seed",
     "ZeroVolume", "zero_volume_runs", "zero_volume_series", "window_runs", "span_of", "zero_volume_decisions",
-    "check_zero_volume", "assert_zero_volume", "INSIDE", "data_expected", "check_data_decisions",
+    "check_zero_volume", "assert_zero_volume", "INSIDE", "BEFORE", "data_expected", "check_data_decisions",
     "decided", "claim58_counts", "claim58", "poisson_interval", "share_interval", "f_holds", "part_word",
     "claim_word",
 ]
@@ -749,11 +760,24 @@ def zero_volume_decisions(ctx: M.Context, *, series: Optional[Sequence[Tuple[str
 
 def _decision_of(x) -> Tuple[bool, Optional[int], bool]:
     """(examinable, merge_from, whether merge_from is to be compared) of an expected decision: a ZeroVolume or a pair
-    (examinable, merge_from), or a bool (examinable alone)."""
+    (examinable, merge_from), or a bool (examinable alone). Part 2's mapping form is read before this (``_agrees``)."""
     if isinstance(x, (bool, np.bool_)):
         return bool(x), None, False
     ex, mf = x
     return bool(ex), (None if mf is None else int(mf)), True
+
+
+def _agrees(got: ZeroVolume, x) -> bool:
+    """Whether this module's decision ``got`` is the expected one ``x``. A mapping is DATA.md part 2's form
+    (``data_expected``): ``examinable``, and, where the series is examinable, ``warm_up`` (whether a run ends before
+    the span, so whether ``merge_from`` is not None); where it is not examinable, part 2's word says nothing of the
+    runs before the span. The mapping is read first because a two-key mapping would unpack into its keys. Every
+    other form is read by ``_decision_of``."""
+    if isinstance(x, Mapping):
+        ex = bool(x["examinable"])
+        return got.examinable == ex and (not ex or (got.merge_from is not None) == bool(x["warm_up"]))
+    ex, mf, both = _decision_of(x)
+    return got.examinable == ex and (not both or got.merge_from == mf)
 
 
 def check_zero_volume(ctx: M.Context, expected: Mapping[Tuple[str, str, str], object], *,
@@ -762,16 +786,15 @@ def check_zero_volume(ctx: M.Context, expected: Mapping[Tuple[str, str, str], ob
                       deficient: Sequence[str] = (), echo: Optional[Callable[[str], None]] = print) -> bool:
     """
     6.7's assertion: True when this module's zero-volume decisions (``zero_volume_decisions``) are DATA.md part 2's,
-    ``expected``: the same keys (timeframe, volume source, window), the same ``examinable`` and, where ``expected``
-    gives one (a ZeroVolume or a pair), the same ``merge_from``. It prints one line, whether it passed, and nothing
-    else (3.4; 11 item 9); ``echo=None`` prints nothing.
+    ``expected``. The keys (timeframe, volume source, window) must be the same, and so must each decision, which is
+    given in one of three forms. A ZeroVolume or a pair (examinable, merge_from) must match ``examinable`` and
+    ``merge_from``. A bool must match ``examinable`` alone. A mapping {"examinable", "warm_up"} is part 2's form
+    (``data_expected``): it must match ``examinable``, and where the series is examinable, it must have a warm-up
+    event (``merge_from`` not None) exactly where ``warm_up`` is True. It prints one line, whether it passed, and
+    nothing else (3.4; 11 item 9); ``echo=None`` prints nothing.
     """
     got = zero_volume_decisions(ctx, series=series, windows=windows, deficient=deficient)
-    ok = set(got) == set(expected)
-    if ok:
-        for k, x in expected.items():
-            ex, mf, both = _decision_of(x)
-            ok &= got[k].examinable == ex and (not both or got[k].merge_from == mf)
+    ok = set(got) == set(expected) and all(_agrees(got[k], x) for k, x in expected.items())
     if echo is not None:
         echo(f"VST zero-volume assertion (PREREG 6.7), {ctx.symbol}: {'passed' if ok else 'failed'}")
     return bool(ok)
@@ -785,28 +808,32 @@ def assert_zero_volume(ctx: M.Context, expected: Mapping[Tuple[str, str, str], o
 
 
 INSIDE = "inside the span"              # DATA.md part 2's word for a counted run with a bar inside a window's span
+BEFORE = "before the span"              # its word where none is inside and one ends before the span (a warm-up event)
 
 
-def data_expected(table, symbol: Optional[str] = None) -> Dict[Tuple[str, str, str], bool]:
+def data_expected(table, symbol: Optional[str] = None) -> Dict[Tuple[str, str, str], Dict[str, bool]]:
     """
     DATA.md part 2's zero-volume decisions of VST's line as ``check_zero_volume``'s ``expected``: per (timeframe,
-    volume source, window), whether the series is examinable as far as zero volume goes, i.e. no counted run has a
-    bar inside the window's span (part 2's ``zero_volume`` is not 'inside the span'; 3.5 Part 3). ``table`` is part
-    2's examinable table (``tradeiq3_data.series_checks(...)["examinable"]``, ``data_examinable.csv``) or
+    volume source, window), part 2's word (its ``zero_volume``: 'inside the span', 'before the span' or 'none'; 3.5
+    Part 3) as the mapping {"examinable": the word is not 'inside the span', i.e. no counted run has a bar inside the
+    window's span; "warm_up": the word is 'before the span', i.e. none has and one ends before the span, a warm-up
+    event settled by the merge check after it}. Both kinds of decision of 6.7 are kept: the word has three values,
+    and a bool would keep only the first. ``table`` is part 2's examinable table
+    (``tradeiq3_data.series_checks(...)["examinable"]``, ``data_examinable.csv``) or
     ``tradeiq3_data.zero_volume_decisions(symbol)``: columns window, series, tf, volume, zero_volume, and symbol when
     it holds several (``symbol`` then picks one). Only the rows of VST's line read with a volume (``SERIES``) that
     carry a decision count: a window of which the data rule keeps no quarter has none.
     """
     cols = list(getattr(table, "columns", ()))
     syms = table["symbol"] if "symbol" in cols else [None] * len(table)
-    out: Dict[Tuple[str, str, str], bool] = {}
+    out: Dict[Tuple[str, str, str], Dict[str, bool]] = {}
     for sym, w, key, tf, vol, z in zip(syms, table["window"], table["series"], table["tf"], table["volume"],
                                        table["zero_volume"]):
         if str(key) != SERIES or str(vol) in ("", "nan", "None") or str(z) in ("", "nan", "None"):
             continue
         if symbol is not None and sym is not None and str(sym) != str(symbol):
             continue
-        out[(str(tf), str(vol), str(w))] = str(z) != INSIDE
+        out[(str(tf), str(vol), str(w))] = {"examinable": str(z) != INSIDE, "warm_up": str(z) == BEFORE}
     return out
 
 
@@ -819,8 +846,11 @@ def check_data_decisions(ctx: M.Context, table, windows: Mapping[str, Sequence[T
     ``zero_volume_series``) and its windows, each with the runs part 1 kept for it (``windows``: name -> [(start, end),
     ...], part 2's ``window_plan``). Before both freezes part 2 decides the run windows and the exam windows (its
     reading 12), so the windows this module's own default adds (``full``, ``8y``, ``5y``, ``new``, ``1y``: the
-    accounts', after both freezes) are not compared here. True when the key sets and every decision agree; prints one
-    line, passed or failed, and nothing else (3.4).
+    accounts', after both freezes) are not compared here. Both kinds of decision of 3.5 Part 3 are compared: per
+    series and window ``examinable`` and, where it is True, whether a warm-up event exists (part 2's 'before the
+    span'). Part 2's word is per window, so a window whose warm-up events part 2 all missed or all invented fails.
+    One missed run while another also ends before that span does not fail (the module's zero-volume section). True
+    when the key sets and every decision agree; prints one line, passed or failed, and nothing else (3.4).
     """
     expected = data_expected(table, str(ctx.symbol))
     names = {k[2] for k in expected}

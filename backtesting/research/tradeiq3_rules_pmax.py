@@ -130,8 +130,9 @@ counted; the indicators read the history before it as their warm-up only. They a
 both freezes (3.4); before that they run only on synthetic markets (the tests).
 * ``claim48`` (8.2 claim 48: "One wild candle cannot flip it: it flips less than ST"; the PMAX and ST ports, 4H,
   ``cw``; markets G, B): D, PMAX's events per year (its buy and sell events, both sides, before any filter) strictly
-  below ST's (the ST port's flips with 6.1's inputs), both counted at the window's 4H decision bars and divided by the
-  window's calendar days / 365.25 (4.6's ``events_per_year``). The window passes the shim's ``score_guard``.
+  below ST's (the ST port's flips with 6.1's inputs, counted by the ST module's ``event_count``), both counted at the
+  window's 4H decision bars and divided by the window's calendar days / 365.25 (4.6's ``events_per_year``). The
+  window passes the shim's ``score_guard``.
 * ``claim49`` (8.2 claim 49, 8.3's episode "49 USDJPYm, September 2021", information): V(PMAX) on USDJPYm at x1.0 on
   each window of ``ev.windows`` that holds the episode, E: a long with its entry decision from 2021-09-01 to
   2021-10-08, its fill near 110.4, held about 35 days, its exit fill near 113.6, R about 8.2, the next trade a short
@@ -178,7 +179,8 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
 8. Claim 48: the events are the labels of the PMAX port and the flips of the ST port (6.1: ATR(10) Wilder, hl2,
    multiplier 3), both sides, before any filter, at the 4H bars decided inside the window (closing after its start,
    filling before its end: 4.1's candidates, as the shim's ``events_per_year`` counts them), per year over the window's
-   calendar days / 365.25 (4.6). D holds when PMAX's figure is strictly below ST's; a window without a decided 4H bar
+   calendar days / 365.25 (4.6). The ST side is the ST module's ``event_count`` (the events of every ST row), so it
+   cannot drift from the ST module. D holds when PMAX's figure is strictly below ST's; a window without a decided 4H bar
    cannot test it. The window goes through the shim's ``score_guard`` (a sealed window is refused before both freezes,
    3.3), and the market must hold it. Graded on ``cw``; ``e1`` (after both freezes) is information (8.1).
 9. Claim 49's episode (8.3): (a) "its entry decision from 2021-09-01 to 2021-10-08" is the decision bar's close in
@@ -212,11 +214,10 @@ import numpy as np
 import pandas as pd
 
 from . import tradeiq2_market as M
-from . import tradeiq3_filters as F3
 from . import tradeiq3_ind_pmax as PM
-from . import tradeiq3_ind_st as STP
 from . import tradeiq3_market as S
 from . import tradeiq3_rules_common as C
+from . import tradeiq3_rules_st as STR
 
 __all__ = [
     "MODULE", "KEY", "FAMILY", "MAIN", "SAR", "RULES", "SERIES", "TFS", "SIDES", "VIDEO_FILTER", "VIDEO_SIDE",
@@ -684,22 +685,14 @@ def _row(claim: int, part: str, symbol: str, window: str, rows: str, test: str, 
             "information": bool(information), **figures}
 
 
-def _st_events(ctx: M.Context, tf: str) -> np.ndarray:
-    """The ST port's flips (buy or sell) on ``ctx.bars(tf)`` with 6.1's inputs, read-only, cached."""
-    def make():
-        b = ctx.bars(tf)
-        o = STP.st(b.o, b.h, b.l, b.c, **F3.ST_INPUTS)
-        return _ro(np.asarray(o["buy"], bool) | np.asarray(o["sell"], bool))
-    return ctx.get(MODULE, tf, {"series": "ST (10, 3) events", **F3.ST_INPUTS}, make)
-
-
 def claim48_counts(ctx: M.Context, window: str = "cw", span=None) -> Dict[str, object]:
     """
     Claim 48's counts on ``ctx``'s 4H bars (8.2: "the PMAX and ST ports, 4H, cw"; reading 8): the PMAX port's events
     and the ST port's flips, both sides, at the window's decision bars (``decided``), their number per year over the
-    window's calendar days / 365.25 (4.6), and the first open and the last close of the bars counted. The window
-    (``span``, default the shim's 3.1 window) goes through the shim's ``score_guard`` (a sealed window is refused
-    before both freezes, 3.3), and the market must hold it. Counts only, no profit or loss.
+    window's calendar days / 365.25 (4.6), and the first open and the last close of the bars counted. The ST side is
+    the ST module's own count (``tradeiq3_rules_st.event_count``, the events every ST row counts), not a copy of it.
+    The window (``span``, default the shim's 3.1 window) goes through the shim's ``score_guard`` (a sealed window is
+    refused before both freezes, 3.3), and the market must hold it. Counts only, no profit or loss.
     """
     a, z = (str(span[0]), str(span[1])) if span is not None else S.window_span3(window, ctx.symbol)
     S.score_guard(ctx.symbol, a, z, f"claim 48 ({ctx.symbol} {CLAIM48_TF}, {window})")
@@ -710,7 +703,7 @@ def claim48_counts(ctx: M.Context, window: str = "cw", span=None) -> Dict[str, o
     m = decided(b, a_s, z_s)
     buy, sell = main_signal(ctx, CLAIM48_TF)
     pm = int(((np.asarray(buy, bool) | np.asarray(sell, bool)) & m).sum())
-    st = int((_st_events(ctx, CLAIM48_TF) & m).sum())
+    st = int(STR.event_count(ctx, CLAIM48_TF, a, z)["events"])          # the ST module's events (reading 8)
     years = (z_s - a_s) / S.DAY / S.YEAR_DAYS
     idx = np.flatnonzero(m)
     return {"symbol": ctx.symbol, "window": window, "bars": int(m.sum()), "pmax_events": pm, "st_events": st,

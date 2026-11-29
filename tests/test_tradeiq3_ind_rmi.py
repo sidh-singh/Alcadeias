@@ -68,6 +68,13 @@ bars; bools exactly. No tolerance anywhere.
 
 Line numbers L are those of the plain-text copy of the owner's script (``textutil -convert txt``; third-party code,
 cited, never copied).
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_rmi.py
 """
 
 from __future__ import annotations
@@ -76,6 +83,7 @@ import functools
 import inspect
 import itertools
 import math
+import os
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -527,12 +535,17 @@ def load_market(symbol):
     return NS(symbol=symbol, bars=bars, **info), None
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """Per market: ``load_market``'s data, with both ports' outputs under the script's readings for every volume
     source (``b.out[source] = (port A's, port B's)``) and under ``osc="rsi"`` for every volume source and the rule
     module's constant volume (``b.rsi_only[source]``, the last source "constant"). The bars stay cached (a few hundred
     MB at most); their M1 bars do not."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     cache = {}
 
     def get(symbol):

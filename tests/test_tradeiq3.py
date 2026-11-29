@@ -22,7 +22,12 @@ item 3. One run of the stubs (``reference``) is shared by the tests that only re
 * PREREG 7.5 item 2 on the stubs: the oracle row wins; the window cuts miss the one-bar peek and catch the several-bar
   peek; the truncation test catches the one-bar peek and passes the causal rows.
 * The readers, the hand-over, the data and code identity and the data check of 7.5 item 3 (column names, never a
-  value), and the static scan of PREREG 3.3 on these files.
+  value; BTC's kline files of the market it loads again), and the static scan of PREREG 3.3 on these files.
+* run's own path (no loader given; the stub markets through the driver's default loader, its store spans and Binance
+  identity patched, so that nothing real is read): a store refreshed after run rewrites the _market part and
+  run_info.csv's spans and no row; an exception's message is withheld (3.4) on every step that touches a market (the
+  load, buy-and-hold, the warm-up of the arrays, a row's build and scoring, the data and cut checks), reported by its
+  type and code sites only, while the guard's own errors pass unchanged.
 """
 
 from __future__ import annotations
@@ -39,6 +44,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -528,6 +534,10 @@ def test_a_change_of_the_data_recomputes_every_part(reference, sealed):
 def test_the_data_check_names_what_moved_and_no_value(reference, sealed):
     copy_of(reference, sealed)
     assert D.data_check(sealed, loader=STUB.LOADER, log=quiet) == []                 # 7.5 item 3: the same data
+    kl = {}                                                                           # BTC's kline files, for FINALISTS
+    assert D.data_check(sealed, loader=STUB.LOADER, log=quiet, klines=kl) == []
+    assert set(kl) == {BTC} and kl[BTC] and kl[BTC] == list(S.kline_files3(STUB.LOADER(BTC, D.RUN_END)))
+    assert D.kline_sha1(kl[BTC]) == REAL_BINANCE_IDENTITY(STUB.LOADER(BTC, D.RUN_END))   # binance_sha1's hash
     assert D.data_check(sealed, loader=_moved, log=quiet) == [
         f"{s}: data_sha1 differ from run_info.csv" for s in (GOLD, BTC, FX)]          # column names, never a value
     moved = D.data_check(sealed, symbols=[GOLD], loader=STUB.LOADER, holes={GOLD: [("2021-03-17", "2021-03-19")]},
@@ -617,6 +627,169 @@ def test_the_test_only_options_are_refused_on_the_study_folder(tmp_path, monkeyp
     assert not list(real.iterdir())
     assert D.main(["run", "--rules", STUB.__file__]) == 2                        # --rules needs --study-dir
     assert D.main(["grid", "--rules", STUB.__file__, "--study-dir", str(real)]) == 2
+
+
+# ───────────────────────────── run's own path: the store's spans and its errors (7.5 item 3, 3.4) ──────────────────
+
+SPANS = {GOLD: {"store_first_tick": "gold first tick", "store_last_tick": "gold last tick"},
+         BTC: {"store_first_tick": "btc first tick", "store_last_tick": "btc last tick"},
+         FX: {"store_first_tick": "fx first tick", "store_last_tick": "fx last tick"}}
+PLANTED = "bar 2 closes at 2020-12-01 08:00:00 at 1801.25"     # what a message could say about a bar outside dv
+LEAKS = ("bar 2", "2020-12", "1801.25", "During handling", "direct cause")
+
+
+def _store_path(mp, spans=None) -> None:
+    """run's own path, no loader given, on the stub markets: the driver's default loader is the stubs', its Binance
+    identity '' (that of the stub runs, made with a loader, so no row's stamp moves) and the store's spans ``spans()``
+    (default none). Nothing real is read; on this path the spans are recorded and an exception's message withheld."""
+    mp.setattr(D, "_load_default", STUB.LOADER)
+    mp.setattr(D, "binance_identity", lambda mk: "")
+    mp.setattr(D, "store_spans", spans or (lambda: {}))
+
+
+def _spans_of(d: Path) -> dict:
+    info = D.read_run_info(d)
+    return {s: sorted(set(zip(g.store_first_tick, g.store_last_tick))) for s, g in info.groupby("symbol")}
+
+
+def _withheld_ok(text: str, typ: str, *where: str) -> None:
+    """A withheld report: the exception's type and the code sites, what was being done, and no word of its message."""
+    assert D.WITHHELD in text and f"{typ} at " in text and all(w in text for w in where), text
+    assert not any(x in text for x in LEAKS), text
+
+
+def test_a_store_refresh_rewrites_the_market_part_and_run_info_and_no_row(reference, sealed, monkeypatch):
+    """7.5 item 3's store spans on run's own path: read once per run, they stamp the _market part, not a row's. A store
+    refreshed after run (later ticks; the data served to 2026-11-13 the same) is recorded by running run again, which
+    computes and rewrites no row part and writes the same results and buy-and-hold; a symbol not run again keeps its
+    record (freeze keeps refusing it); the same store again rewrites nothing. The note names the symbol, no tick."""
+    copy_of(reference, sealed)
+    now, calls = {"spans": dict(SPANS)}, []
+    _store_path(monkeypatch, lambda: calls.append(1) or now["spans"])
+    rows = {p: p.stat().st_mtime_ns for p in (sealed / D.PARTS / D.RUN_JOB).rglob("*.pkl.gz")}
+    assert len(rows) == STUB.N_ROWS
+    st = D.run(sealed, STUB.MODULES, STUB.COUNTS, workers=1, log=quiet)
+    assert (st["computed"], st["missing"], len(calls)) == (0, [], 1)
+    assert _spans_of(sealed) == {s: [(v["store_first_tick"], v["store_last_tick"])] for s, v in SPANS.items()}
+    out = {f: (sealed / f).read_bytes() for f in OUTPUTS}
+    now["spans"] = {**SPANS, GOLD: {"store_first_tick": "gold first tick", "store_last_tick": "gold later tick"},
+                    BTC: {"store_first_tick": "btc first tick", "store_last_tick": "btc later tick"}}
+    logs = []
+    st = D.run(sealed, STUB.MODULES, STUB.COUNTS, symbols=[GOLD], workers=1, log=logs.append)
+    assert (st["computed"], st["skipped"], len(calls)) == (0, STUB.N_SYMBOL, 2)
+    spans = _spans_of(sealed)
+    assert spans[GOLD] == [("gold first tick", "gold later tick")]
+    assert spans[BTC] == [("btc first tick", "btc last tick")]                    # not run again: its old record
+    assert {p: p.stat().st_mtime_ns for p in rows} == rows                       # no row part rewritten
+    for f, b in out.items():
+        assert (sealed / f).read_bytes() == b, f                                 # the results and buy-and-hold
+    notes = [x for x in logs if "the store's span differs" in x]
+    assert len(notes) == 1 and f"run {GOLD}:" in notes[0]
+    assert not any("first tick" in x or "later tick" in x for x in logs)         # 3.4: no tick printed
+    mj = json.loads(D._market_part(sealed, D.RUN_JOB, GOLD).read_text())
+    assert mj["stamp"]["store"] == now["spans"][GOLD] and mj["info"]["store_last_tick"] == "gold later tick"
+    mt = {s: D._market_part(sealed, D.RUN_JOB, s).stat().st_mtime_ns for s in (GOLD, BTC, FX)}
+    assert D.run(sealed, STUB.MODULES, STUB.COUNTS, symbols=[GOLD], workers=1, log=quiet)["computed"] == 0
+    assert D._market_part(sealed, D.RUN_JOB, GOLD).stat().st_mtime_ns == mt[GOLD]   # the same store: not rewritten
+    assert D.run(sealed, STUB.MODULES, STUB.COUNTS, workers=1, log=quiet)["computed"] == 0
+    assert _spans_of(sealed)[BTC] == [("btc first tick", "btc later tick")]
+    assert D._market_part(sealed, D.RUN_JOB, FX).stat().st_mtime_ns == mt[FX]       # its span did not move
+    assert {p: p.stat().st_mtime_ns for p in rows} == rows
+
+
+def test_withheld_turns_an_exception_into_its_type_and_code_sites():
+    def boom():
+        raise ValueError(PLANTED)
+    with pytest.raises(ValueError, match=re.escape(PLANTED)):                     # a test's market: unchanged
+        with D.withheld(False, "the row x"):
+            boom()
+    with pytest.raises(D.WithheldError) as e:
+        with D.withheld(True, "the row x"):
+            boom()
+    msg = str(e.value)
+    assert msg.startswith("the row x: ValueError at test_tradeiq3.py:") and " in boom on the real bars (" in msg
+    assert isinstance(e.value, D.RunError) and e.value.__cause__ is None and e.value.__suppress_context__
+    _withheld_ok("".join(traceback.format_exception(type(e.value), e.value, e.value.__traceback__)), "ValueError",
+                 "in test_withheld_turns_an_exception_into_its_type_and_code_sites")
+    tb = e.value.__traceback__
+    while tb.tb_next is not None:
+        tb = tb.tb_next
+    assert tb.tb_frame.f_code.co_name == "__exit__" and tb.tb_frame.f_locals["e"] is None   # not left for a report
+    for err in (S.SealedError("sealed (a test's)"), D.CodeChangedError("changed (a test's)"), D.WithheldError("x")):
+        with pytest.raises(type(err)) as e2:                                       # the guard's, the code check's and
+            with D.withheld(True, "the row x"):                                    # one already withheld: unchanged
+                raise err
+        assert e2.value is err
+
+
+def test_on_the_store_path_run_withholds_an_exceptions_message(sealed, monkeypatch):
+    """A row's build (in the pool, its text in RunError), the rule layer's own guard naming a bar, and a module's warm()
+    (in the parent, before the fork): on run's own path each is reported by what, its type and code sites only."""
+    target = STUB.PEEKK[GOLD]                                                     # gold's one rmi row
+
+    def build(v, ctx):
+        if v.id == target:
+            raise ValueError(PLANTED)
+        return STUB.build(v, ctx)
+
+    def both_on_bar_2(v, ctx):
+        n = len(ctx.bars(v.tf))
+        buy, sell = np.zeros(n, bool), np.zeros(n, bool)
+        buy[2] = sell[2] = True                                                   # the stub's bar 2 closes in 2020
+        return C.exec_of(ctx, v, buy, sell)
+
+    def warm(ctx, variants):
+        raise ValueError(PLANTED)
+    one = dict(symbols=[GOLD], keys=["rmi"], workers=1, log=quiet)
+    with pytest.raises(D.RunError, match=re.escape(PLANTED)):                    # a test's market: the message kept
+        D.run(sealed, with_module("rmi", build=build), STUB.COUNTS, loader=STUB.LOADER, **one)
+    _store_path(monkeypatch)
+    with pytest.raises(D.RunError) as e:
+        D.run(sealed, with_module("rmi", build=build), STUB.COUNTS, **one)
+    _withheld_ok(str(e.value), "ValueError", target, "WithheldError", "in _score", "test_tradeiq3.py:", "in build")
+    with pytest.raises(D.RunError) as e:
+        D.run(sealed, with_module("rmi", build=both_on_bar_2), STUB.COUNTS, **one)
+    _withheld_ok(str(e.value), "ValueError", target, "tradeiq3_rules_common.py:")
+    with pytest.raises(D.WithheldError) as e:
+        D.run(sealed, with_module("rmi", warm=warm), STUB.COUNTS, **one)
+    _withheld_ok(str(e.value), "ValueError", f"run {GOLD} rmi", "(warm)", "in warm")
+    assert not (sealed / D.RESULTS_FILE).exists()
+
+
+def test_on_the_store_path_the_load_and_the_checks_withhold_too(reference, sealed, monkeypatch):
+    copy_of(reference, sealed)
+    _store_path(monkeypatch)
+    one = dict(symbols=[GOLD], keys=["rmi"], workers=1, log=quiet)
+
+    def sealed_load(symbol, end):
+        raise S.SealedError("a sealed request (a test's)")
+
+    def broken(symbol, end):
+        raise FileNotFoundError(PLANTED)
+    monkeypatch.setattr(D, "_load_default", sealed_load)
+    with pytest.raises(S.SealedError, match="a sealed request"):                  # the guard's errors: unchanged
+        D.run(sealed, STUB.MODULES, STUB.COUNTS, **one)
+    monkeypatch.setattr(D, "_load_default", broken)
+    with pytest.raises(D.WithheldError) as e:
+        D.run(sealed, STUB.MODULES, STUB.COUNTS, **one)
+    _withheld_ok(str(e.value), "FileNotFoundError", f"run {GOLD}: the market", "in broken")
+    with pytest.raises(D.WithheldError) as e:
+        D.data_check(sealed, symbols=[GOLD], log=quiet)
+    _withheld_ok(str(e.value), "FileNotFoundError", f"data_check {GOLD}: the market loaded again", "in broken")
+    monkeypatch.setattr(D, "_load_default", STUB.LOADER)
+    target = STUB.PEEKK[GOLD]
+
+    def build(v, ctx):
+        if v.id == target and int(ctx.mk.end_s) < STUB.END_S:                   # on a cut market only
+            raise ValueError(PLANTED)
+        return STUB.build(v, ctx)
+    mods = with_module("rmi", build=build)
+    with pytest.raises(ValueError, match=re.escape(PLANTED)):                    # a test's market: kept
+        D.cut_check(sealed, [target], mods, STUB.COUNTS, loader=STUB.LOADER, log=quiet)
+    with pytest.raises(D.WithheldError) as e:
+        D.cut_check(sealed, [target], mods, STUB.COUNTS, log=quiet)
+    _withheld_ok(str(e.value), "ValueError", target, "a market cut at the window's end", "in recompute", "in build")
+    assert D.cut_check(sealed, [target], STUB.MODULES, STUB.COUNTS, log=quiet).result.tolist() == [False] * 4
 
 
 # ───────────────────────────── PREREG 7.5 item 2 on the stubs ─────────────────────────────

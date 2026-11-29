@@ -19,13 +19,15 @@ stop tokens of 4.5, and their causality (7.5 item 2).
     every row's Exec against an expectation built here from port A and 4.2 / 4.5 (not from ``signal_exec``); AT-ALT
     on a hand-built market whose real labels repeat a side; the series values (3.5's merge check) equal what the
     rows read.
-(d) Causality: ``C.assert_causal`` on every rule kind and token (synthetic gold-like and BTC markets); a planted
-    one-bar peek is caught.
+(d) Causality: ``C.assert_causal`` on every rule kind and token (synthetic gold-like and BTC markets: the gold-like
+    market keeps gold's weekends, so cuts fall at a weekend's close and at the Sunday stub a Monday 1D bar merges); a
+    planted one-bar peek is caught.
 (e) The real markets (7.5 item 2: "at sampled bars of the real ones"): the truncation check through the memory lock
     with ``values=False``, pass or fail only. It runs only when asked for:
         zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_AT=1 python3 -m pytest -q \\
             tests/test_tradeiq3_rules_at.py -k real
-(f) Words, refusals, the warm-up, and (g) no loader or scorer of studies 1-2 here (PREREG 3.3).
+(f) Words, refusals, the warm-up, 7.12's pairs (AT-R against AT), and (g) no loader or scorer of studies 1-2 here
+    (PREREG 3.3).
 
 Synthetic markets start on 2021-03-01, inside study 4's open span [2021-01-01, 2026-11-13), so the shim's guard
 admits them; no store, no Binance file and no real-market P/L. Section (e) loads the real bars through the shim's
@@ -180,13 +182,15 @@ def test_a_6_12s_split_of_the_eligible_rows(symbol):
 
 # ───────────────────────────── hand-made bars and an injected AlphaTrend output ─────────────────────────────
 
-def market(o, h, l, c, sp=0.02, symbol=GOLD, n=None, klines=None):
-    """A shim market (``TMarket3``) of continuous M1 bars from T0: signal bar b of tf holds minutes MIN[tf] b ..
-    MIN[tf] (b + 1) - 1, so a decision at its close fills at minute MIN[tf] (b + 1). ``klines`` (BTC): synthetic
-    Binance 1h volumes, set as ``set_klines3`` sets them."""
+def market(o, h, l, c, sp=0.02, symbol=GOLD, n=None, klines=None, t=None):
+    """A shim market (``TMarket3``) of M1 bars, by default continuous from T0: signal bar b of tf holds minutes
+    MIN[tf] b .. MIN[tf] (b + 1) - 1, so a decision at its close fills at minute MIN[tf] (b + 1) (the minute arithmetic
+    holds only then); ``t``: the bars' own open times (a market with weekends, ``walk(..., weekends=True)``).
+    ``klines`` (BTC): synthetic Binance 1h volumes, set as ``set_klines3`` sets them."""
     o, h, l, c = (np.asarray(x, np.float64) for x in (o, h, l, c))
     k = len(o)
-    mk = S.TMarket3(symbol, {"t": T0 + 60 * np.arange(k, dtype=np.int64), "o": o, "h": h, "l": l, "c": c,
+    tt = T0 + 60 * np.arange(k, dtype=np.int64) if t is None else np.asarray(t, np.int64)
+    mk = S.TMarket3(symbol, {"t": tt, "o": o, "h": h, "l": l, "c": c,
                              "spread_mean": np.full(k, float(sp)), "n": np.ones(k) if n is None else np.asarray(n)})
     if klines is not None:
         hours = (int(mk.t[0]) // 3600) * 3600 + 3600 * np.arange(len(klines), dtype=np.int64)
@@ -515,7 +519,7 @@ def walk(days, seed, symbol=GOLD, sp=0.2, p0=2000.0, weekends=False, klines_seed
     if klines_seed is not None:
         kl = np.random.default_rng(klines_seed).lognormal(3.0, 1.0, days * 24)
         kl[np.random.default_rng(klines_seed + 1).choice(len(kl), 12, replace=False)] = 0.0   # hours without a kline
-    return market(o, h, l, c, sp=sp, symbol=symbol, n=n, klines=kl)
+    return market(o, h, l, c, sp=sp, symbol=symbol, n=n, klines=kl, t=t)
 
 
 @pytest.fixture(scope="module")
@@ -763,7 +767,12 @@ CAUSAL_BTC = ("BTCUSDm|1H|AT|AT|LS|F0|X0|S2", "BTCUSDm|4H|AT|AT|LS|E200|XTL|S2",
 
 @pytest.fixture(scope="module")
 def gold_like():
-    return walk(120, 44, weekends=True)          # gold's sessions: Sunday stubs merge into Monday's 1D bar
+    mk = walk(120, 44, weekends=True)            # gold's sessions: Sunday stubs merge into Monday's 1D bar
+    d1 = mk.tbars("1D")
+    # the fixture keeps its calendar: 17 weekends shut (no Saturday minute) and Sunday stubs merged (two-day 1D bars)
+    assert int((np.diff(mk.t) > 40 * 3600).sum()) == 17 and not ((mk.t // DAY + 3) % 7 == 5).any()
+    assert ((d1.tc - d1.t) == 2 * DAY).any()
+    return mk
 
 
 @pytest.mark.parametrize("vid", CAUSAL_GOLD)
@@ -921,6 +930,22 @@ def test_f_alternate_keeps_the_first_label_of_each_run():
         t = int(rng.integers(1, 200))
         cb, cs = A.alternate(b[:t], s[:t])
         assert same(cb, kb[:t]) and same(cs, ks[:t])
+
+
+def test_f_the_7_12_pairs_at_r_against_at():
+    """7.12 ("the controls against their script's main rule with the same tokens: ... AT-R against AT ... (does volume
+    help?)"; 6.10's C5): each AT-R row against the AT row of the same timeframe, side and tokens, on gold and BTC, both
+    rows of the grid; none on the claim and transfer markets (reading 10)."""
+    for s in C.SYMBOLS:
+        pr = A.pairs(s)
+        assert [(a, b) for a, b, _ in pr] == [(f"{s}|{tf}|AT|AT-R|{side}|F0|X0|S2", f"{s}|{tf}|AT|AT|{side}|F0|X0|S2")
+                                              for tf in C.TFS for side in ("LS", "LO")]
+        assert all(w == "AT-R against AT: does volume help? (the RSI switch in place of the MFI; C5)" for _, _, w in pr)
+        assert all(a in ROWS[s] and b in ROWS[s] for a, b, _ in pr)
+        assert all(V(a).params["rule"] == "AT-R" and V(b).params["rule"] == "AT" for a, b, _ in pr)
+        assert all(C.tokens(V(a))[4:] == C.tokens(V(b))[4:] and V(a).tf == V(b).tf for a, b, _ in pr)
+    for s in C.CLAIM_SYMBOLS + C.TRANSFER_SYMBOLS:
+        assert A.pairs(s) == []
 
 
 def test_f_the_cache_keys_and_their_checks():

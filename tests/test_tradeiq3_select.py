@@ -20,12 +20,18 @@ and its discovery of the real rule modules raise, and the guard's folders are em
 * ``freeze``: FINALISTS.md and its sha256 once, read back, seen by the guard, with every row in words, the blobs, the
   allow-list, the versions and the data identity; refused for a look-ahead champion (the several-bar peek, "void
   (look-ahead)"), without the re-derivation or REDERIVATION.md, with another selection, other code or other data.
+  BTC's kline files are recorded with or without a BTC champion, and refused when they are not run's or the manifest's.
+* run's own path (no loader given; the stub markets through the driver's default loader, nothing real read): a store
+  refreshed after run refuses the freeze until run and select are run again, which clears it; select's re-derivation
+  and freeze's cut checks withhold an exception's message (3.4), as does reading the store's metadata, whatever the
+  loader.
 * The command line, the guard after the freeze, the test options on the study folder, and the static scan of 3.3.
 """
 
 from __future__ import annotations
 
 import gzip
+import json
 import re
 import shutil
 import sys
@@ -51,6 +57,7 @@ import test_tradeiq3_static as STATIC  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLD, BTC, FX = S.GOLD, S.BTC, SS.FX
+REAL_BINANCE_IDENTITY = D.binance_identity            # the seal below replaces it in every test (it reads no kline)
 FROZEN_RUN_CODE = tuple(f for f in D.RUN_CODE if not Path(f).name.startswith("tradeiq3_"))
 PEEKK_OUT = {STUB.PEEKK[s]: ("e1", "warm-up") for s in S.SYMBOLS}       # the several-bar peek kept out of the champions
 PRE_2021 = re.compile(r"\b20(1\d|20)-\d\d")
@@ -679,6 +686,183 @@ def test_the_command_line_hands_select_and_freeze_over(reference, sealed, tmp_pa
     assert "--rules is for tests" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         SEL.main(["exam"])
+
+
+# ───────────────────────────── 7.5 item 3: BTC's kline files; run's own path (the store's spans, 3.4) ──────────────
+
+def test_freeze_records_btcs_kline_files_without_a_btc_champion(reference, sealed):
+    """7.5 item 3 has no condition: FINALISTS.md names BTC's Binance files with their sha256 also when BTC has no
+    would-be champion (the manifest then lists no BTC market): from the BTC market the data check loads again."""
+    g = reference.grid
+    d = prepared(reference, sealed, {**PEEKK_OUT, **{v: ("e1", "warm-up") for v in g[g.symbol == BTC].vid}})
+    sel = select_stubs(d)
+    assert sel.roles and not any(vid.startswith(BTC) for _r, vid in sel.roles)
+    assert BTC not in SEL.read_manifest(d)["markets"]
+    assert not SEL.read_frozen(d, SEL.DRAFT_MD).klines                         # select loaded no BTC market
+    assert "This draft holds no `kline` line" in (d / SEL.DRAFT_MD).read_text()
+    report(d, sel.roles)
+    freeze_stubs(d)
+    want = dict(S.kline_files3(SS.LOADER(BTC, D.RUN_END)))
+    assert want and SEL.read_frozen(d).klines == want
+
+
+def test_freeze_refuses_kline_files_that_are_not_runs_or_the_manifests(reference, sealed, monkeypatch):
+    d = prepared(reference, sealed)
+    sel = select_stubs(d)
+    assert any(vid.startswith(BTC) for _r, vid in sel.roles)
+    report(d, sel.roles)
+    mp = d / SEL.RD_DIR / SEL.RD_FILES["manifest"]
+    good = mp.read_text()
+    man = json.loads(good)
+    man["markets"][BTC]["klines"][0][1] = "0" * 64                              # one file with another sha256
+    mp.write_text(json.dumps(man, indent=1, sort_keys=True) + "\n")
+    with pytest.raises(SEL.FreezeError, match="lists other BTC kline files"):
+        freeze_stubs(d)
+    assert not (d / SEL.CHECKS_FILE).exists()                                   # refused before the cut checks
+    mp.write_text(good)
+    # the list's sha1 must be run_info.csv's binance_sha1 (on the store's path, where run records one)
+    btc = SS.LOADER(BTC, D.RUN_END)
+    files = S.kline_files3(btc)
+    assert D.kline_sha1(files) == REAL_BINANCE_IDENTITY(btc)                    # binance_identity's own hash
+    monkeypatch.setattr(D, "_load_default", SS.LOADER)                          # no loader given
+    for sha1 in ("b" * 40, D.kline_sha1(files)):
+        info = pd.read_csv(d / D.INFO_FILE, dtype=str, keep_default_na=False)
+        info.loc[info.symbol == BTC, "binance_sha1"] = sha1                     # as run's binance_identity gave it
+        info.to_csv(d / D.INFO_FILE, index=False)
+        monkeypatch.setattr(D, "binance_identity", lambda mk, x=sha1: x)
+        sel = SEL.select(d, SS.MODULES, SS.COUNTS, log=quiet)
+        report(d, sel.roles)
+        if sha1 == "b" * 40:
+            with pytest.raises(SEL.FreezeError, match="not run_info.csv's binance_sha1"):
+                SEL.freeze(d, SS.MODULES, SS.COUNTS, require_all=False, log=quiet)
+            assert not (d / SEL.FINALISTS_MD).exists()
+    assert SEL.freeze(d, SS.MODULES, SS.COUNTS, require_all=False, log=quiet).exists()
+    fz = SEL.read_frozen(d)
+    assert fz.klines == dict(files) and fz.data[(BTC, "binance_sha1")] == D.kline_sha1(files)
+
+
+def test_a_store_refresh_refuses_the_freeze_until_run_and_select_run_again(reference, sealed, monkeypatch):
+    """On run's own path the store's spans are recorded; a refresh after run (later ticks, the same data served to
+    2026-11-13) refuses the freeze, naming the symbols and no tick. The remedy the refusal names clears it: run (which
+    recomputes no row: the spans stamp its _market part only) and select again. One symbol run again leaves the other
+    refused until it is run again too."""
+    d = prepared(reference, sealed)
+    now = {"spans": {s: {"store_first_tick": f"{s} first tick", "store_last_tick": f"{s} last tick"}
+                     for s in (GOLD, BTC, FX)}}
+    monkeypatch.setattr(D, "_load_default", SS.LOADER)                          # no loader given: nothing real read
+    monkeypatch.setattr(D, "binance_identity", lambda mk: "")                   # the stub run's: no row moves
+    monkeypatch.setattr(D, "store_spans", lambda: now["spans"])
+    st = D.run(d, SS.MODULES, SS.COUNTS, workers=1, log=quiet)
+    assert st["computed"] == 0 and st["missing"] == [] and SEL.store_span_changes(D.read_run_info(d)) == []
+    sel = SEL.select(d, SS.MODULES, SS.COUNTS, log=quiet)
+    report(d, sel.roles)
+    rows = {p: p.stat().st_mtime_ns for p in (d / D.PARTS / D.RUN_JOB).rglob("*.pkl.gz")}
+    now["spans"] = {**now["spans"], **{s: {"store_first_tick": f"{s} first tick", "store_last_tick": f"{s} later"}
+                                       for s in (GOLD, BTC)}}
+    with pytest.raises(SEL.FreezeError, match=re.escape("Run `run` and `select` again")) as e:
+        SEL.freeze(d, SS.MODULES, SS.COUNTS, require_all=False, log=quiet)
+    msg = str(e.value)
+    assert f"{GOLD}: the store's span differs" in msg and f"{BTC}: the store's span differs" in msg
+    assert FX not in msg and "later" not in msg and "first tick" not in msg            # 3.4: no tick printed
+    assert D.run(d, SS.MODULES, SS.COUNTS, symbols=[GOLD], workers=1, log=quiet)["computed"] == 0
+    assert SEL.store_span_changes(D.read_run_info(d)) == [f"{BTC}: the store's span differs from run_info.csv"]
+    assert D.run(d, SS.MODULES, SS.COUNTS, workers=1, log=quiet)["computed"] == 0
+    assert SEL.store_span_changes(D.read_run_info(d)) == []
+    assert {p: p.stat().st_mtime_ns for p in rows} == rows                          # no row part rewritten
+    sel = SEL.select(d, SS.MODULES, SS.COUNTS, log=quiet)
+    report(d, sel.roles)
+    assert SEL.freeze(d, SS.MODULES, SS.COUNTS, require_all=False, log=quiet).exists()
+    fz = SEL.read_frozen(d)
+    assert fz.data[(GOLD, "store_last_tick")] == f"{GOLD} later"
+    assert fz.data[(FX, "store_last_tick")] == f"{FX} last tick"
+
+
+PLANTED = "bar 2 closes at 2020-12-01 08:00:00 at 1801.25"     # what a message could say about a bar outside dv
+LEAKS = ("bar 2", "2020-12", "1801.25", "During handling", "direct cause")
+
+
+def _failing(vid: str, when=lambda ctx: True):
+    """The select stubs with ``vid``'s build raising PLANTED (on the markets ``when`` says)."""
+    def build(v, ctx):
+        if v.id == vid and when(ctx):
+            raise ValueError(PLANTED)
+        return SS.build(v, ctx)
+    return {k: SimpleNamespace(**{**vars(m), "build": build}) for k, m in SS.MODULES.items()}
+
+
+def test_on_the_store_path_select_and_freeze_withhold_an_exceptions_message(reference, sealed, monkeypatch):
+    d = prepared(reference, sealed)
+    sel = select_stubs(d)
+    report(d, sel.roles)
+    champ = sel.roles[0][1]
+    with pytest.raises(ValueError, match=re.escape(PLANTED)):                  # a test's market: the message kept
+        SEL.select(d, _failing(champ), SS.COUNTS, loader=SS.LOADER, log=quiet)
+    monkeypatch.setattr(D, "_load_default", SS.LOADER)                          # no loader given: nothing real read
+    monkeypatch.setattr(D, "binance_identity", lambda mk: "")                   # the stub run's
+    with pytest.raises(D.WithheldError) as e:
+        SEL.select(d, _failing(champ), SS.COUNTS, log=quiet)
+    text = str(e.value)
+    assert D.WITHHELD in text and "ValueError at " in text and champ in text and "in build" in text, text
+    assert "in rederivation_inputs" in text and "(its decisions for the re-derivation)" in text, text
+    assert not any(x in text for x in LEAKS), text
+    cut = _failing(champ, lambda ctx: int(ctx.mk.end_s) < STUB.END_S)            # on a market cut at a window's end
+    with pytest.raises(D.WithheldError) as e:
+        SEL.freeze(d, cut, SS.COUNTS, require_all=False, log=quiet)
+    text = str(e.value)
+    assert D.WITHHELD in text and "ValueError at " in text and champ in text and "in recompute" in text, text
+    assert "a market cut at the window's end" in text and not any(x in text for x in LEAKS), text
+    assert not (d / SEL.FINALISTS_MD).exists() and not (d / SEL.CHECKS_FILE).exists()
+
+
+def test_a_per_bar_array_of_the_wrong_length_is_refused_without_its_shape_or_the_bar_count():
+    with pytest.raises(SEL.SelectError) as e:
+        SEL._per_bar(np.zeros(1234, bool), 1235, "b", "exit_long")
+    assert "exit_long" in str(e.value) and not re.search(r"\d", str(e.value))      # 3.4: no count from the data start
+    assert SEL._per_bar(None, 3, "b", "buy") is None
+    assert SEL._per_bar([1, 0, 2], 3, "f", "tighten_long").dtype == np.float64
+    assert SEL._per_bar([1, 0, 2], 3, "b", "buy").tolist() == [True, False, True]
+
+
+def test_freeze_withholds_an_exception_reading_the_stores_metadata(monkeypatch):
+    """The store's spans are its own metadata whatever the loader (their ticks lie past 2026-11-13): an exception
+    reading them is reported by its type and code sites only; a change is named by the symbol, never a tick."""
+    info = pd.DataFrame({"symbol": [GOLD, BTC], "store_first_tick": ["gold first tick", "btc first tick"],
+                         "store_last_tick": ["gold last tick", "btc last tick"]})
+
+    def broken():
+        raise ValueError(PLANTED)
+    monkeypatch.setattr(D, "store_spans", broken)
+    with pytest.raises(D.WithheldError) as e:
+        SEL.store_span_changes(info)
+    text = str(e.value)
+    assert text.startswith("store_span_changes: the store's spans (its metadata): ValueError at "), text
+    assert "in store_span_changes > " in text and "in broken" in text, text
+    assert D.WITHHELD in text and not any(x in text for x in LEAKS), text
+    monkeypatch.setattr(D, "store_spans", lambda: {GOLD: {"store_first_tick": "gold first tick",
+                                                          "store_last_tick": "gold later tick"},
+                                                   BTC: {"store_first_tick": "btc first tick",
+                                                         "store_last_tick": "btc last tick"}})
+    assert SEL.store_span_changes(info) == [f"{GOLD}: the store's span differs from run_info.csv"]
+    assert SEL.store_span_changes(info.assign(store_first_tick="", store_last_tick="")) == []   # none recorded
+
+
+def test_the_kline_problems_are_named_and_none_when_the_lists_agree():
+    """7.5 item 3's Binance files at freeze (``kline_problems``): the list of the BTC market loaded again, against
+    run_info.csv's binance_sha1 (where run recorded one) and the manifest's list (where BTC has a would-be champion);
+    on the store's markets an empty list is refused."""
+    files = [("BTCUSDT-1h-2026-10.zip", "a" * 64), ("BTCUSDT-1h-2026-11-01.zip", "b" * 64)]
+    info = pd.DataFrame({"symbol": [GOLD, BTC], "binance_sha1": ["", D.kline_sha1(files)]})
+    man = {"markets": {BTC: {"klines": [list(x) for x in files]}}}
+    for manifest in (None, {"markets": {}}, man):                               # without and with a BTC champion
+        assert SEL.kline_problems(info, manifest, files, real=True) == []
+    assert SEL.kline_problems(info.assign(binance_sha1=""), None, [], real=False) == []     # a test's loader
+    assert SEL.kline_problems(info.assign(binance_sha1=""), None, [], real=True) == [
+        "the BTC market loaded again lists no Binance 1h kline file"]
+    other = [files[0], (files[1][0], "c" * 64)]                                  # one file with another sha256
+    assert SEL.kline_problems(info, None, other, real=True) == [
+        "the sha1 of the BTC market's Binance 1h kline files is not run_info.csv's binance_sha1"]
+    assert SEL.kline_problems(info.assign(binance_sha1=D.kline_sha1(other)), man, other, real=True) == [
+        f"{SEL.RD_DIR}/{SEL.RD_FILES['manifest']} lists other BTC kline files than the BTC market loaded again"]
 
 
 # ───────────────────────────── the plan's constants and the static scan ─────────────────────────────

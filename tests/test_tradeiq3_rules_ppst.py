@@ -26,17 +26,23 @@ the exit and stop tokens of 4.5, their causality (7.5 item 2), and the extras of
             tests/test_tradeiq3_rules_ppst.py -k real
 (f) Words, refusals, the warm-up, the cache keys, 7.12's pairs with ST's rows.
 (g) The claims: claim 26's counts against a plain transcription and on injected lines, claim 27's episode tests on
-    hand-made trade lists and both extras' rows on synthetic evidence (gold in March 2023, BTC in October 2026).
+    hand-made trade lists and both extras' rows on synthetic evidence (gold in March 2023, BTC in October 2026), with
+    their information flag (8.1, reading 11); V(ST) is the ST module's own row and run (reading 7); the sealed windows
+    (3.3): ``claim26_stats``, ``claim26`` and ``claim27`` refuse e0, e1, e2 and fwd while either FINALISTS.md is
+    missing or does not match, and open once both match (temporary folders).
 (h) No loader or scorer of studies 1-2 here (PREREG 3.3).
 
-Synthetic markets lie inside study 4's open span [2021-01-01, 2026-11-13), so the shim's guard admits them; no store,
-no Binance file and no real-market P/L. Section (e) loads the real bars through the shim's ``load3`` and prints nothing
-but pass or fail (PREREG 3.4, 11 item 9).
+Synthetic markets lie inside study 4's open span [2021-01-01, 2026-11-13), so the shim's guard admits them; the
+sealed-window tests of (g) build theirs from the symbol's data start, and past 2026-11-13 only after both freezes in
+temporary folders. No store, no Binance file and no real-market P/L. Section (e) loads the real bars through the shim's
+``load3`` and prints nothing but pass or fail (PREREG 3.4, 11 item 9).
 """
 
 from __future__ import annotations
 
 import ast
+import functools
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -54,6 +60,7 @@ from backtesting.research import tradeiq3_ind_st as STP
 from backtesting.research import tradeiq3_market as S
 from backtesting.research import tradeiq3_rules_common as C
 from backtesting.research import tradeiq3_rules_ppst as P
+from backtesting.research import tradeiq3_rules_st as ST
 
 DAY = 86400
 T0 = M.s_of("2021-03-01")                     # a Monday, 00:00 UTC
@@ -878,10 +885,12 @@ def test_f_describe_every_row(symbol):
     for v in P.variants(symbol):
         s = P.describe(v)
         p = v.params
-        for part in (C.SIDE_WORDS[p["side"]], C.EXIT_WORDS[p["exit"]], C.STOP_WORDS[p["stop"]],
+        for part in (C.SIDE_WORDS[p["side"]], C.exit_words(p["exit"], p["stop"]), C.STOP_WORDS[p["stop"]],
                      C.FILTER_WORDS[p["filter"]], f"on {v.tf} bars", "Pivot Point SuperTrend", "pivot period 2",
                      "ATR factor 3", "ATR period 10"):
             assert part in s, (v.id, part)
+        if p["stop"] == "S0":                                              # 4.5: no stop, so no word of one
+            assert "out at the stop" not in s and "after a stop or a target" not in s, v.id
         rule = p["rule"]
         assert ("always in the market" in s) is (rule == "PP-SAR"), v.id
         assert ("strict ties" in s) is (rule in ("PP", "PP-SAR")), v.id
@@ -1068,7 +1077,13 @@ def test_g_claim26_rows_on_a_synthetic_evidence(gold, btc, tmp_path, monkeypatch
         assert r["moved_quiet"] == x["moved_quiet"] and r["bars"] == x["bars"] > 0
         a, z = spans[(r["window"], r["symbol"])]
         assert a <= r["start"][:10] and r["end"][:10] <= z and "the PPST port, 4H" in r["rows"]
-    monkeypatch.setattr(S, "STUDY_DIR", tmp_path)                             # no FINALISTS.md: nothing is frozen
+        assert r["information"] is (r["window"] != "cw") and not r["note"].startswith("information")   # reading 11
+    # 8.1: after both freezes the same table on e1 is information (a window named e1 over a synthetic span inside dv)
+    e1 = P.claim26(evidence({GOLD: gold}, {("e1", GOLD): spans[("cw", GOLD)]}, windows=("e1",)))
+    assert len(e1) == 1 and e1[0]["information"] is True and e1[0]["window"] == "e1"
+    assert e1[0]["note"].startswith("information (8.1: the claims on e1); ") and e1[0]["bars"] == rows_[0]["bars"]
+    monkeypatch.setattr(S, "STUDY_DIR", tmp_path / "study4")                  # no FINALISTS.md: nothing is frozen
+    monkeypatch.setattr(S, "ROUND2_DIR", tmp_path / "round2")
     with pytest.raises(S.SealedError):
         P.claim26_stats(gold, "2018-11-13", "2021-01-01")                    # e1 is sealed before both freezes (3.3)
 
@@ -1183,6 +1198,7 @@ def test_g_claim27_runs_the_video_rows_on_the_window(spring_2023, autumn_2026):
     assert [(r["symbol"], r["window"]) for r in rows_] == [(GOLD, "cw"), (GOLD, "cw-b"), (BTC, "cw"), (BTC, "cw-b")]
     for r in rows_:
         assert set(P.CLAIM_KEYS) <= set(r) and r["claim"] == 27 and r["class"] == "E"
+        assert r["information"] is (r["window"] != "cw")                          # reading 11 (8.1)
     g, g_out, b_, b_out = rows_
     for r in (g_out, b_out):                                                   # the month is not in the window
         assert r["holds"] is None and r["verdict"] == "cannot be tested here (the episode lies outside the window)"
@@ -1191,7 +1207,8 @@ def test_g_claim27_runs_the_video_rows_on_the_window(spring_2023, autumn_2026):
     ctx = spring_2023
     a, z = spans[("cw", GOLD)]
     r = S.run_exec3(ctx.mk, P.build(P.video_row(GOLD), ctx), a, z, 1.0)          # the same runs as the extra's
-    rs = S.run_exec3(ctx.mk, P.st_video_exec(ctx), a, z, 1.0)
+    rs = ST.video_run(ctx, a, z, 1.0)
+    assert rows(rs) == rows(S.run_exec3(ctx.mk, P.st_video_exec(ctx), a, z, 1.0))
     want = P.episode27a(r.trades, rs.trades, ctx.bars("4H").tc)
     assert g["candidates"] == want["candidates"] >= 1 and g["holds"] is want["holds"] and len(rs.trades) >= 1
     assert g["verdict"] == ("holds" if want["holds"] else "does not hold") and "closest" in g["note"]
@@ -1203,6 +1220,176 @@ def test_g_claim27_runs_the_video_rows_on_the_window(spring_2023, autumn_2026):
     assert b_["candidates"] == want["candidates"] and b_["holds"] is want["holds"]
     assert P.claim27(evidence({GOLD: spring_2023}, spans)) == [g]                  # gold's episode only
     assert P.claim27(SimpleNamespace(symbols=["EURUSDm"], context=None, windows=("cw",))) == []
+
+
+def test_g_v_st_is_the_st_modules_own_row(spring_2023, monkeypatch):
+    """Reading 7: claim 27(a)'s V(ST) is the ST module's row, not a copy of the ST rule here: ``st_video_exec`` is
+    ``tradeiq3_rules_st.build`` of ``video_variant`` (V(PPST)'s matched row), and ``claim27`` runs V(ST) with the ST
+    module's ``video_run``, so a change to the ST module reaches claim 27."""
+    ctx = spring_2023
+    v = ST.video_variant(GOLD)
+    ex, ref = P.st_video_exec(ctx), ST.build(v, S.Context3(ctx.mk))                 # a fresh context
+    assert ex.label == ref.label == v.id == C.matched_id(P.video_row(GOLD))
+    assert all(same(getattr(ex, k), getattr(ref, k)) for k in ("buy", "sell", "exit_long", "exit_short"))
+    assert all(same(getattr(ex.entries, k), getattr(ref.entries, k)) for k in ("bar", "side", "stop_dist"))
+    calls, real = [], ST.video_run
+
+    def spy(c, a, z, cost=1.0):
+        calls.append((c, a, z, cost))
+        return real(c, a, z, cost)
+    monkeypatch.setattr(ST, "video_run", spy)
+    a, z = "2023-01-20", "2023-05-31"
+    got = P.claim27(evidence({GOLD: ctx}, {("cw", GOLD): (a, z)}))
+    assert len(got) == 1 and calls == [(ctx, a, z, 1.0)]
+    built = []
+    monkeypatch.setattr(ST, "build", lambda vv, cc: built.append(vv.id) or ref)
+    assert P.st_video_exec(ctx) is ref and built == [v.id]
+
+
+# ───────────────────────────── (g) the sealed windows (3.3) ─────────────────────────────
+# PREREG 3.3: "Tests show that each sealed window ... is refused while either FINALISTS.md is missing or does not
+# match, and that both open once both match. They drive ... each claim extra ... with e0, e1, e2 and the forward
+# window." The extras here: ``claim26_stats``, ``claim26`` and ``claim27``. Synthetic markets from the symbol's data
+# start; past 2026-11-13 only once both (temporary) freezes match.
+
+SEALED = {GOLD: ("e0", "e1", "e2", "fwd"), BTC: ("e0", "e1", "fwd")}              # 3.1: e2 is gold's only
+STATES = ("nothing frozen", "study 4 frozen alone", "round 2 frozen alone", "round 2 edited after its hash")
+# spans that hold claim 27's episodes (27(a) gold, March 2023; 27(b) BTC, October 2026) and reach before 2021-01-01
+EPISODE_SPANS = {GOLD: ("2020-12-01", "2023-06-30"), BTC: ("2020-12-01", "2026-11-01")}
+
+
+def freeze(d, text="# Finalists\n\nFinalists: 0\n"):
+    """A FINALISTS.md and its matching hash (``tests/test_tradeiq3_market.py``'s ``freeze``)."""
+    (d / "FINALISTS.md").write_text(text, encoding="utf-8")
+    (d / "FINALISTS.md.sha256").write_text(hashlib.sha256(text.encode()).hexdigest() + "  FINALISTS.md\n")
+
+
+@pytest.fixture
+def folders(tmp_path, monkeypatch):
+    """Both studies' folders as the guard reads them: empty temporary folders (nothing frozen, 3.3)."""
+    s4, r2 = tmp_path / "study4", tmp_path / "round2"
+    s4.mkdir()
+    r2.mkdir()
+    monkeypatch.setattr(S, "STUDY_DIR", s4)
+    monkeypatch.setattr(S, "ROUND2_DIR", r2)
+    return SimpleNamespace(s4=s4, r2=r2)
+
+
+def set_state(f, state):
+    """One of the guard's closed states (``STATES``): a freeze missing, or one edited after its hash."""
+    if state in ("study 4 frozen alone", "round 2 edited after its hash"):
+        freeze(f.s4)
+    if state in ("round 2 frozen alone", "round 2 edited after its hash"):
+        freeze(f.r2)
+    if state == "round 2 edited after its hash":
+        (f.r2 / "FINALISTS.md").write_text("# edited after the freeze\n", encoding="utf-8")
+    assert not S.both_frozen(), state
+
+
+@functools.lru_cache(maxsize=None)
+def _long_m1(symbol, end, seed=7):
+    """M1 arrays of a synthetic walk from the symbol's data start to ``end`` (exclusive), one bar every 20 minutes, on
+    swings of 23, 4.3 and 0.9 days (PPST flips on 4H)."""
+    p0, sp = {GOLD: (1500.0, 0.2), BTC: (20000.0, 5.0)}[symbol]
+    t = np.arange(M.s_of(S.DATA_START[symbol]), M.s_of(end), 20 * 60, dtype=np.int64)
+    k = len(t)
+    rng = np.random.default_rng(seed)
+    x = (t - t[0]) / DAY
+    c = (p0 * (1.0 + 0.03 * np.sin(2 * np.pi * x / 23.0) + 0.0125 * np.sin(2 * np.pi * x / 4.3)
+               + 0.004 * np.sin(2 * np.pi * x / 0.9)) + np.cumsum(rng.normal(0.0, 0.00006 * p0, k)))
+    o = np.concatenate(([c[0]], c[:-1]))
+    h = np.maximum(o, c) + np.abs(rng.normal(0.0, 0.00015 * p0, k))
+    l = np.minimum(o, c) - np.abs(rng.normal(0.0, 0.00015 * p0, k))
+    return {"t": t, "o": o, "h": h, "l": l, "c": c, "spread_mean": np.full(k, sp),
+            "n": rng.integers(1, 60, k).astype(np.float64)}
+
+
+def long_context(symbol, end):
+    """A Context3 of ``_long_m1`` to ``end``: before both freezes at most 2026-11-13 (the guard refuses more, 3.3);
+    after them the symbol's data end."""
+    return S.Context3(S.TMarket3(symbol, {k: v.copy() for k, v in _long_m1(symbol, end).items()}, M.s_of(end)))
+
+
+def episode_evidence(ctxs):
+    return SimpleNamespace(symbols=list(ctxs), context=lambda s: ctxs[s], windows=("e1",),
+                           span=lambda w, s: EPISODE_SPANS[s])
+
+
+@pytest.mark.parametrize("state", STATES)
+def test_g_the_extras_refuse_every_sealed_window_before_both_freezes(folders, state):
+    """While either FINALISTS.md is missing or does not match: ``claim26_stats`` and ``claim26`` on e0, e1, e2 and fwd,
+    and ``claim27`` on a span that holds its episode but reaches before 2021-01-01, raise SealedError (the market
+    holds every window's start; its end stops at 2026-11-13)."""
+    set_state(folders, state)
+    ctxs = {s: long_context(s, S.PREFREEZE_END) for s in SEALED}
+    for symbol, windows in SEALED.items():
+        ctx = ctxs[symbol]
+        for w in windows:
+            a, z = S.window_span3(w, symbol)
+            with pytest.raises(S.SealedError):
+                P.claim26_stats(ctx, a, z)
+            with pytest.raises(S.SealedError):
+                P.claim26(SimpleNamespace(symbols=[symbol], context=lambda s, c=ctx: c, windows=(w,)))
+        with pytest.raises(S.SealedError):
+            P.claim27(episode_evidence({symbol: ctx}))
+
+
+def test_g_the_extras_open_every_sealed_window_once_both_freezes_match(folders):
+    freeze(folders.s4)
+    freeze(folders.r2)
+    assert S.both_frozen()
+    for symbol, windows in SEALED.items():
+        ctx = long_context(symbol, S.DATA_END[symbol])                  # data past the cut: only after both freezes
+        for w in windows:
+            a, z = S.window_span3(w, symbol)
+            x = P.claim26_stats(ctx, a, z)
+            assert x["bars"] > 0 and x["moved"] >= x["moved_quiet"] >= 0, (symbol, w)
+            got = P.claim26(SimpleNamespace(symbols=[symbol], context=lambda s, c=ctx: c, windows=(w,)))
+            assert [(r["symbol"], r["window"], r["bars"]) for r in got] == [(symbol, w, x["bars"])]
+            assert got[0]["information"] is True and got[0]["holds"] is (x["moved_quiet"] == 0)
+            assert got[0]["note"].startswith("information (8.1: the claims on e1); ") is (w == "e1")
+
+
+@pytest.mark.parametrize("frozen", (False, True))
+def test_g_claim27_on_the_sealed_windows_makes_no_run(folders, monkeypatch, frozen):
+    """Claim 27's episodes lie in March 2023 and October 2026, so e0, e1, e2 and fwd hold neither: frozen or not, every
+    row cannot be tested, is information (reading 11) and makes no run (V(PPST)'s and V(ST)'s builds patched to fail).
+    e2 is gold's only: asked of BTC, the window lookup raises (3.1)."""
+    if frozen:
+        freeze(folders.s4)
+        freeze(folders.r2)
+    ctxs = {s: long_context(s, S.DATA_END[s] if frozen else S.PREFREEZE_END) for s in SEALED}
+
+    def boom(*a, **k):
+        raise AssertionError("claim 27 ran a row on a window that holds no episode")
+    for mod, name in ((P, "build"), (P, "st_video_exec"), (ST, "build"), (ST, "video_run")):
+        monkeypatch.setattr(mod, name, boom)
+    for symbol, windows in SEALED.items():
+        got = P.claim27(SimpleNamespace(symbols=[symbol], context=lambda s: ctxs[s], windows=windows))
+        assert [(r["symbol"], r["window"]) for r in got] == [(symbol, w) for w in windows]
+        for r in got:
+            assert r["holds"] is None and r["information"] is True
+            assert r["verdict"] == "cannot be tested here (the episode lies outside the window)", (symbol, r["window"])
+    with pytest.raises(ValueError):
+        P.claim27(SimpleNamespace(symbols=[BTC], context=lambda s: ctxs[s], windows=("e2",)))
+
+
+def test_g_claim27_grades_a_span_that_holds_its_episodes_once_both_freezes_match(folders):
+    """The run path of claim 27 is guarded: a span (labelled e1) that holds the episodes and reaches before 2021-01-01
+    is refused before both freezes and graded once both match."""
+    ctxs = {s: long_context(s, S.PREFREEZE_END) for s in SEALED}
+    ev = episode_evidence(ctxs)
+    with pytest.raises(S.SealedError):
+        P.claim27(ev)
+    freeze(folders.s4)
+    freeze(folders.r2)
+    got = P.claim27(ev)
+    assert [(r["part"][:5], r["symbol"]) for r in got] == [("27(a)", GOLD), ("27(b)", BTC)]
+    for r in got:
+        assert isinstance(r["holds"], bool) and r["verdict"] in ("holds", "does not hold") and r["information"] is True
+        a, z = EPISODE_SPANS[r["symbol"]]
+        assert a <= r["start"][:10] and r["end"][:10] <= z and r["candidates"] >= 1
+        assert r["note"].startswith("information (8.1: the claims on e1); ")
 
 
 # ───────────────────────────── (h) hygiene ─────────────────────────────

@@ -40,12 +40,20 @@ Port A (``backtesting/research/tradeiq3_ind_pmax.py``) was not read or imported 
 read, to align the key names and dtypes); the two are compared in ``tests/test_tradeiq3_ind_pmax.py``. Two tests were
 added at that reconciliation: the sign of a zero in ``pine_max`` / ``pine_min`` (order-free) and the refusal of finite
 prices whose source, true range or ZLEMA input overflows a double.
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_pmax_b.py
 """
 
 from __future__ import annotations
 
 import inspect
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -1058,6 +1066,9 @@ def real_step(what, fn, *args, **kw):
     pytest.fail(f"real bars, {what}: failed ({kind})", pytrace=False)
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """Per market, its bars from its data start to 2026-11-13 00:00 UTC (exclusive), through study 4's shim:
@@ -1065,6 +1076,8 @@ def real():
     claim markets 4H), with the volumes ``Context3`` serves (``vols``: the tick volume, and for BTC the Binance volume
     of the klines ``load3`` set, PREREG 2.3) and the ``dv`` mask. Only the arrays the tests read are kept; the M1 bars
     are released at once (one market in memory at a time)."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     from backtesting.data import store
     from backtesting.research import tradeiq3_market as T3
     cache = {}

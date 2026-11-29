@@ -36,8 +36,11 @@ look-ahead check of 7.5 item 2 through ``cut_check``. The sections it implements
 * 7.5 item 3 (the identity of a result): every part ``run`` computes is stamped with the git blob ids of every file a
   result depends on (``RUN_CODE``, every ``tradeiq3_ind_*.py``, the study 2 ports used, every ``tradeiq3_rules_*.py``),
   the versions of Python, numpy, pandas and numba, and the data served (``data_identity``); ``run_info.csv`` records
-  them per symbol and module. The driver's own blob and that of study 2's driver, whose file, part and pool helpers it
-  imports, are recorded, not required (as in study 2).
+  them per symbol and module, with the store's spans, which stamp the symbol's _market part and no row's (a refreshed
+  store rewrites that part and run_info.csv, and no row). The driver's own blob and that of study 2's driver, whose
+  file, part and pool helpers it imports, are recorded, not required (as in study 2).
+* 3.4 (an exception on the store's markets, ``withheld``): reported by what was being done, its type and its code
+  sites, never its message (which can name a bar outside ``dv``), and from None; the guard's errors pass unchanged.
 * 9.2: one symbol at a time, at most 2 workers; DATA.md part 1 (its holes) before ``run``.
 
 The guard's windows and costs are the shim's (``tradeiq3_market.WINDOWS``, ``COSTS``), read at each call. Study 2's
@@ -72,8 +75,11 @@ For the second half (``tradeiq3_select.py``: select, freeze)
     read_quarters(d), read_buy_and_hold(d), read_run_info(d), check_complete(res, grid), windows_of(symbol)
     checked_grid(modules, counts) -> (grid, pairs); find_modules(); collect; grid_frame; _grid_matches(disk, grid)
     CodeSnapshot.take(modules), stale_code(info, snap), code_changes(...), all_code(modules), info_keys()
-    data_check(d, symbols=, loader=)      7.5 item 3: the data served again against run_info.csv (column names only)
+    data_check(d, symbols=, loader=, klines=)   7.5 item 3: the data served again against run_info.csv (column names
+                                          only); klines={} gets BTC's kline_files3 of the market loaded again
+    kline_sha1(files)                     binance_identity's hash of a kline file list (run_info.csv's binance_sha1)
     cut_check(d, vids, modules, counts, loader=)   7.5 item 2: d, cw-a cut at 2024-01-01; cw, cw-b at 2026-11-01
+    withheld(real, what), WithheldError   3.4: an exception on the store's markets, by its type and code sites only
     the file names (GRID_FILE, RESULTS_FILE, trades_file(w), QUARTERS_FILE, WEEKLY_FILE, BH_FILE, INFO_FILE,
     HOLES_FILE, FINALISTS_MD) and _refuse_test_options, _refuse_frozen, the errors (GridError, StudyFolderError, ...)
 
@@ -90,6 +96,7 @@ import importlib.util
 import json
 import sys
 import time
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -262,11 +269,22 @@ READINGS = (
     "span, count and end, and for BTC the klines set on the market (their last_day and the sha1 of their hours and "
     "volumes) and, from the repository's files, the identity of the Binance 1h kline files they came from (the "
     "shim's kline_files3: each file of the market's span with its published sha256, the list FINALISTS.md records); "
-    "the store's first and last tick (its metadata) are recorded in run_info.csv only, because they lie past the cut",
+    "the store's first and last tick (its metadata, read once per run on the store's markets) are no part of a row's "
+    "stamp, because they lie past the cut and no row reads them: they stamp the symbol's _market part and run_info.csv "
+    "records them, so that after a store refresh run rewrites that part (buy-and-hold, the spans) and recomputes no "
+    "row, and freeze's refusal of a changed span is cleared by running run again; run notes such a change by the "
+    "symbol's name, never a tick",
     "run: one symbol at a time and at most 2 workers (9.2; more is refused); the bars, ATR(14) for R14, the cost "
     "copies and every row's filter masks are built in the parent before the workers fork, so they share them",
     "run: the log names the end each market was served to and its data sha1, never a count or a date of bars outside "
     "dv (3.4); run_info.csv records the data identity 7.5 item 3 requires (the spans DATA.md part 1 prints)",
+    "run, data_check and cut_check on the store's markets (no loader given): an exception raised while the store's "
+    "spans (its metadata) are read, a market is loaded or identified, buy-and-hold is computed, a module's arrays are "
+    "warmed, or a row is built or scored is reported as WithheldError (a RunError) by what was being done (the row's "
+    "id, or the job, symbol and module), its type and its code sites (file, line and function of each frame), never "
+    "its message, and from None: a guard's bar index, numpy's index or a count from the data start would describe "
+    "bars outside dv (3.4: 'by anyone else, nothing'); the guard's errors (SealedError, HoldOutError) and the code "
+    "check's pass unchanged; the text is written nowhere; on a test's market (a loader given) the message is kept",
     "run: results_run.csv is written one row id at a time (its windows together), so the text of its rows never "
     "depends on another row id's values; cut_check compares that text",
     # the look-ahead check freeze runs (7.5 item 2)
@@ -295,6 +313,59 @@ class HandoverError(LookupError):
 CodeChangedError = D2.CodeChangedError                   # the code changed during a run
 RunError = D2.RunError                                   # rows whose build or run raised (the others are kept)
 PartError = D2.PartError                                 # a part that cannot be read: incomplete
+
+
+# ───────────────────────────── an exception on the store's markets (PREREG 3.4) ─────────────────────────────
+#
+# 3.4: until both freezes nothing is printed about bars outside dv "by anyone else" than DATA.md, round 2's BUILD.md, a
+# test (whether it passed) and VST's zero-volume assertion. The message of an exception raised while a market of the
+# store is loaded or identified, a rule module warms its arrays or a row is built or scored can name such a bar (a
+# guard's "bar N" counted from the data start, numpy's index, pandas' Timestamp, a count). On the store's markets (no
+# loader given) the driver therefore reports it by what was being done, its type and its code sites only, from None (no
+# chained message); the text is kept nowhere, and a failure is reproduced on a synthetic market. The guard's own errors
+# and the code check's pass unchanged. On a test's market (a loader given) nothing changes.
+
+WITHHELD = "message withheld, PREREG 3.4"
+
+
+class WithheldError(RunError):
+    """An exception raised on the store's markets, reported by what was being done, its type and its code sites only
+    (``withheld``): its message is not printed (PREREG 3.4)."""
+
+
+PASS_THROUGH = (M.HoldOutError, CodeChangedError, WithheldError)    # the guard's (SealedError), the code check's
+
+
+def code_sites(tb) -> str:
+    """The code a traceback went through, '<file>:<line> in <function>' per frame: never a value, a message or a line
+    of source."""
+    return " > ".join(f"{Path(f.f_code.co_filename).name}:{n} in {f.f_code.co_name}" for f, n in traceback.walk_tb(tb))
+
+
+class _Withheld:
+    """``withheld``'s context manager."""
+
+    def __init__(self, real: bool, what: str):
+        self.real, self.what = bool(real), str(what)
+
+    def __enter__(self) -> "_Withheld":
+        return self
+
+    def __exit__(self, typ, e, tb) -> bool:
+        if not self.real or e is None or not isinstance(e, Exception) or isinstance(e, PASS_THROUGH):
+            return False
+        msg = f"{self.what}: {type(e).__name__} at {code_sites(tb)} on the real bars ({WITHHELD})"
+        # nor is the exception left in this frame's arguments, which a report may print (pytest's long tracebacks)
+        typ = e = tb = None                                                     # noqa: F841
+        raise WithheldError(msg) from None
+
+
+def withheld(real: bool, what: str) -> _Withheld:
+    """``with withheld(real, what): ...``: on the store's markets (``real``: no loader given) an exception of the code
+    inside, other than the guard's, the code check's and one already withheld, is raised again as
+    ``WithheldError("<what>: <type> at <code sites> on the real bars (message withheld, PREREG 3.4)")`` from None; on a
+    test's market it passes unchanged."""
+    return _Withheld(real, what)
 
 
 def _attr(mod, names: Sequence[str]):
@@ -835,15 +906,22 @@ def _sha1_arrays(*arrays) -> str:
     return h.hexdigest()
 
 
-def binance_identity(mk: S.TMarket3) -> str:
-    """A sha1 over the Binance BTCUSDT 1h kline files the market's klines came from, each with its published sha256
-    (its .CHECKSUM, which the fetch verified), else its size, else 'missing', one line '<file> <tag>' each: the shim's
-    ``kline_files3`` (the files ``set_klines3`` opened for the market's span, under the root and last_day its klines
-    were set with), the same list FINALISTS.md records for BTC (``tradeiq3_select``). Reads no kline."""
+def kline_sha1(files: Iterable[Tuple[str, str]]) -> str:
+    """The sha1 of a list of Binance kline files, one line '<file> <tag>' each: ``binance_identity``'s hash, through
+    which freeze checks that FINALISTS.md's kline lines are the files run_info.csv's binance_sha1 covers."""
     h = hashlib.sha1()
-    for name, tag in S.kline_files3(mk):
+    for name, tag in files:
         h.update(f"{name} {tag}\n".encode("utf-8"))
     return h.hexdigest()
+
+
+def binance_identity(mk: S.TMarket3) -> str:
+    """A sha1 over the Binance BTCUSDT 1h kline files the market's klines came from, each with its published sha256
+    (its .CHECKSUM, which the fetch verified), else its size, else 'missing', one line '<file> <tag>' each
+    (``kline_sha1``): the shim's ``kline_files3`` (the files ``set_klines3`` opened for the market's span, under the
+    root and last_day its klines were set with), the same list FINALISTS.md records for BTC (``tradeiq3_select``, from
+    the BTC market ``data_check`` loads again). Reads no kline."""
+    return kline_sha1(S.kline_files3(mk))
 
 
 def data_identity(mk: S.TMarket3, real: bool = False) -> Dict[str, object]:
@@ -968,8 +1046,10 @@ def _jsonable(x):
 
 @dataclass
 class _Work(D2._Work):
-    """Study 2's work unit (job, module, context, rows, paths, stamps, compute) and the symbol's holes (3.7)."""
+    """Study 2's work unit (job, module, context, rows, paths, stamps, compute), the symbol's holes (3.7) and whether
+    its market is the store's (``real``: no loader given; a row's exception is then withheld, 3.4)."""
     holes: Optional[np.ndarray] = None
+    real: bool = False
 
 
 def _load_default(symbol: str, end) -> S.TMarket3:
@@ -978,15 +1058,19 @@ def _load_default(symbol: str, end) -> S.TMarket3:
 
 def _score(w: _Work, v: M.Variant, stamp: dict) -> dict:
     """One row: its Exec (``module.build``), then the shim's ``run_variant3`` over the stamp's windows and costs, with
-    ``score_inputs`` (the script's events, XAT's wrong-side bars, the holes)."""
-    ex = D2._build(w, v)
+    ``score_inputs`` (the script's events, XAT's wrong-side bars, the holes). On the store's markets (``w.real``) an
+    exception of the build or the scoring is reported by the row, its type and its code sites only (``withheld``)."""
+    with withheld(w.real, v.id):
+        ex = D2._build(w, v)
     if not isinstance(ex, C.SignalExec):
         raise TypeError(f"{w.key}.build({v.id}) returned {type(ex).__name__}, not a tradeiq3_rules_common.SignalExec "
                         "(signal_exec / exec_of: the video's protocol, PREREG 4.2)")
-    res = S.run_variant3(w.ctx, v, ex, windows=tuple(stamp["windows"]), costs=tuple(stamp["costs"]),
-                         trades_windows=tuple(stamp["trades_windows"]), inputs=C.score_inputs(ex, holes=w.holes))
+    with withheld(w.real, v.id):
+        res = S.run_variant3(w.ctx, v, ex, windows=tuple(stamp["windows"]), costs=tuple(stamp["costs"]),
+                             trades_windows=tuple(stamp["trades_windows"]), inputs=C.score_inputs(ex, holes=w.holes))
+        shape = D2.exec_shape(ex)
     return {"rows": res.rows, "trades": res.trades, "quarters": res.quarters, "weekly": res.weekly, "kind": ex.kind,
-            **D2.exec_shape(ex)}
+            **shape}
 
 
 def _warm(ctx: S.Context3, mod, variants: Sequence[M.Variant]) -> None:
@@ -1010,11 +1094,16 @@ def _market_part(study_dir: Path, job: str, symbol: str) -> Path:
     return Path(study_dir) / PARTS / job / "_market" / f"{symbol}.json"
 
 
-def _market_ok(mpath: Path, mstamp: dict) -> bool:
+def _market_stamp(mpath: Path) -> Optional[dict]:
+    """The stamp a _market part holds (None: no part, or one that does not read)."""
     try:
-        return json.loads(mpath.read_text(encoding="utf-8")).get("stamp") == _jsonable(mstamp)
+        return json.loads(mpath.read_text(encoding="utf-8")).get("stamp")
     except (OSError, ValueError):
-        return False
+        return None
+
+
+def _market_ok(mpath: Path, mstamp: dict) -> bool:
+    return _market_stamp(mpath) == _jsonable(mstamp)
 
 
 def _market_jsons(study_dir: Path, job: str) -> Dict[str, dict]:
@@ -1070,10 +1159,14 @@ def run_job(study_dir: Path, job: str, pairs: Sequence[Tuple[str, M.Variant]], m
     Context3 built once in the parent; one module at a time, its cached arrays dropped before the next. The code is
     hashed again before and after each module's batch: when a file changed, that batch's parts are marked incomplete
     and the job stops. Also the symbol's market identity and buy-and-hold over ``bh_windows(symbol)`` (the _market
-    part).
+    part). On the store's markets (no loader given) the store's spans (``store_spans``, its metadata) are read once and
+    stamp the _market part, not a row's part: a refreshed store rewrites the _market part (buy-and-hold and the spans
+    run_info.csv records) and no row; and an exception while a market is loaded, identified or warmed, or a row is
+    built or scored, is withheld (``withheld``: what, its type and code sites; 3.4).
     """
     snap = snap or CodeSnapshot.take(modules)
     loader_fn = loader or _load_default
+    real = loader is None
     workers = check_workers(workers)
     root = parts_root(study_dir)
     D2._clean_tmp(root / job)
@@ -1081,7 +1174,10 @@ def run_job(study_dir: Path, job: str, pairs: Sequence[Tuple[str, M.Variant]], m
     for key, v in pairs:
         by.setdefault((v.symbol, key), []).append(v)
     stats = {"computed": 0, "skipped": 0, "markets": 0}
-    spans: Optional[Dict[str, Dict[str, str]]] = None
+    spans: Dict[str, Dict[str, str]] = {}
+    if real:
+        with withheld(real, f"{job}: the store's spans (its metadata)"):
+            spans = store_spans()
     for symbol in GRID_SYMBOLS:
         if symbols is not None and symbol not in symbols:
             continue
@@ -1090,10 +1186,12 @@ def run_job(study_dir: Path, job: str, pairs: Sequence[Tuple[str, M.Variant]], m
             continue
         snap.check(f" (before {symbol})")
         t0 = time.time()
-        mk = loader_fn(symbol, end)
+        with withheld(real, f"{job} {symbol}: the market"):
+            mk = loader_fn(symbol, end)
         if not isinstance(mk, S.TMarket3) or mk.symbol != symbol:
             raise TypeError(f"the loader gave {mk!r} for {symbol} (a tradeiq3_market.TMarket3 is needed)")
-        data = data_identity(mk, real=loader is None)
+        with withheld(real, f"{job} {symbol}: the market's identity"):
+            data = data_identity(mk, real=real)
         h = _holes_served(holes, mk)
         hid = holes_id(h)
         stats["markets"] += 1
@@ -1106,19 +1204,26 @@ def run_job(study_dir: Path, job: str, pairs: Sequence[Tuple[str, M.Variant]], m
             stats["skipped"] += len(vs) - len(todo)
             plan[key] = (vs, stamps, paths, todo)
         mpath = _market_part(study_dir, job, symbol)
+        store = spans.get(symbol, {})
         mstamp = {"job": job, "symbol": symbol, "end": str(end), "windows": list(bh_windows(symbol)),
-                  "costs": list(COSTS), "blobs": snap.harness_blobs(), "env": snap.env, "data": data, "holes": hid}
+                  "costs": list(COSTS), "blobs": snap.harness_blobs(), "env": snap.env, "data": data, "holes": hid,
+                  "store": store}
         log(f"  {job} {symbol}: served to {S.utc(mk.end_s)} ({time.time() - t0:.0f} s; data sha1 "
             f"{data['data_sha1'][:12]}); " + ", ".join(f"{k} {len(plan[k][3])}/{len(plan[k][0])}" for k in here)
             + " rows to compute")
         if not _market_ok(mpath, mstamp):
-            if loader is None and spans is None:
-                spans = store_spans()
+            old = _market_stamp(mpath)
+            if isinstance(old, dict) and old.get("store") and old["store"] != _jsonable(store):
+                log(f"  note: {job} {symbol}: the store's span differs from the one its last run recorded (its "
+                    "metadata; no tick is printed, 3.4): run_info.csv records the new one, and no row is recomputed "
+                    "for it")
             info = {**data, "end": str(end), "holes": holes_source if h is not None else "not given",
                     "holes_sha1": hid, "holes_n": "" if h is None else int(len(h)),
-                    **(spans or {}).get(symbol, {"store_first_tick": "", "store_last_tick": ""})}
-            write_text(json.dumps({"stamp": _jsonable(mstamp), "info": _jsonable(info),
-                                   "bh": _jsonable(bh_rows(mk, bh_windows(symbol)))}, sort_keys=True), mpath)
+                    **(store or {"store_first_tick": "", "store_last_tick": ""})}
+            with withheld(real, f"{job} {symbol}: buy-and-hold (7.7)"):
+                bh = bh_rows(mk, bh_windows(symbol))
+            write_text(json.dumps({"stamp": _jsonable(mstamp), "info": _jsonable(info), "bh": _jsonable(bh)},
+                                  sort_keys=True), mpath)
         if not any(p[3] for p in plan.values()):
             del mk
             gc.collect()
@@ -1129,10 +1234,11 @@ def run_job(study_dir: Path, job: str, pairs: Sequence[Tuple[str, M.Variant]], m
             if not todo:
                 continue
             snap.check(f" (before {symbol} {key})")
-            _warm(ctx, modules[key], [vs[i] for i in todo])
+            with withheld(real, f"{job} {symbol} {key}: the arrays built before the fork (warm)"):
+                _warm(ctx, modules[key], [vs[i] for i in todo])
             err: Optional[BaseException] = None
             try:
-                D2._pool(_Work(job, key, modules[key], ctx, vs, paths, stamps, compute, h), todo, workers, log)
+                D2._pool(_Work(job, key, modules[key], ctx, vs, paths, stamps, compute, h, real), todo, workers, log)
             except BaseException as e:  # noqa: BLE001 - re-raised below, after the code check
                 err = e
             try:
@@ -1369,26 +1475,33 @@ IDENTITY_COLS = ("m1_bars", "first_m1", "last_m1", "served_until") + DATA_COLS +
 
 
 def data_check(study_dir: Optional[Path] = None, symbols: Optional[Sequence[str]] = None, loader=None,
-               holes: Optional[Mapping[str, object]] = None, log=print) -> List[str]:
+               holes: Optional[Mapping[str, object]] = None, log=print,
+               klines: Optional[Dict[str, List[Tuple[str, str]]]] = None) -> List[str]:
     """
     PREREG 7.5 item 3 at ``freeze``: each symbol's market loaded again as ``run`` loaded it (to 2026-11-13, by
     ``load3`` unless ``loader``), with the holes ``run`` would read now, against the data identity run_info.csv records
     (``IDENTITY_COLS``). Returns the differences, by column name only (none: an empty list): a value of the span or
     count would describe bars outside ``dv``, which nothing prints before both freezes (3.4). ``symbols`` default:
-    those of run_info.csv.
+    those of run_info.csv. ``klines`` (a dict, filled here when given): BTC's Binance 1h kline files with their
+    published sha256, the shim's ``kline_files3`` of the BTC market loaded again (the list FINALISTS.md records).
+    On the store's markets (no loader given) an exception while a market is loaded or identified is withheld.
     """
     study_dir = Path(S.STUDY_DIR if study_dir is None else study_dir)
     info = read_run_info(study_dir)
     hz, _source = holes_for(study_dir, holes)
     loader_fn = loader or _load_default
+    real = loader is None
     out = []
     for s in (list(dict.fromkeys(info.symbol)) if symbols is None else symbols):
         rec = info[info.symbol == s]
         if not len(rec) or any(c not in rec.columns for c in IDENTITY_COLS):
             out.append(f"{s}: run_info.csv records no data identity")
             continue
-        mk = loader_fn(s, RUN_END)
-        now = {**data_identity(mk, real=loader is None), "holes_sha1": holes_id(_holes_served(hz, mk))}
+        with withheld(real, f"data_check {s}: the market loaded again"):
+            mk = loader_fn(s, RUN_END)
+            now = {**data_identity(mk, real=real), "holes_sha1": holes_id(_holes_served(hz, mk))}
+            if klines is not None and s == BTC and getattr(mk, "klines", None):
+                klines[s] = [(str(n), str(t)) for n, t in S.kline_files3(mk)]
         del mk
         gc.collect()
         bad = [c for c in IDENTITY_COLS if str(rec[c].iloc[0]) != str(now[c])]
@@ -1415,14 +1528,20 @@ def cut_ends(symbol: str, windows: Sequence[str] = FREEZE_CUT_WINDOWS) -> Dict[s
 
 
 def recompute(key: str, module, v: M.Variant, ctx: S.Context3, windows: Sequence[str],
-              holes: Optional[np.ndarray] = None) -> pd.DataFrame:
-    """One row over ``windows`` on the market of ``ctx``, as results_run.csv's rows (``_row_of``)."""
-    ex = module.build(v, ctx)
+              holes: Optional[np.ndarray] = None, real: bool = False) -> pd.DataFrame:
+    """One row over ``windows`` on the market of ``ctx``, as results_run.csv's rows (``_row_of``). On the store's
+    markets (``real``) an exception of the build or the scoring is withheld (``withheld``: the row, its type and its
+    code sites)."""
+    what = f"{v.id} on {', '.join(windows)} (a market cut at the window's end)"
+    with withheld(real, what):
+        ex = module.build(v, ctx)
     if not isinstance(ex, C.SignalExec):
         raise TypeError(f"{key}.build({v.id}) returned {type(ex).__name__}, not a tradeiq3_rules_common.SignalExec")
-    res = S.run_variant3(ctx, v, ex, windows=tuple(windows), costs=COSTS, trades_windows=(),
-                         inputs=C.score_inputs(ex, holes=holes))
-    return pd.DataFrame([_row_of(key, r, D2.exec_shape(ex)) for r in res.rows])
+    with withheld(real, what):
+        res = S.run_variant3(ctx, v, ex, windows=tuple(windows), costs=COSTS, trades_windows=(),
+                             inputs=C.score_inputs(ex, holes=holes))
+        rows = [_row_of(key, r, D2.exec_shape(ex)) for r in res.rows]
+    return pd.DataFrame(rows)
 
 
 def cut_check(study_dir: Optional[Path], vids: Sequence[str], modules: Optional[Mapping[str, object]] = None,
@@ -1434,7 +1553,8 @@ def cut_check(study_dir: Optional[Path], vids: Sequence[str], modules: Optional[
     give results_run.csv's text in every column. A rule that reads bars after its decisions (a whole-sample statistic,
     a peek of several bars) changes such a row; a causal rule cannot; a peek of one bar cannot show (the decision at a
     window's last bar fills after the window), which is the rule modules' own truncation test's to catch. Returns one
-    row per (vid, window): the cut, whether the text is the same, and the columns that differ.
+    row per (vid, window): the cut, whether the text is the same, and the columns that differ. On the store's markets
+    (no loader given) an exception while a cut market is loaded or a row recomputed is withheld (``withheld``).
     """
     study_dir = Path(S.STUDY_DIR if study_dir is None else study_dir)
     modules = find_modules() if modules is None else dict(modules)
@@ -1449,21 +1569,23 @@ def cut_check(study_dir: Optional[Path], vids: Sequence[str], modules: Optional[
     ref = ref.set_index(["vid", "window"])
     hz, _source = holes_for(study_dir, holes)
     loader_fn = loader or _load_default
+    real = loader is None
     out = []
     for symbol in GRID_SYMBOLS:
         mine = [x for x in vids if vm[x][1].symbol == symbol]
         if not mine:
             continue
         for end, ws in cut_ends(symbol, windows).items():
-            mk = loader_fn(symbol, end)
+            with withheld(real, f"cut_check {symbol}: the market cut at {end}"):
+                mk = loader_fn(symbol, end)
             if not isinstance(mk, S.TMarket3) or mk.symbol != symbol:
                 raise TypeError(f"the loader gave {mk!r} for {symbol}")
             ctx = S.Context3(mk)
             h = _holes_served(hz, mk)
             for vid in mine:
                 key, v = vm[vid]
-                again = D2._as_str_frame(recompute(key, modules[key], v, ctx, ws, h), cols).set_index("window",
-                                                                                                    drop=False)
+                again = D2._as_str_frame(recompute(key, modules[key], v, ctx, ws, h, real=real),
+                                         cols).set_index("window", drop=False)
                 for w in ws:
                     if (vid, w) not in ref.index:
                         raise AssertionError(f"{RESULTS_FILE} has no row {vid} {w}: run `run` first")

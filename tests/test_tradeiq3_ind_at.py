@@ -57,6 +57,13 @@ raise on an na after a series' first value), port B follows Pine's na rules bar 
 
 Line numbers L are those of the plain-text copy of the owner's script (``textutil -convert txt -stdout "AlphaTrend
 Indicator.rtf"``, L1-L56; third-party code, cited, never copied).
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_at.py
 """
 
 from __future__ import annotations
@@ -65,6 +72,7 @@ import functools
 import inspect
 import itertools
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -861,6 +869,9 @@ def dv_counts(r, b) -> tuple:
             tuple(int((lab & (yr == y)).sum()) for y in range(2021, 2027)))
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """Per symbol, the 1H / 4H / 1D bars from the data start to 2026-11-13 00:00 UTC (exclusive), through the shim:
@@ -869,6 +880,8 @@ def real():
     (``Context3.volume(tf)``, PREREG 2.3). The M1 bars are released at once (one symbol's in memory at a time).
     ``run(symbol, tf, variant, port, **kw)`` runs a port on them (variant "mfi": gold's tick / BTC's Binance volume,
     "tick", "rsi": the RSI switch); the runs with the script's readings are cached."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     cache, outs = {}, {}
 
     def get(symbol):

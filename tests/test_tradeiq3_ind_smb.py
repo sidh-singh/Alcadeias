@@ -28,11 +28,12 @@ it is outside the shared contract, and its default is the script.
    readings; every combination of the readings; every series of 0 to 4L + 5 bars; bars that are not valid (a close
    outside the bar, a high below the low: the "cannot happen" branches); prices through zero with signed zeros, and
    magnitudes beyond any chart; open and volume (NaN included) never read.
-3. Real bars: the reconciliation of record (PREREG 3.3 and 5.6; skipped when the tick store is absent; run them
-   through the study's heavy-run wrapper). The bars are the shim's: ``tradeiq3_market.load3(symbol)`` and
-   ``Context3(mk).bars(tf)``, from each market's data start (``DATA_START``, its store's first month: PREREG 2.1 and
-   5.6) to 2026-11-13 00:00 UTC, and nothing after it. The series are XAUUSDm and BTCUSDm 1H / 4H / 1D and the claim
-   markets EURUSDm, GBPUSDm, USDJPYm and USTECm 4H (PREREG 5.6, 6.11): ten in all. Asserted:
+3. Real bars: the reconciliation of record (PREREG 3.3 and 5.6; opt-in, TRADEIQ3_REAL_PORTS=1 through heavy.sh,
+   below; skipped otherwise and when the tick store is absent). The bars are the shim's:
+   ``tradeiq3_market.load3(symbol, end="2026-11-13")`` and ``Context3(mk).bars(tf)``, from each market's data
+   start (``DATA_START``, its store's first month: PREREG 2.1 and 5.6) to 2026-11-13 00:00 UTC, and nothing after
+   it. The series are XAUUSDm and BTCUSDm 1H / 4H / 1D and the claim markets EURUSDm, GBPUSDm, USDJPYm and
+   USTECm 4H (PREREG 5.6, 6.11): ten in all. Asserted:
    - every key identical on all ten series with the defaults, with each reading alone, with 'Wicks', ``choch=False``,
      four combinations and two other swing sizes; ``v`` never read (the tick volume, none, and the volume
      ``Context3.volume`` serves: BTC's Binance volume from the klines ``load3`` set on the market, PREREG 2.3);
@@ -57,6 +58,13 @@ it is outside the shared contract, and its default is the script.
 
 Line numbers L.. are those of the plain-text copy of the owner's script (``textutil -convert txt -stdout "AlgoAlpha
 Smart Money Breakout Indicator.rtf"``; third-party code, cited, never copied).
+
+Real bars are opt-in (PREREG 3.6, the agents' lock for memory-heavy jobs): without TRADEIQ3_REAL_PORTS=1
+every real-bar test skips in the ``real`` fixture, before the store is touched. The reconciliation of record,
+or any rerun of it, goes through heavy.sh:
+
+    zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PORTS=1 \\
+        python3 -m pytest -q tests/test_tradeiq3_ind_smb.py
 """
 
 from __future__ import annotations
@@ -65,6 +73,7 @@ import contextlib
 import inspect
 import itertools
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -768,7 +777,7 @@ def real_bars(symbol: str) -> NS:
         mp.delenv("ALCADEIAS_STORE_DIR", raising=False)          # the repository's own store, as the shim's tests do
         with on_real(symbol, "load3"):
             try:
-                mk = T3.load3(symbol)
+                mk = T3.load3(symbol, end=END)                    # written out (3.3)
             except FileNotFoundError:                           # no store (or no kline files) on this machine
                 mk = None
     if mk is None:
@@ -794,11 +803,16 @@ def real_bars(symbol: str) -> NS:
     return data
 
 
+REAL_ENV = "TRADEIQ3_REAL_PORTS"       # the opt-in of the real-bar tests (run through heavy.sh, PREREG 3.6)
+
+
 @pytest.fixture(scope="module")
 def real():
     """``real_bars`` per market, computed once. ``run(symbol, tf, port, **kw)`` gives a port's outputs on the tick
     volume (the script reads no volume). Port A's are cached (several tests read them); port B's with the defaults
     only, since each of its other runs is read once."""
+    if os.environ.get(REAL_ENV) != "1":
+        pytest.skip(f"real bars: opt-in; run through heavy.sh with {REAL_ENV}=1 (the agents' memory lock, PREREG 3.6)")
     cache, outs = {}, {}
 
     def get(symbol):

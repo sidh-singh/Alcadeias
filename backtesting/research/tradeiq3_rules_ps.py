@@ -182,7 +182,13 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
     transfer market's tick volume (2.3).
 11. THE DERIVED SERIES' KEYS are "PS labels (<rule>)" (reading 11 of ``tradeiq3_rules_common``), registered with
     "PS labels"' W, merge flag and zero-volume rule on the timeframes of their rows only. Their merge-check outputs are
-    ``buy`` and ``sell``; only "PS labels" carries SNP-M's triggers (only SNP-M reads them).
+    ``buy`` and ``sell``; only "PS labels" carries SNP-M's triggers (only SNP-M reads them). Every label series also
+    gives ``valid``, F's flag for DATA.md part 2 (2.4: "Each series' first valid bar F on the real bars"; the data
+    module's reading 7 reads it and leaves it out of the merge check): the port's ``ready`` (L222: the script's own
+    warm-up, 55 x 3 bars on 1H and 89 x 3 on 4H and 1D, with its ATR, RSI, ADX, volume and VWAP ready) under the
+    series' inputs, the first bar on which a label can print. SNP-X's is True from bar 1 (a cross needs the previous
+    bar; its EMAs exist from bar 0). SNP-2020's start date gates its labels, not its warm-up, so its flag is its
+    port's ``ready`` too.
 12. ROWS THAT EQUAL OTHERS. By the porting notes (``porting/ps.md`` section 8): SNP-AA's 4H and 1D rows give the same
     labels as SNP's (on Swing, "A+ and A" asks for 5 of 7 factors on 4H and 4 of 6 on 1D, as the preset's minimum
     score already does), and SNP-2020 equals SNP 4H on every selection window (no label differs on ``dv``). The rows
@@ -217,12 +223,15 @@ The claims (8.2, 8.3, 8.4; the extras the driver looks up by name)
   on USTECm; 40 the R of V(PS)'s long and short trades and ``loss_streak``; 41 ``pf_r`` of K(PS) and V(PS).
 
 Claims reading (proposed for DEVIATIONS.md):
-C1. Claim 42's episode (8.3): a long of V(PS) on gold whose decision bar (the signal bar) opens on a Friday of
-    October 2026 (UTC; a 4H bar never spans midnight, so the bar closing at Friday 00:00 is Thursday's), whose exit is a
-    stop ("stop" or "gap stop") filled inside the study's 1D bar of the following Monday (2.2: gold's Sunday stub
-    belongs to Monday's 1D bar, so a gap stop at Sunday's reopen counts). The episode holds when one such long exists;
-    the number of Friday longs of the month is reported. A window that does not reach into October 2026 cannot test
-    it; ``cw`` ends on 2026-11-01, so a long of Friday 30 October is closed by the window's end, not by a stop.
+C1. Claim 42's episode (8.3): a long of V(PS) on gold whose entry decision, the decision bar's close (8.3: "'Entry
+    decision' is the signal bar's close"; the bar's nominal end, ``tc``), lies in [Friday 00:00, Saturday 00:00) UTC on
+    a Friday of October 2026, read half-open as the ST, PPST, PMAX and SMB modules read 8.3's dates. So the 4H bar
+    opening on Thursday 20:00 (closing Friday 00:00) counts, and the one opening on Friday 20:00 does not: it closes on
+    Saturday 00:00 and on gold fills at Sunday's reopen, a Saturday decision. Its exit is a stop ("stop" or "gap stop")
+    filled inside the study's 1D bar of the following Monday (2.2: gold's Sunday stub belongs to Monday's 1D bar, so a
+    gap stop at Sunday's reopen counts). The episode holds when one such long exists; the number of Friday longs of the
+    month is reported. A window that does not reach into October 2026 cannot test it; ``cw`` ends on 2026-11-01, so a
+    long of Friday 30 October is closed by the window's end, not by a stop.
 """
 
 from __future__ import annotations
@@ -280,9 +289,10 @@ SETTINGS: Dict[str, Mapping[str, object]] = {
 # the timeframes a derived series is read on: those of its rows (6.4)
 _DERIVED_TFS: Dict[str, Tuple[str, ...]] = {"SNP-A": C.TFS, "SNP-AA": C.TFS, "SNP-V1": ("4H",), "SNP-2020": ("4H",),
                                             "SNP-NY": ("4H",)}
-# what the rule layer reads of the port (the rest of its 105 keys stays in the port)
+# what the rule layer reads of the port (the rest of its 105 keys stays in the port); ``ready`` (L222, the gate's
+# warm-up) only as the label series' F flag ``valid`` (reading 11)
 KEEP = ("signal", "signal_reentry", "bull_cross", "bear_cross", "atr", "trade_initial_stop", "trade_tp1",
-        "trade_tp2", "trade_tp3", "trade_grade")
+        "trade_tp2", "trade_tp3", "trade_grade", "ready")
 STEP_KEYS = ("tighten_long", "tighten_short", "tighten_be", "tp1_long", "tp1_short", "tp2_long", "tp2_short")
 NAN = math.nan
 
@@ -647,29 +657,34 @@ def describe(variant: M.Variant) -> str:
 def labels_compute(o, h, l, c, v, t, *, tc, tf, tick, **_) -> Dict[str, np.ndarray]:
     """"PS labels" (3.5): the discrete values the merge check compares on one chart's bars: the labels (``buy``,
     ``sell``) and SNP-M's TP1 / TP2 triggers (``step_stops``). The plan's levels carry a Wilder ATR and are left
-    out (3.5 Part 2)."""
+    out (3.5 Part 2). ``valid`` is F's flag (reading 11): the port's ``ready`` (L222), which the merge check leaves
+    out."""
     out = run_port(o, h, l, c, v, t, tc=tc, tf=tf, tick=tick, key=LABELS)
     buy, sell = label_events(out)
     st = step_stops(out["signal"], out["trade_initial_stop"], out["trade_tp1"], out["trade_tp2"], h, l, tick)
     return {"buy": np.array(buy), "sell": np.array(sell),
-            **{k: np.array(st[k]) for k in ("tp1_long", "tp1_short", "tp2_long", "tp2_short")}}
+            **{k: np.array(st[k]) for k in ("tp1_long", "tp1_short", "tp2_long", "tp2_short")},
+            "valid": np.array(out["ready"], bool)}
 
 
 def derived_compute(rule: str):
-    """The compute of a rule's derived label series (``SERIES[rule]``): its labels, ``buy`` and ``sell``."""
+    """The compute of a rule's derived label series (``SERIES[rule]``): its labels, ``buy`` and ``sell``, and F's flag
+    ``valid``, the port's ``ready`` under the series' inputs (reading 11)."""
     key = SERIES[rule]
 
     def compute(o, h, l, c, v, t, *, tc, tf, tick, **_) -> Dict[str, np.ndarray]:
-        buy, sell = label_events(run_port(o, h, l, c, v, t, tc=tc, tf=tf, tick=tick, key=key))
-        return {"buy": np.array(buy), "sell": np.array(sell)}
+        out = run_port(o, h, l, c, v, t, tc=tc, tf=tf, tick=tick, key=key)
+        buy, sell = label_events(out)
+        return {"buy": np.array(buy), "sell": np.array(sell), "valid": np.array(out["ready"], bool)}
     compute.__name__ = f"compute_{rule.replace('-', '_').lower()}"
     return compute
 
 
 def snp_x_compute(o, h, l, c, v, t, *, tc, tf, tick, **_) -> Dict[str, np.ndarray]:
-    """"SNP-X" (3.5): its crosses (``buy``, ``sell``), computed with no volume (reading 3)."""
+    """"SNP-X" (3.5): its crosses (``buy``, ``sell``), computed with no volume (reading 3), and F's flag ``valid``
+    (reading 11): a cross needs the previous bar, so from bar 1 (the EMAs exist from bar 0, their first-value seed)."""
     buy, sell = snp_x_events(run_port(o, h, l, c, None, t, tc=tc, tf=tf, tick=tick, key=SNP_X))
-    return {"buy": np.array(buy), "sell": np.array(sell)}
+    return {"buy": np.array(buy), "sell": np.array(sell), "valid": np.arange(len(np.asarray(c))) >= 1}
 
 
 DERIVED_HOW: Dict[str, str] = {"SNP-A": "the grade filter A+ Only", "SNP-AA": "the grade filter A+ and A",
@@ -730,15 +745,17 @@ def _claim_row(claim: int, part: str, symbol: str, window: str, rows: str, test:
 def episode42(trades: pd.DataFrame, bars, days) -> Dict[str, object]:
     """
     Claim 42's episode (8.3; reading C1) among V(PS)'s trades on gold (the harness's trades: ``side``, ``bar`` the
-    decision bar, ``reason``, ``exit_time``), its 4H ``bars`` and the market's 1D bars ``days``: the longs whose
-    decision bar opens on a Friday of October 2026 (UTC) (``candidates``), and whether one of them ends at its stop
-    ("stop" or "gap stop") inside the 1D bar of the following Monday (``holds``; ``trade``: the first such trade's
-    position among the trades, else None).
+    decision bar, ``reason``, ``exit_time``), its 4H ``bars`` and the market's 1D bars ``days``: the longs whose entry
+    decision, the decision bar's close (8.3: "'Entry decision' is the signal bar's close"), lies on a Friday of October
+    2026 (UTC), in [Friday 00:00, Saturday 00:00) (``candidates``), and whether one of them ends at its stop ("stop" or
+    "gap stop") inside the 1D bar of the following Monday (``holds``; ``trade``: the first such trade's position among
+    the trades, else None). So the 4H bar opening on Thursday 20:00 (closing Friday 00:00) is a Friday decision, and
+    the one opening on Friday 20:00 (closing Saturday 00:00, filled at gold's Sunday reopen) is not.
     """
     out: Dict[str, object] = {"candidates": 0, "holds": False, "trade": None}
     if len(trades) == 0:
         return out
-    bt = np.asarray(bars.t, np.int64)
+    bt = np.asarray(bars.tc, np.int64)                         # the decision bar's close (8.3), the bar's nominal end
     dt_, dtc = np.asarray(days.t, np.int64), np.asarray(days.tc, np.int64)
     sp = EPISODE42
     for i, (side, bar, why, xt) in enumerate(zip(trades["side"].to_numpy(np.int64),
@@ -746,13 +763,13 @@ def episode42(trades: pd.DataFrame, bars, days) -> Dict[str, object]:
                                                  trades["exit_time"])):
         if side != sp["side"] or not 0 <= bar < len(bt):
             continue
-        t_open = pd.Timestamp(int(bt[bar]), unit="s", tz="UTC")
-        if t_open.strftime("%Y-%m") != sp["month"] or t_open.dayofweek != sp["weekday"]:
+        t_dec = pd.Timestamp(int(bt[bar]), unit="s", tz="UTC")
+        if t_dec.strftime("%Y-%m") != sp["month"] or t_dec.dayofweek != sp["weekday"]:
             continue
         out["candidates"] = int(out["candidates"]) + 1
         if why not in _STOPS:
             continue
-        monday_close = int((t_open.normalize() + pd.Timedelta(days=4)).timestamp())      # Tuesday 00:00 UTC
+        monday_close = int((t_dec.normalize() + pd.Timedelta(days=4)).timestamp())       # Tuesday 00:00 UTC
         j = int(np.searchsorted(dtc, monday_close, side="left"))
         x = int(pd.Timestamp(xt).timestamp())
         if j < len(dtc) and dtc[j] == monday_close and dt_[j] <= x < dtc[j] and out["trade"] is None:

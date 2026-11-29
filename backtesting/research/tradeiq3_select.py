@@ -42,13 +42,15 @@ TradeIQ video 3 (the Supertrend family) on gold and BTC (study 4): the driver, s
   (``tradeiq3.cut_check``; ``freeze_checks.csv``). Any difference refuses the freeze.
 * 7.5 item 3 (code identity): the git blob ids of every file a result depends on, the shim's allow-list with the
   blobs of the files its names live in, Python, numpy, pandas and numba, and the data identity (the store spans and
-  the Binance files' sha256), against ``run_info.csv`` (``tradeiq3.stale_code``, ``tradeiq3.data_check``,
-  ``store_span_changes``). Any difference refuses the freeze. The drivers' blobs are recorded, not required.
+  the Binance files' sha256: BTC's 1h kline files of the BTC market ``tradeiq3.data_check`` loads again), against
+  ``run_info.csv`` (``tradeiq3.stale_code``, ``tradeiq3.data_check``, ``store_span_changes``, ``kline_problems``).
+  Any difference refuses the freeze. The drivers' blobs are recorded, not required.
 * 7.5 item 4: ``FINALISTS.md`` (every champion and finalist, its exact rule in words and its id) and, last,
   ``FINALISTS.md.sha256``, written once; nothing sealed is computed here.
 * 3.3, 3.4: ``select`` refuses once this study's FINALISTS.md (or ABANDONED.md) exists; nothing written or printed
   here says anything about bars outside dv (no first M1 bar or M1 count in CANDIDATES.md, no decision of a bar that
-  closes at or before 2021-01-01).
+  closes at or before 2021-01-01); on the store's markets an exception of the re-derivation's markets and Execs, and
+  of freeze's data and cut checks, is reported by its type and code sites only (``tradeiq3.withheld``).
 
 Outputs (the study folder)
 --------------------------
@@ -69,7 +71,8 @@ FINALISTS.md's ```text blocks (``parse_frozen``)
     info-blob <file> <git blob id>                                     the drivers (recorded, not required)
     allow <module.name> <file> <git blob id>                           the shim's allow-list (3.3, 4.1)
     data <symbol> <column> <value>                                     run_info.csv's data identity ('(none)': empty)
-    kline <file> <sha256>                                              BTC's Binance 1h files (their .CHECKSUM)
+    kline <file> <sha256>                                              BTC's Binance 1h files (their .CHECKSUM), of
+                                                                       the BTC market freeze's data check loads
 
 How the plan is read where it is silent (``READINGS``; logged in DEVIATIONS.md before the result they could move)
 -------------------------------------------------------------------------------------------------------------------
@@ -109,7 +112,7 @@ __all__ = [
     "REDERIVATION_MD", "RD_DIR", "RD_FILES", "READINGS", "RULE_TEXT", "SelectError", "FreezeError", "Selection",
     "Frozen", "statuses", "duplicates", "qualification", "rank_order", "roles_of", "champions_table",
     "selection", "candidates_md", "rederivation_inputs", "read_manifest", "finalists_md", "parse_frozen",
-    "read_frozen", "shim_allow_list", "select", "freeze", "main",
+    "read_frozen", "shim_allow_list", "kline_problems", "select", "freeze", "main",
 ]
 
 GOLD, BTC = S.GOLD, S.BTC
@@ -212,13 +215,22 @@ READINGS = (
     "data identity (7.5 item 3): tradeiq3.data_check (every market of run_info.csv loaded again as run loaded it, its "
     "identity columns and the holes against run_info.csv) and the store's spans (store_first_tick, store_last_tick, "
     "the store's metadata) where run recorded them: a store refreshed since run refuses the freeze ('any of them "
-    "differ'), and the message names no tick; FINALISTS.md records run_info.csv's identity columns per "
-    "symbol (binance_sha1 is the sha1 of the market's 1h kline files with their published sha256, "
-    "tradeiq3_market.kline_files3's list) and, from the re-derivation's manifest, that list itself, BTC's 1h kline "
-    "files with their sha256, when BTC has a would-be champion",
+    "differ'), and the message names no tick; running run again records the new spans (they stamp run's _market "
+    "part, no row) and clears it. FINALISTS.md records run_info.csv's identity columns per symbol and, whether or not "
+    "BTC has a would-be champion, BTC's 1h kline files with their published sha256 (its kline lines): "
+    "tradeiq3_market.kline_files3 of the BTC market data_check loads again. freeze refuses when the sha1 of that list "
+    "(tradeiq3.kline_sha1, binance_identity's hash) is not run_info.csv's binance_sha1 where run recorded one, when "
+    "the re-derivation's manifest lists other files (BTC with a would-be champion), and, on the store's markets, when "
+    "the list is empty",
     "select warns, and CANDIDATES.md says so, when the code or the versions differ from run_info.csv; freeze refuses",
     "CANDIDATES.md prints d, v and dv figures and the status words only: no first M1 bar, no M1 count, no reason of a "
     "row's examinability (those are DATA.md's, 3.4)",
+    "an exception on the store's markets (no loader given; 3.4): select's re-derivation (each market loaded again and "
+    "identified, each would-be champion's Exec and its decision tables) and freeze's data and cut checks report it by "
+    "what was being done, its type and its code sites only (tradeiq3.withheld: WithheldError, from None), never its "
+    "message, which could name a bar outside dv; the guard's errors pass unchanged; an exception reading the store's "
+    "metadata (its spans, whose ticks lie past 2026-11-13) is withheld whatever the loader, since that metadata is "
+    "always the store's; a per-bar array of the wrong length is refused without its shape or the bar count",
 )
 
 # (qualification.csv's column, window, results_run.csv's column): what the rules read and what is reported beside
@@ -879,13 +891,20 @@ def _exec_times(mk, bars, idx: np.ndarray) -> List[str]:
     return [_iso(mk.t[j]) if 0 <= j < len(mk.t) else "" for j in ex_]
 
 
-def _per_bar(x, n: int, kind: str) -> Optional[np.ndarray]:
+def _per_bar(x, n: int, kind: str, name: str) -> Optional[np.ndarray]:
+    """The Exec's per-bar array ``name`` as bools (``kind`` 'b') or floats; refused, without its shape or the bar count
+    (a count from the data start, 3.4), when it is not one value per bar."""
     if x is None:
         return None
     a = np.asarray(x)
     if a.shape != (n,):
-        raise SelectError(f"a per-bar array of shape {a.shape}, the bars {n}")
+        raise SelectError(f"the Exec's {name} is not one value per bar of its timeframe")
     return a.astype(bool) if kind == "b" else a.astype(np.float64)
+
+
+# the Exec's per-bar arrays the decisions export (decisions_bars.csv.gz's columns), each with its kind
+PER_BAR = (("buy", "b"), ("sell", "b"), ("exit_long", "b"), ("exit_short", "b"), ("tighten_long", "f"),
+           ("tighten_short", "f"), ("tighten_be", "b"), ("wrong_side_long", "b"), ("wrong_side_short", "b"))
 
 
 def _legs_info(ex, keep: np.ndarray) -> Tuple[List[dict], Dict[str, np.ndarray]]:
@@ -940,11 +959,7 @@ def decisions_of(vid: str, ex, mk, bars, start_s: int) -> Tuple[pd.DataFrame, pd
     legs, cols = _legs_info(ex, keep)
     for k, v in cols.items():
         ent[k] = v
-    arr = {"buy": _per_bar(ex.buy, n, "b"), "sell": _per_bar(ex.sell, n, "b"),
-           "exit_long": _per_bar(ex.exit_long, n, "b"), "exit_short": _per_bar(ex.exit_short, n, "b"),
-           "tighten_long": _per_bar(ex.tighten_long, n, "f"), "tighten_short": _per_bar(ex.tighten_short, n, "f"),
-           "tighten_be": _per_bar(ex.tighten_be, n, "b"), "wrong_side_long": _per_bar(ex.wrong_side_long, n, "b"),
-           "wrong_side_short": _per_bar(ex.wrong_side_short, n, "b")}
+    arr = {k: _per_bar(getattr(ex, k), n, kind, k) for k, kind in PER_BAR}
     dropped = np.full(n, "", dtype=object)
     for why, bb in (ex.dropped or {}).items():
         dropped[np.asarray(bb, np.int64)] = str(why)
@@ -1015,38 +1030,43 @@ def rederivation_inputs(study_dir: Path, sel: Selection, modules: Mapping[str, o
     ``run`` loaded it (``loader(symbol, '2026-11-13')``, by default ``tradeiq3_market.load3``; its data identity must
     be run_info.csv's), each would-be champion's Exec (``module.build``) flattened (``decisions_of``), and their trades,
     scores, quarters and weeks on d, v and dv copied from run's files; MANIFEST.json and README.md. Returns the
-    manifest.
+    manifest. On the store's markets (no loader given) an exception while a market is loaded or identified, or a
+    would-be champion's Exec is built or flattened, is withheld (``tradeiq3.withheld``: what, its type and its code
+    sites).
     """
     study_dir = Path(study_dir)
     out_dir = study_dir / RD_DIR
     roles = sel.roles
     vm = sel.vmap
     loader_fn = loader or D._load_default
+    real = loader is None
     ents, bars_, champs, markets = [], [], [], {}
     for s in SYMBOLS:
         mine = [(role, vid) for role, vid in roles if vm[vid][1].symbol == s]
         if not mine:
             continue
-        mk = loader_fn(s, D.RUN_END)
+        with D.withheld(real, f"select {s}: the market loaded again"):
+            mk = loader_fn(s, D.RUN_END)
         if not isinstance(mk, S.TMarket3) or mk.symbol != s:
             raise TypeError(f"the loader gave {mk!r} for {s} (a tradeiq3_market.TMarket3 is needed)")
-        ident = D.data_identity(mk, real=loader is None)
+        with D.withheld(real, f"select {s}: the market's identity"):
+            ident = D.data_identity(mk, real=real)
+            klines = [list(x) for x in S.kline_files3(mk)] if s == BTC and getattr(mk, "klines", None) else []
         moved = [c for c in _identity_cols() if _info_of(info, s, c) != str(ident.get(c, ""))]
         if moved:
             raise SelectError(f"{s}: {', '.join(moved)} differ from run_info.csv: the data served now are not the "
                               "data run was computed on; run `run` again (PREREG 7.5 item 3)")
         ctx = S.Context3(mk)
         spec = S.CONTRACTS[s]
-        klines = [list(x) for x in S.kline_files3(mk)] if s == BTC and getattr(mk, "klines", None) else []
         markets[s] = {"contract_size": float(spec.contract_size), "digits": int(spec.digits), "k": float(mk.k),
                       "tick": float(mk.tick), "data": {c: str(ident.get(c, "")) for c in MANIFEST_DATA_COLS},
                       "klines": klines,
                       "windows": {w: list(S.window_span3(w, s)) for w in SELECTION_WINDOWS}}
         for role, vid in mine:
             key, v = vm[vid]
-            ex = modules[key].build(v, ctx)
-            bars = ctx.bars(v.tf)
-            e, b, legs = decisions_of(vid, ex, mk, bars, S.s_of(EXPORT_FROM))
+            with D.withheld(real, f"{vid} (its decisions for the re-derivation)"):
+                ex = modules[key].build(v, ctx)
+                e, b, legs = decisions_of(vid, ex, mk, ctx.bars(v.tf), S.s_of(EXPORT_FROM))
             ents.append(e)
             bars_.append(b)
             p = dict(v.params)
@@ -1275,6 +1295,9 @@ def finalists_md(sel: Selection, info: pd.DataFrame, modules: Mapping[str, objec
     for s in _symbols_in(info, D.GRID_SYMBOLS):
         out += [f"data {s} {c} {_none(_info_of(info, s, c))}" for c in DATA_ID_COLS]
     out += [f"kline {n} {sha}" for n, sha in klines] + ["```", ""]
+    if not frozen and not klines and BTC in _symbols_in(info, D.GRID_SYMBOLS):
+        out += ["This draft holds no `kline` line: `freeze` writes BTC's Binance 1h kline files with their sha256 (7.5 "
+                "item 3), from the BTC market its data check loads again.", ""]
     return "\n".join(out)
 
 
@@ -1379,6 +1402,28 @@ def _klines_of(manifest: Optional[dict]) -> List[Tuple[str, str]]:
     return [(str(n), str(sha)) for n, sha in manifest.get("markets", {}).get(BTC, {}).get("klines", [])]
 
 
+def kline_problems(info: pd.DataFrame, manifest: Optional[dict], klines: Sequence[Tuple[str, str]], real: bool
+                   ) -> List[str]:
+    """
+    7.5 item 3's Binance files, FINALISTS.md's kline lines: ``klines``, the shim's ``kline_files3`` of the BTC market
+    ``tradeiq3.data_check`` loaded again, whether or not BTC has a would-be champion. Where they are not what run and
+    select recorded (none: an empty list): on the store's markets (``real``) the list must not be empty; its sha1
+    (``tradeiq3.kline_sha1``, binance_identity's hash) must be run_info.csv's binance_sha1 where run recorded one; and
+    the re-derivation's manifest, when it lists BTC's files (BTC has a would-be champion), must list the same.
+    """
+    out = []
+    got = [(str(n), str(t)) for n, t in klines]
+    if real and not got:
+        out.append("the BTC market loaded again lists no Binance 1h kline file")
+    rec = _info_of(info, BTC, "binance_sha1")
+    if rec and D.kline_sha1(got) != rec:
+        out.append("the sha1 of the BTC market's Binance 1h kline files is not run_info.csv's binance_sha1")
+    man = _klines_of(manifest)
+    if man and man != got:
+        out.append(f"{RD_DIR}/{RD_FILES['manifest']} lists other BTC kline files than the BTC market loaded again")
+    return out
+
+
 # ───────────────────────────── the commands ─────────────────────────────
 
 def _warn_stale(stale: Sequence[str], what: str, log=print) -> None:
@@ -1441,12 +1486,14 @@ STORE_COLS = ("store_first_tick", "store_last_tick")
 def store_span_changes(info: pd.DataFrame) -> List[str]:
     """7.5 item 3's store spans: the symbols whose first and last tick in the store's metadata now
     (``tradeiq3.store_spans``, no bar read) differ from run_info.csv's, by name only (a tick past 2026-11-13 is not
-    printed, 3.4). Nothing to compare when run recorded no span (a test's loader)."""
+    printed, 3.4). Nothing to compare when run recorded no span (a test's loader). The metadata is the store's whatever
+    the loader, so an exception reading it is withheld (``tradeiq3.withheld``: its type and code sites only)."""
     syms = _symbols_in(info, D.GRID_SYMBOLS) if len(info) else []
     rec = {s: tuple(_info_of(info, s, c) for c in STORE_COLS) for s in syms}
     if not any(any(v) for v in rec.values()):
         return []
-    now = D.store_spans()
+    with D.withheld(True, "store_span_changes: the store's spans (its metadata)"):
+        now = D.store_spans()
     return [f"{s}: the store's span differs from run_info.csv" for s, v in rec.items()
             if v != tuple(str(now.get(s, {}).get(c, "")) for c in STORE_COLS)]
 
@@ -1472,7 +1519,9 @@ def freeze(study_dir: Optional[Path] = None, modules: Optional[Mapping[str, obje
     versions differ from run_info.csv; when the
     re-derivation's inputs are missing or not this selection's, or REDERIVATION.md does not name every would-be
     champion (7.5 item 1); when the data served or the store's spans differ from run_info.csv (7.5 item 3; the
-    store's spans only where run recorded them); when a would-be champion's d,
+    store's spans only where run recorded them); when BTC's Binance 1h kline files, listed from the BTC market the data
+    check loads again (FINALISTS.md's kline lines, with or without a BTC champion), are not those run_info.csv's
+    binance_sha1 and the re-derivation's manifest record (``kline_problems``); when a would-be champion's d,
     cw-a, cw or cw-b row differs on a market cut at the window's end (7.5 item 2, freeze_checks.csv); when git
     hash-object disagrees with a blob id. The text is parsed back before anything is written; a failure after
     FINALISTS.md is written removes it (and the .sha256) again.
@@ -1519,10 +1568,17 @@ def freeze(study_dir: Optional[Path] = None, modules: Optional[Mapping[str, obje
     if bad:
         raise FreezeError("the independent re-derivation (7.5 item 1): " + "; ".join(bad) + ". Nothing is frozen")
     syms = [s for s in D.GRID_SYMBOLS if s in set(sel.grid.symbol)]
-    moved = store_span_changes(info) + D.data_check(study_dir, symbols=syms, loader=loader, holes=holes, log=log)
+    kl: Dict[str, List[Tuple[str, str]]] = {}
+    moved = store_span_changes(info) + D.data_check(study_dir, symbols=syms, loader=loader, holes=holes, log=log,
+                                                    klines=kl)
     if moved:
         raise FreezeError("the data served now differ from those results_run.csv was computed on (run_info.csv): "
                           + "; ".join(moved) + ". Run `run` and `select` again (7.5 item 3); nothing is frozen")
+    klines = [(str(n), str(t)) for n, t in kl.get(BTC, [])]          # FINALISTS.md's kline lines (7.5 item 3)
+    bad = kline_problems(info, manifest, klines, loader is None) if BTC in syms else []
+    if bad:
+        raise FreezeError("the Binance files (7.5 item 3): " + "; ".join(bad) + ". Run `run` and `select` again; "
+                          "nothing is frozen")
     vids = [vid for _r, vid in roles]
     chk = D.cut_check(study_dir, vids, modules, counts, loader=loader, holes=holes, log=log) if vids else \
         pd.DataFrame(columns=list(D.CUT_COLUMNS))
@@ -1555,10 +1611,10 @@ def freeze(study_dir: Optional[Path] = None, modules: Optional[Mapping[str, obje
             "the code and the versions equal run_info.csv's" + ("; git hash-object agrees" if git_ok else ""),
             f"the re-derivation's inputs ({RD_DIR}/) are this selection's and {REDERIVATION_MD} names every would-be "
             "champion"]
-    text = finalists_md(sel, info, modules, blobs, info_blobs, snap.env, inputs, allow, _klines_of(manifest),
+    text = finalists_md(sel, info, modules, blobs, info_blobs, snap.env, inputs, allow, klines,
                         frozen=True, checks=done, provenance=provenance)
-    # (the store's spans and the data served were compared above; FINALISTS.md records run_info.csv's)
-    klines = _klines_of(manifest)
+    # (the store's spans, the data served and BTC's kline files were compared above; FINALISTS.md records run_info.csv's
+    # identity columns and the kline files of the BTC market the data check loaded again)
     want = (roles, blobs, info_blobs, inputs, dict(snap.env), {a: (Path(fl).name, bl) for a, fl, bl in allow},
             dict(klines))
     seen = lambda z: (z.roles, z.blobs, z.info_blobs, z.inputs, z.env, z.allow, z.klines)       # noqa: E731
