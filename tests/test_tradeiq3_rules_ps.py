@@ -7,7 +7,8 @@ Study 4's Precision Sniper rules (``backtesting/research/tradeiq3_rules_ps.py``;
     counts); a row outside the grid refused; a transfer row (7.10) accepted only as ``C.transfer_variant`` makes it.
 (b) The series registry (3.5): "PS labels" and "SNP-X" with their computes, the derived series of SNP-A, SNP-AA,
     SNP-V1, SNP-2020 and SNP-NY; ``C.series_values`` gives what the rows read (the labels, the crosses and SNP-M's TP1
-    and TP2 triggers); its run B.
+    and TP2 triggers) and F's flag (the port's ready and date_allowed, so SNP-2020's F is its first bar of 2020, as
+    the data module reads it); its run B.
 (c) Hand-built markets, one test per row family: the Exec trades exactly as 4.1, 4.2, 4.5 and 6.4 say: SNP-M's stop
     and TP3, its break-even step after TP1 and its TP1 step after TP2 from the next bar, one bar touching both, a
     newer same-side label's plan driving the step stops (and counted as busy), the short side, the opposite label's
@@ -27,8 +28,9 @@ Study 4's Precision Sniper rules (``backtesting/research/tradeiq3_rules_ps.py``;
         zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_PS=1 \\
             python3 -m pytest -q tests/test_tradeiq3_rules_ps.py -k real_markets
 
-(g) Every row in words. (h) The claim extras (8.2: 42, 67; 7.12; 8.4) on synthetic evidence. (i) No loader or
-    scorer of studies 1-2 is called here (PREREG 3.3; the study's static scan covers both files too).
+(g) Every row in words. (h) The claim extras (8.2: 42, 67; 7.12; 8.4) on synthetic evidence, with their
+    information flag (reading C2). (i) No loader or scorer of studies 1-2 is called here (PREREG 3.3; the study's
+    static scan covers both files too).
 
 Synthetic markets only, except (f): no store, no Binance file, nothing scored on real data (PREREG 3.3, 3.4). The
 synthetic markets end before 2026-11-13; they are scored only on windows inside [2021-01-01, 2026-11-13).
@@ -48,6 +50,7 @@ import pandas as pd
 import pytest
 
 from backtesting.research import tradeiq2_market as M
+from backtesting.research import tradeiq3_data as D
 from backtesting.research import tradeiq3_ind_ps as PS
 from backtesting.research import tradeiq3_market as S
 from backtesting.research import tradeiq3_rules_common as C
@@ -303,8 +306,10 @@ def test_b_series_values_are_what_the_rows_read(gold, btc):
         assert np.array_equal(np.asarray(ex.tighten_be), got["tp1_long"] | got["tp1_short"])
         assert (got["tp1_long"] | got["tp1_short"]).any()
         assert set(got) == {"buy", "sell", "tp1_long", "tp1_short", "tp2_long", "tp2_short", "valid"}
-        # F's flag (reading 11; DATA.md part 2): the port's ready, first True at the preset's warm-up on these bars
-        assert np.array_equal(got["valid"], RP.port_outputs(gold, tf)["ready"])
+        # F's flag (reading 11; DATA.md part 2): the port's ready and date_allowed (from bar 0 at the data start), first
+        # True at the preset's warm-up on these bars
+        out = RP.port_outputs(gold, tf)
+        assert np.array_equal(got["valid"], out["ready"] & out["date_allowed"]) and out["date_allowed"].all()
         assert int(np.argmax(got["valid"])) == PS.profile(tf)["warmup_bars"] and not got["buy"][~got["valid"]].any()
     for ctx, tf, rule, vol in ((gold, "1D", "SNP-A", "auto"), (btc, "4H", "SNP-2020", "auto"),
                                (gold, "4H", "SNP-X", "")):
@@ -313,9 +318,21 @@ def test_b_series_values_are_what_the_rows_read(gold, btc):
         assert set(got) == {"buy", "sell", "valid"}, rule
         if rule == "SNP-X":                                      # a cross needs the previous bar
             assert not got["valid"][0] and got["valid"][1:].all()
+            continue
+        out = RP.port_outputs(ctx, tf, key, vol)
+        assert np.array_equal(got["valid"], out["ready"] & out["date_allowed"]), rule
+        assert int(np.argmax(out["ready"])) == PS.profile(tf)["warmup_bars"], rule       # the start moves no warm-up
+        first = int(np.argmax(got["valid"]))
+        if rule == "SNP-2020":
+            # its start date gates its labels (L306): F is its first bar opening at or after 2020-01-01, here long
+            # after the warm-up (these bars start on 2019-07-01), and no label comes before it
+            b = ctx.bars(tf)
+            assert first == int(np.searchsorted(b.t, RP.SCRIPT_START)) > PS.profile(tf)["warmup_bars"], rule
+            assert b.t[first] >= RP.SCRIPT_START > b.t[first - 1] and not (got["buy"] | got["sell"])[:first].any()
+            read = C.Read(key, tf, vol)
+            assert D.first_valid(ctx, read, got) == first == D.warm_bars(C.get(key).w[tf], first) > C.get(key).w[tf]
         else:
-            assert np.array_equal(got["valid"], RP.port_outputs(ctx, tf, key, vol)["ready"]), rule
-            assert int(np.argmax(got["valid"])) == PS.profile(tf)["warmup_bars"], rule
+            assert first == PS.profile(tf)["warmup_bars"] and out["date_allowed"].all(), rule
 
 
 def test_b_run_b_is_the_series_from_a_later_bar(gold):
@@ -965,6 +982,15 @@ def test_h_claim_42_runs_v_ps_on_the_window_and_cannot_be_tested_outside_october
     assert cw["candidates"] == want["candidates"] and cw["holds"] is want["holds"]
     assert cw["verdict"] == ("holds" if want["holds"] else "does not hold") and len(r.trades) >= 1
     assert RP.claim42(Evidence({GOLD: autumn}, spans, symbols=(BTC,))) == []        # gold's episode only
+    # reading C2 (8.1): every window but cw is information, and an e1 row's note says so
+    assert cw["information"] is False and not cw["note"].startswith("information")
+    assert e1["information"] is True and e1["note"] == "information (8.1: the claims on e1)"
+    # after both freezes the same table on e1 is information: a window named e1 over a synthetic span inside dv
+    got = RP.claim42(Evidence({GOLD: autumn}, {"e1": spans["cw"]}, windows=("e1",)))
+    assert len(got) == 1 and got[0]["window"] == "e1" and got[0]["information"] is True
+    assert got[0]["note"] == f"information (8.1: the claims on e1); {cw['note']}" and cw["note"]
+    assert {k: x for k, x in got[0].items() if k not in ("window", "note", "information")} == \
+        {k: x for k, x in cw.items() if k not in ("window", "note", "information")}
 
 
 @pytest.fixture
@@ -1003,6 +1029,8 @@ def test_h_claim_42_computes_nothing_on_a_sealed_window(autumn, folders):
             rows = RP.claim42(ev)
             assert len(rows) == 1 and rows[0]["window"] == w and rows[0]["holds"] is None, w
             assert rows[0]["verdict"] == want and rows[0]["start"] == rows[0]["end"] == "", w
+            assert rows[0]["information"] is True, w                                 # reading C2 (8.1)
+            assert (rows[0]["note"] == "information (8.1: the claims on e1)") is (w == "e1"), w
         if not frozen:
             with pytest.raises(S.SealedError):
                 S.run_exec3(autumn.mk, RP.build(v, autumn), *S.window_span3("e1", GOLD), 1.0)

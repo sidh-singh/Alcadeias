@@ -1371,6 +1371,7 @@ def test_h_describe_every_row(symbol):
         if p["stop"] == "S0":                                              # 4.5: no stop, so no word of one
             assert "out at the stop" not in s and "after a stop or a target" not in s, v.id
         rule = p["rule"]
+        assert ("on LO a sell only closes the long" in s) is (rule == "ST-SAR"), v.id
         assert ("ta.supertrend" in s) is (rule == "ST-PINE") and ("KivancOzbilgic" in s) is (rule != "ST-PINE")
         assert ("the script's own model: no stop" in s) is (rule == "ST-SAR"), v.id
         assert ("U of each bar for a long and D of each bar for a short" in s) is (p["exit"] == "XTL"), v.id

@@ -26,10 +26,13 @@ claim 66 (8.2).
         zsh <scratchpad>/study4/ports/heavy.sh env TRADEIQ3_REAL_COMBO=1 python3 -m pytest -q \\
             tests/test_tradeiq3_rules_combo.py -k real
 (f) Words for every row, refusals, transfer copies, warm; (g) 7.12's pairs and claim 66 (its pairs, its grading by
-    hand, and its extra run through the shim on a synthetic market); (h) no loader or scorer of studies 1-2 here.
+    hand, its extra run through the shim on a synthetic market, and the guard (3.3): e0, e2 and the forward window
+    refused, e1 sealed until both tmp folders are frozen, then information); (h) no loader or scorer of studies 1-2
+    here.
 
 Synthetic markets start on 2021-03-01, inside study 4's open span [2021-01-01, 2026-11-13), so the shim's guard admits
-them; no store, no Binance file and no real-market P/L. Section (e) loads the real bars through the shim's ``load3``
+them, and one on 2020-06-01, inside e1, on which (g)'s guard test executes only once both tmp folders are frozen; no
+store, no Binance file and no real-market P/L. Section (e) loads the real bars through the shim's ``load3``
 and prints nothing but pass or fail (PREREG 3.4, 11 item 9). A test that needs a script module that is missing (they
 are written in parallel) skips, naming it.
 """
@@ -37,10 +40,12 @@ are written in parallel) skips, naming it.
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib
 import math
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -593,12 +598,13 @@ def test_b_the_xm2_rows_a_level_below_the_bid_becomes_the_stop():
 
 # ───────────────────────────── (c) the wiring with the real ports ─────────────────────────────
 
-def walk(days, seed, symbol=GOLD, sp=0.2, p0=2000.0, weekends=False, klines_seed=None):
+def walk(days, seed, symbol=GOLD, sp=0.2, p0=2000.0, weekends=False, klines_seed=None, start=T0):
     """A shim market of a random walk on swings of about 23, 4.3 and 0.9 days (the trend lines flip, AlphaTrend
-    changes mode), tick counts 1-59 per M1 bar; ``weekends``: shut from Friday 21:00 to Sunday 23:00 UTC as gold is;
-    ``klines_seed`` (BTC): synthetic Binance 1h volumes, lognormal, a few hours without a kline."""
+    changes mode), tick counts 1-59 per M1 bar, from ``start`` (default T0); ``weekends``: shut from Friday 21:00 to
+    Sunday 23:00 UTC as gold is; ``klines_seed`` (BTC): synthetic Binance 1h volumes, lognormal, a few hours without a
+    kline."""
     rng = np.random.default_rng(seed)
-    t = int(T0) + 60 * np.arange(days * 1440, dtype=np.int64)
+    t = int(start) + 60 * np.arange(days * 1440, dtype=np.int64)
     if weekends:
         wd = (t // DAY + 3) % 7
         tod = t % DAY
@@ -1141,6 +1147,76 @@ def test_g_claim66_runs_every_row_through_the_shim(gold):
     with pytest.raises(ValueError):
         ev.windows = ("dv",)                                                     # 8.1: cw, and e1 after the freezes
         CB.claim66(ev)
+
+
+# PREREG 3.3: the tests "drive every guarded entry point of 4.1, each claim extra and the placebo with e0, e1, e2 and
+# the forward window": refused while either FINALISTS.md is missing or does not match, open once both match
+
+@pytest.fixture
+def folders(tmp_path, monkeypatch):
+    """Both studies' folders as the shim's guard reads them: empty tmp folders, so the seal is closed whatever the
+    repository holds (``freeze_both`` opens it). The one monkeypatching the study's static scan allows a test: the
+    guard's two folders, ``STUDY_DIR`` and ``ROUND2_DIR``."""
+    s4, r2 = tmp_path / "study4", tmp_path / "round2"
+    s4.mkdir()
+    r2.mkdir()
+    monkeypatch.setattr(S, "STUDY_DIR", s4)
+    monkeypatch.setattr(S, "ROUND2_DIR", r2)
+    return SimpleNamespace(s4=s4, r2=r2)
+
+
+def freeze_both(f) -> None:
+    """Both tmp folders frozen: a stub FINALISTS.md and a matching FINALISTS.md.sha256 (PREREG 7.5)."""
+    for d in (f.s4, f.r2):
+        text = "# Finalists\n\nFinalists: 0\n"
+        (d / "FINALISTS.md").write_text(text, encoding="utf-8")
+        (d / "FINALISTS.md.sha256").write_text(hashlib.sha256(text.encode()).hexdigest() + "  FINALISTS.md\n")
+
+
+@pytest.fixture(scope="module")
+def gold_2020():
+    """Gold-like bars on gold's calendar from 2020-06-01 (synthetic): 160 days inside e1 (2018-11-13 to 2021-01-01),
+    on which claim 66 executes only once both tmp folders are frozen."""
+    return S.Context3(walk(160, 74, weekends=True, start=M.s_of("2020-06-01")))
+
+
+def test_g_claim66_refuses_every_sealed_window_before_both_freezes_and_opens_after(gold_2020, folders):
+    """3.3 on claim 66's extra, which executes every row of its pairs through the shim's ``run_exec3``: e0, e2 and the
+    forward window are not its windows (8.1: cw, and e1 after both freezes), so they raise ValueError, frozen or not;
+    before both freezes e1 raises SealedError, on its own span and on a span inside e1 that the evidence gives and the
+    market holds. Once both tmp folders are frozen (stub FINALISTS.md files with a matching sha256) that span gives
+    the two parts on e1, information (8.1), graded from the same PFs as the same span named cw."""
+    need(*SCRIPTS)
+    mk = gold_2020.mk
+    inside = (str(S.utc(int(mk.t[0]) + 20 * DAY)), str(S.utc(int(mk.t[-1]) - DAY)))
+    assert M.s_of("2018-11-13") <= M.s_of(inside[0]) and M.s_of(inside[1]) <= M.s_of("2021-01-01")    # inside e1
+    own = SimpleNamespace(symbols=(GOLD,), context=lambda s: gold_2020)           # no span: the windows' own (3.1)
+    ev = _Evidence(gold_2020, inside)
+    for frozen in (False, True):
+        if frozen:
+            freeze_both(folders)
+        assert S.both_frozen() is frozen
+        for w in ("e0", "e2", "fwd"):
+            for e in (own, ev):
+                e.windows = (w,)
+                with pytest.raises(ValueError):
+                    CB.claim66(e)
+        if not frozen:
+            for e in (own, ev):
+                e.windows = ("e1",)
+                with pytest.raises(S.SealedError):
+                    CB.claim66(e)
+    ev.windows = ("cw", "e1")
+    got = CB.claim66(ev)
+    parts = ["(a) adds nothing", "(b) another family is better"]
+    assert [(r["window"], r["part"]) for r in got] == [(w, p) for w in ("cw", "e1") for p in parts]
+    for c, e in zip(got[:2], got[2:]):
+        assert c["information"] is False and e["information"] is True
+        assert c["note"].startswith("graded (8.1); ") and e["note"].startswith("information (8.1: the claims on e1); ")
+        assert c["note"].split("; ", 1)[1] == e["note"].split("; ", 1)[1]
+        rest = lambda r: {k: x for k, x in r.items() if k not in ("window", "note", "information")}   # noqa: E731
+        assert rest(c) == rest(e) and (e["start"], e["end"]) == inside
+    assert [r["pairs"] for r in got[2:]] == [24, 72] and got[2]["held"] + got[2]["untestable"] <= 24
 
 
 # ───────────────────────────── (h) hygiene ─────────────────────────────

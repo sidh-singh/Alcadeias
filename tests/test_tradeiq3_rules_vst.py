@@ -22,7 +22,9 @@ truncation test, the zero-volume check and claim 58.
 (e) THE ZERO-VOLUME CHECK of 6.7 (3.5 Part 3) on synthetic markets: the runs, the spans, the decisions, the
     assertion's single line, and the assertion on DATA.md part 2's table. That assertion sees both kinds of
     decision: a run inside a window's span, and a warm-up event that part 2 misses or invents.
-(f) CLAIM 58: its counts, the F class of 8.1 (the exact intervals, checked against scipy), the rows, the guard.
+(f) CLAIM 58: its counts, the F class of 8.1 (the exact intervals, checked against scipy), the rows, no row without
+    BTC in the evidence, the guard (3.3: e0, e2 and the forward window refused, e1 sealed until both tmp folders are
+    frozen, then information).
 (g) describe, warm, plan_counts, main_signal; the refusals.
 (h) REAL MARKETS, only when asked for (``TRADEIQ3_REAL_VST=1``, or the rule modules' ``TRADEIQ3_REAL_RULES=1``),
     through the lock for memory-heavy jobs (PREREG 3.6):
@@ -35,8 +37,9 @@ truncation test, the zero-volume check and claim 58.
 (i) HYGIENE: no loader or scorer of studies 1-2 is called (PREREG 3.3; the study's static scan is
     ``tests/test_tradeiq3_static.py``).
 
-Synthetic markets start on 2021-03-01 (or 2020-12-01 for claim 58's span), inside study 4's open span, and the study
-folders the guard reads are empty temporary folders (the seal closed) unless a test freezes them.
+Synthetic markets start on 2021-03-01 (or 2020-12-01 for claim 58's span), inside study 4's open span, and one on
+2020-06-01, inside e1, on which claim 58's guard test counts only once both tmp folders are frozen; the study folders
+the guard reads are empty temporary folders (the seal closed) unless a test freezes them.
 """
 
 from __future__ import annotations
@@ -1132,6 +1135,75 @@ def test_f_claim58_rows(btc_cw):
     none = RV._claim58_parts({"flips_up": 0, "flips_down": 0, "triangles_up": 0, "triangles_down": 0})
     assert none[2]["holds"] is None and none[2]["verdict"] == "cannot be tested here (denominator not above 0)"
     assert none[0]["verdict"] == "does not hold" and none[1]["verdict"] == "does not hold"
+    assert RV.claim58(NS(context=lambda s: ctx, symbols=[GOLD, BTC])) == rows      # BTC in the pass: the same rows
+
+
+def test_f_claim58_gives_no_row_and_reads_no_market_without_btc():
+    """Claim 58 is BTC's (8.2: "BTC 4H"): an evidence whose markets leave BTC out (a gold pass) gets no row, and its
+    ``context`` is never called (so nothing loads BTC there); its windows are still checked first."""
+    def no_market(symbol):
+        raise AssertionError(f"claim 58 asked for the market {symbol}")
+    for windows in (("cw",), ("cw", "e1"), ("e1",)):
+        assert RV.claim58(NS(symbols=[GOLD], context=no_market, windows=windows)) == [], windows
+    assert RV.claim58(NS(symbols=[], context=no_market)) == []
+    with pytest.raises(ValueError):                                    # not a window of claim 58 (8.1)
+        RV.claim58(NS(symbols=[GOLD], context=no_market, windows=("e0",)))
+
+
+@pytest.fixture(scope="module")
+def btc_2020():
+    """BTC-like bars inside e1 (2018-11-13 to 2021-01-01): one M1 bar an hour from 2020-06-01 to 2021-01-02, with
+    synthetic klines; claim 58 counts there only once both tmp folders are frozen."""
+    t = S.s_of("2020-06-01") + 3600 * np.arange((S.s_of("2021-01-02") - S.s_of("2020-06-01")) // 3600, dtype=np.int64)
+    rng = np.random.default_rng(59)
+    c = 30000.0 + np.cumsum(rng.normal(0.0, 60.0, len(t)))
+    o = np.concatenate(([c[0]], c[:-1]))
+    mk = S.TMarket3(BTC, {"t": t, "o": o, "h": np.maximum(o, c) + 20.0, "l": np.minimum(o, c) - 20.0, "c": c,
+                          "spread_mean": np.full(len(t), 5.0), "n": rng.integers(1, 60, len(t)).astype(np.float64)})
+    return with_klines(mk, seed=59)
+
+
+def test_f_claim58_refuses_e1_before_both_freezes_and_opens_after(btc_2020, folders):
+    """3.3 and 8.1 on claim 58's extra: e0, e2 and the forward window are not its windows (ValueError, frozen or not);
+    before both freezes e1 raises SealedError, on its own span and on a span inside e1 that the evidence gives and the
+    market holds. Once both tmp folders are frozen (stub FINALISTS.md files with a matching sha256) that span gives the
+    six rows on e1, every one information (8.1), the Binance rows' notes starting with 8.1's words, the counts those of
+    ``claim58_counts`` on the span; e1's own span is then refused only because this market does not hold it."""
+    ctx = context(btc_2020)
+    inside = ("2020-07-01", "2021-01-01")                              # inside e1; the market holds it
+    with_span = lambda windows: NS(symbols=[BTC], context=lambda s: ctx, windows=windows,     # noqa: E731
+                                   span=lambda w, s: inside)
+    for frozen in (False, True):
+        if frozen:
+            freeze_both(folders)
+        assert S.both_frozen() is frozen
+        for w in ("e0", "e2", "fwd"):
+            with pytest.raises(ValueError):
+                RV.claim58(NS(symbols=[BTC], context=lambda s: ctx, windows=(w,)))
+            with pytest.raises(ValueError):
+                RV.claim58(with_span((w,)))
+        if not frozen:
+            with pytest.raises(S.SealedError):
+                RV.claim58(NS(symbols=[BTC], context=lambda s: ctx, windows=("e1",)))       # e1's own span
+            with pytest.raises(S.SealedError):
+                RV.claim58(with_span(("e1",)))
+            with pytest.raises(S.SealedError):
+                RV.claim58_counts(ctx, "e1", "auto", inside)
+    with pytest.raises(ValueError, match="does not hold"):
+        RV.claim58(NS(symbols=[BTC], context=lambda s: ctx, windows=("e1",)))             # from 2018-11-13
+    rows = RV.claim58(with_span(("e1",)))
+    assert len(rows) == 6 and all(r["window"] == "e1" and r["information"] is True for r in rows)
+    assert all(r["claim"] == 58 and r["class"] == "F" and r["symbol"] == BTC for r in rows)
+    for volume, label, note in (("auto", "Binance BTCUSDT volume", "information (8.1: the claims on e1); "),
+                                ("tick", "Exness tick volume", "information (8.2: Exness tick volume); ")):
+        got = [r for r in rows if r["volume"] == label]
+        cnt = RV.claim58_counts(ctx, "e1", volume, inside)
+        fl, tr = cnt["flips_up"] + cnt["flips_down"], cnt["triangles_up"] + cnt["triangles_down"]
+        assert [r["part"] for r in got] == ["flips", "triangles", "triangles per flip"], volume
+        assert all(r["note"].startswith(note) for r in got), volume
+        assert (got[0]["ours"], got[1]["ours"]) == (fl, tr) and fl > 10 and tr > 0, volume    # half a year's flips
+        assert all((r["start"], r["end"]) == (cnt["start"], cnt["end"]) for r in got), volume
+        assert inside[0] <= cnt["start"][:10] and cnt["end"][:10] <= inside[1], volume
 
 
 # ───────────────────────────── (g) describe, warm, the counts ─────────────────────────────

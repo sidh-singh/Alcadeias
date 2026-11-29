@@ -156,7 +156,8 @@ does not is "consistent (within noise)" when its 95% interval holds the video's 
 a count, the exact (Clopper-Pearson) binomial interval of the share. ``claim58(ev)`` gives the driver one row per part
 and window and volume (``ev.context(symbol)``; ``ev.windows`` or ``ev.window``, default ``("cw",)``, after both
 freezes ``e1`` too, as information; optionally ``ev.span(window, symbol)``), each window through the shim's
-``score_guard``; the claim's word over its parts is ``claim_word`` (8.1).
+``score_guard``, and none when ``ev.symbols`` leaves out BTCUSDm; the claim's word over its parts is ``claim_word``
+(8.1).
 
 Readings where the plan is silent (proposed for DEVIATIONS.md, before any result)
 ------------------------------------------------------------------------------
@@ -1028,17 +1029,21 @@ def claim58(ev) -> List[Dict[str, object]]:
     The driver's claim-58 extra (8.2, graded as 8.1 says): "On BTC 4H the line flipped 246 times, and only 49 flips
     printed a triangle", on the VST port, BTC 4H, per claim window of the evidence (``ev.windows``, or ``ev.window``;
     default ``("cw",)``; after both freezes ``e1`` as information, 8.1) and per volume: Binance (graded) and Exness
-    tick volume (information, 8.2). ``ev`` gives ``context(symbol)`` (a Context3 of BTCUSDm that holds the window) and
-    optionally ``span(window, symbol)`` (default the shim's 3.1 window). One row per part (flips F (246), triangles F
-    (49), triangles per flip F (0.20)) with the keys claim, part, symbol, window, rows, test, class, holds (True /
-    False; None when the part cannot be tested), verdict, note, start, end (the first open and the last close of the
-    bars counted), and the figures volume, ours, video, count, of, lo, hi (the 95% interval), consistent and
-    information. The claim's word on the market over its parts is ``claim_word`` of their verdicts (8.1).
+    tick volume (information, 8.2). ``ev`` gives ``context(symbol)`` (a Context3 of BTCUSDm that holds the window),
+    optionally ``symbols`` (the markets of the pass, default gold and BTC: without BTCUSDm there is no row, [], and no
+    context is read, as the other modules' one-market extras give) and optionally ``span(window, symbol)`` (default
+    the shim's 3.1 window). One row per part (flips F (246), triangles F (49), triangles per flip F (0.20)) with the
+    keys claim, part, symbol, window, rows, test, class, holds (True / False; None when the part cannot be tested),
+    verdict, note, start, end (the first open and the last close of the bars counted), and the figures volume, ours,
+    video, count, of, lo, hi (the 95% interval), consistent and information. The claim's word on the market over its
+    parts is ``claim_word`` of their verdicts (8.1).
     """
     windows = _claim_windows(ev)
     bad = [w for w in windows if w not in CLAIM58_WINDOWS]
     if bad:
         raise ValueError(f"claim 58 is graded on cw, and after both freezes shown on e1 (PREREG 8.1); not {bad}")
+    if CLAIM58_SYMBOL not in getattr(ev, "symbols", C.SYMBOLS):
+        return []                                    # BTC's claim: no row, and no market read, in another pass
     ctx = ev.context(CLAIM58_SYMBOL)
     out: List[Dict[str, object]] = []
     for w in windows:

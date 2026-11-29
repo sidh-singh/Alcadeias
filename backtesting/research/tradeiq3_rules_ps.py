@@ -185,10 +185,13 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
     ``buy`` and ``sell``; only "PS labels" carries SNP-M's triggers (only SNP-M reads them). Every label series also
     gives ``valid``, F's flag for DATA.md part 2 (2.4: "Each series' first valid bar F on the real bars"; the data
     module's reading 7 reads it and leaves it out of the merge check): the port's ``ready`` (L222: the script's own
-    warm-up, 55 x 3 bars on 1H and 89 x 3 on 4H and 1D, with its ATR, RSI, ADX, volume and VWAP ready) under the
-    series' inputs, the first bar on which a label can print. SNP-X's is True from bar 1 (a cross needs the previous
-    bar; its EMAs exist from bar 0). SNP-2020's start date gates its labels, not its warm-up, so its flag is its
-    port's ``ready`` too.
+    warm-up, 55 x 3 bars on 1H and 89 x 3 on 4H and 1D, with its ATR, RSI, ADX, volume and VWAP ready) and its
+    ``date_allowed`` (L306: the bar opens at or after the series' start date and closes before its end), the gate's
+    first two tests (codes 1 and 2), under the series' inputs: the first bar on which a label can print. Every series
+    but SNP-2020 starts at the data start (reading 1), so ``date_allowed`` holds from bar 0 and F is the port's warm-up;
+    SNP-2020's start date, 2020-01-01, gates its labels, so its F is its first bar opening at or after 2020-01-01 once
+    the port is ready, which on the real bars lies after the table's W (the data module then applies the larger of W
+    and F, 3.5). SNP-X's is True from bar 1 (a cross needs the previous bar; its EMAs exist from bar 0).
 12. ROWS THAT EQUAL OTHERS. By the porting notes (``porting/ps.md`` section 8): SNP-AA's 4H and 1D rows give the same
     labels as SNP's (on Swing, "A+ and A" asks for 5 of 7 factors on 4H and 4 of 6 on 1D, as the preset's minimum
     score already does), and SNP-2020 equals SNP 4H on every selection window (no label differs on ``dv``). The rows
@@ -206,14 +209,15 @@ The claims (8.2, 8.3, 8.4; the extras the driver looks up by name)
   (default ``tradeiq3_market.window_span3``), as the other rule modules' extras read it. The extra executes V(PS)
   itself (``build`` and the shim's ``run_exec3``), the same run as the results' row. A row's keys are ``CLAIM_KEYS``
   (claim, part, symbol, window, rows, test, class, holds: True / False / None when it cannot be tested, verdict,
-  note, start and end of the trades counted) and the part's figures (``candidates``). It is computed with the exam,
-  after both freezes (3.4); before them it runs only on synthetic markets (the tests).
+  note, start and end of the trades counted, and information: True on every window but ``cw``, reading C2) and the
+  part's figures (``candidates``). It is computed with the exam, after both freezes (3.4); before them it runs only
+  on synthetic markets (the tests).
 * ``claim67_pairs(symbol)``: claim 67's PS pairs (4H, F0, LS and LO: X0 against XT2, XT3 and SNP-M), as (the X0 row,
   the other row); X0 wins a pair when its R14 per year is strictly higher (R14 because SNP-M's own R is on its plan
   stop, 4.4).
 * ``pairs(symbol)``: 7.12's pairs that only this script has: SNP-X against SNP with the same tokens (does the
-  checklist help?) and SNP-M against SNP|F0|X0|S2 of the same timeframe and side (C6). 7.12's other pairs swap one
-  shared token (the filter, the exit, the side) and need no module code.
+  checklist help?) and SNP-M against SNP|F0|X0|S2 of the same timeframe and side (C6). 7.12's other pairs that hold a
+  PS row swap one shared token (the filter, the exit, the side) and need no module code.
 * ``code_facts()``: 8.4's PS statement, settled by the code, with the port's numbers.
 * Claims 36-41 and the parts of claims 10, 13-22, 66 and 68 that name V(PS), K(PS) or SNP-M read only the rows'
   results (their scores and trades on ``cw`` at x1.0 and x2.0) and are the driver's, with no module code: 36 reads
@@ -232,6 +236,10 @@ C1. Claim 42's episode (8.3): a long of V(PS) on gold whose entry decision, the 
     gap stop at Sunday's reopen counts). The episode holds when one such long exists; the number of Friday longs of the
     month is reported. A window that does not reach into October 2026 cannot test it; ``cw`` ends on 2026-11-01, so a
     long of Friday 30 October is closed by the window's end, not by a stop.
+C2. Every claim row says whether it is information (8.1: "After both freezes the same table on e1 is information";
+    3.1 and 7.6 list the claims on e1 as information): ``information`` is True on every window but ``cw`` and False
+    on ``cw``, as the ST, PPST, PMAX, RMI, COMBO and VST extras mark theirs, and an e1 row's note starts "information
+    (8.1: the claims on e1)". Claim 42 is graded on ``cw`` only.
 """
 
 from __future__ import annotations
@@ -252,8 +260,8 @@ __all__ = [
     "MODULE", "KEY", "FAMILY", "MAIN", "RULES", "LABELS", "SNP_X", "SERIES", "SETTINGS", "SCRIPT_START", "NY_DAY",
     "STEP_KEYS", "KEEP", "SIGNAL_WORDS", "DERIVED_HOW", "CLAIM_KEYS", "CLAIM_WINDOWS", "EPISODE42",
     "variants", "row_of", "build", "describe", "warm", "plan_counts", "main_signal",
-    "port_inputs", "run_port", "port_outputs", "snp_x_events", "label_events", "step_stops", "plan_of", "snp_m_plan",
-    "rule_exec", "labels_compute", "derived_compute", "snp_x_compute", "label_table",
+    "port_inputs", "run_port", "port_outputs", "snp_x_events", "label_events", "label_valid", "step_stops", "plan_of",
+    "snp_m_plan", "rule_exec", "labels_compute", "derived_compute", "snp_x_compute", "label_table",
     "claim42", "episode42", "claim67_pairs", "pairs", "code_facts", "FACTOR_BITS",
 ]
 
@@ -290,9 +298,9 @@ SETTINGS: Dict[str, Mapping[str, object]] = {
 _DERIVED_TFS: Dict[str, Tuple[str, ...]] = {"SNP-A": C.TFS, "SNP-AA": C.TFS, "SNP-V1": ("4H",), "SNP-2020": ("4H",),
                                             "SNP-NY": ("4H",)}
 # what the rule layer reads of the port (the rest of its 105 keys stays in the port); ``ready`` (L222, the gate's
-# warm-up) only as the label series' F flag ``valid`` (reading 11)
+# warm-up) and ``date_allowed`` (L306, the gate's start date) only as the label series' F flag ``valid`` (reading 11)
 KEEP = ("signal", "signal_reentry", "bull_cross", "bear_cross", "atr", "trade_initial_stop", "trade_tp1",
-        "trade_tp2", "trade_tp3", "trade_grade", "ready")
+        "trade_tp2", "trade_tp3", "trade_grade", "ready", "date_allowed")
 STEP_KEYS = ("tighten_long", "tighten_short", "tighten_be", "tp1_long", "tp1_short", "tp2_long", "tp2_short")
 NAN = math.nan
 
@@ -654,28 +662,35 @@ def describe(variant: M.Variant) -> str:
 
 # ───────────────────────────── the series of 3.5, registered at import ─────────────────────────────
 
+def label_valid(out: Mapping[str, np.ndarray]) -> np.ndarray:
+    """F's flag ``valid`` of a label series (reading 11) from its port output: the port's ``ready`` (L222, the gate's
+    warm-up, code 1) and ``date_allowed`` (L306, the series' start date, code 2), a new array."""
+    return np.asarray(out["ready"], bool) & np.asarray(out["date_allowed"], bool)
+
+
 def labels_compute(o, h, l, c, v, t, *, tc, tf, tick, **_) -> Dict[str, np.ndarray]:
     """"PS labels" (3.5): the discrete values the merge check compares on one chart's bars: the labels (``buy``,
     ``sell``) and SNP-M's TP1 / TP2 triggers (``step_stops``). The plan's levels carry a Wilder ATR and are left
-    out (3.5 Part 2). ``valid`` is F's flag (reading 11): the port's ``ready`` (L222), which the merge check leaves
-    out."""
+    out (3.5 Part 2). ``valid`` is F's flag (reading 11): the port's ``ready`` (L222) and ``date_allowed`` (L306,
+    from bar 0 at the data start), which the merge check leaves out."""
     out = run_port(o, h, l, c, v, t, tc=tc, tf=tf, tick=tick, key=LABELS)
     buy, sell = label_events(out)
     st = step_stops(out["signal"], out["trade_initial_stop"], out["trade_tp1"], out["trade_tp2"], h, l, tick)
     return {"buy": np.array(buy), "sell": np.array(sell),
             **{k: np.array(st[k]) for k in ("tp1_long", "tp1_short", "tp2_long", "tp2_short")},
-            "valid": np.array(out["ready"], bool)}
+            "valid": label_valid(out)}
 
 
 def derived_compute(rule: str):
     """The compute of a rule's derived label series (``SERIES[rule]``): its labels, ``buy`` and ``sell``, and F's flag
-    ``valid``, the port's ``ready`` under the series' inputs (reading 11)."""
+    ``valid``, the port's ``ready`` and ``date_allowed`` under the series' inputs (reading 11: SNP-2020's start date
+    makes its F the first bar opening at or after 2020-01-01 once the port is ready)."""
     key = SERIES[rule]
 
     def compute(o, h, l, c, v, t, *, tc, tf, tick, **_) -> Dict[str, np.ndarray]:
         out = run_port(o, h, l, c, v, t, tc=tc, tf=tf, tick=tick, key=key)
         buy, sell = label_events(out)
-        return {"buy": np.array(buy), "sell": np.array(sell), "valid": np.array(out["ready"], bool)}
+        return {"buy": np.array(buy), "sell": np.array(sell), "valid": label_valid(out)}
     compute.__name__ = f"compute_{rule.replace('-', '_').lower()}"
     return compute
 
@@ -711,8 +726,9 @@ _register()
 # ───────────────────────────── the claims (8.2: 42, 67; 7.12; 8.4) ─────────────────────────────
 
 CLAIM_KEYS = ("claim", "part", "symbol", "window", "rows", "test", "class", "holds", "verdict", "note", "start",
-              "end")
+              "end", "information")
 CLAIM_WINDOWS = ("cw",)                                     # 8.1: the video's window (after both freezes: "e1")
+_E1_NOTE = "information (8.1: the claims on e1)"
 EPISODE42 = {"symbol": C.GOLD, "tf": "4H", "side": 1, "month": "2026-10", "weekday": 4,
              "text": "a long of V(PS) whose entry decision falls on a Friday of October 2026 and that ends at its "
                      "stop on the following Monday (8.3)"}
@@ -737,9 +753,14 @@ def _symbols(ev) -> List[str]:
 
 def _claim_row(claim: int, part: str, symbol: str, window: str, rows: str, test: str, cls: str, holds: Optional[bool],
                note: str, start: str, end: str, why: str = "", **figures) -> Dict[str, object]:
+    """One claim row (``CLAIM_KEYS``). ``information``: every window but ``cw`` (8.1: "After both freezes the same table
+    on e1 is information"; reading C2), and an e1 row's note says so."""
     verdict = ("holds" if holds else "does not hold") if holds is not None else f"cannot be tested here ({why})"
+    if window == "e1":
+        note = f"{_E1_NOTE}; {note}" if note else _E1_NOTE
     return {"claim": claim, "part": part, "symbol": symbol, "window": window, "rows": rows, "test": test,
-            "class": cls, "holds": holds, "verdict": verdict, "note": note, "start": start, "end": end, **figures}
+            "class": cls, "holds": holds, "verdict": verdict, "note": note, "start": start, "end": end,
+            "information": window != "cw", **figures}
 
 
 def episode42(trades: pd.DataFrame, bars, days) -> Dict[str, object]:
@@ -840,7 +861,8 @@ def claim67_pairs(symbol: str) -> List[Tuple[str, str]]:
 def pairs(symbol: str) -> List[Tuple[str, str, str]]:
     """7.12's pairs that only this script has, on a symbol: (the row, the row it is paired with, what is compared):
     SNP-X against SNP with the same tokens (does the checklist help?) and SNP-M against SNP|F0|X0|S2 of the same
-    timeframe and side (the exits, C6). Every other pair of 7.12 swaps one shared token (filter, exit, side)."""
+    timeframe and side (the exits, C6). Every other pair of 7.12 that holds a PS row swaps one shared token (filter,
+    exit, side) and needs no module code."""
     if symbol not in C.SYMBOLS:
         return []
     out = []

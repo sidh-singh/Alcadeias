@@ -1250,3 +1250,743 @@ port A's. The findings that bear on rows are handled by entry 5 (ST-PINE) and by
 of this is a profit, a loss, a trade list or a score of a rule. Can move: as each item says.
 
 (Checked and corrected before any result, 29 Nov 2026.)
+
+## 7. The rules review (PREREG 9.2 step 8), 29 Nov 2026, before run
+
+Written on 29 Nov 2026 at about 14:50 IST, before `run`: no rule has a trade list, a profit, a loss or a score on any
+window. Study 4 is not frozen, so no sealed window has opened. Round 2 froze at 13:09 IST (b0aa0f1), during the review's
+final check; with study 4 unfrozen both guards still read "not both frozen", and `load3` still ends at 2026-11-13.
+
+**How the review ran.** PREREG 9.2, step 8: reviewers check the rule modules against the plan and the harness,
+look-ahead first; a skeptic tries to refute each serious finding; every reading and every fix is logged here before
+`run`. Seven lenses read the rule modules (`tradeiq3_rules_*.py`), the data module (`tradeiq3_data.py`), the driver
+(`tradeiq3.py`), `tradeiq3_select.py` and their tests, with the 16 port test files: look-ahead (`lookahead`), the plan
+in three parts (`plan-lines`, `plan-others`, `plan-vst-combo`), execution (`execution`), the data module (`data`) and
+the driver (`driver`). They reported 80 findings. Each of the 57 rated serious went to a skeptic, who tried to refute
+it: 1 was refuted and 56 were kept, some in the skeptic's corrected form (among them items 3, 8, 10 and 17). Six fix
+groups then worked, each on its own files: shared (`tradeiq3_rules_common.py`), others (RMI, PS and SMB, and the 16 port
+test files), lines (ST, PPST, PMAX and AT), vstcombo (VST), data (the data module) and driver (the driver and
+`tradeiq3_select.py`). A final check fixed two regressions of the shared group's fixes, then ran `grid` against 6.12,
+every synthetic test in one process and the real-market tests in one hold of the memory lock. The review was committed
+in 40e24d8 (13:18 IST).
+
+**The record.** The review's record (`study4/review/for_deviations.json` in the session's scratch folder, written at
+13:15 IST) lists 36 fixes (shared 4, others 9, lines 6, vstcombo 2, data 9, driver 4, final check 2), 42 readings (29 of
+the plan, 12 code contracts, 1 reading of a test), the 19 findings that the review left unfixed (N01-N19) and 10
+reported open that had landed by its end (X01-X10), with the blob ids of the 40 files it covers; those are the files as
+committed in 40e24d8. Items 1-43 log the fixes, one item per fix with the readings it rests on (by their record ids),
+and the readings that stand alone; each gives the files, what changed, why (the plan's sections) and what it can move.
+Items 44 and 45 give the final check's runs and X01-X10.
+
+**After the commit.** This workflow then landed N01, N02, N03, N05, N07's PS half and N08 in the working tree (five rule
+modules and five rule tests). A check read the result, and a second fix added a test of N07 to
+`tests/test_tradeiq3_data.py` and corrected N07's reading (items 46-59). Nothing of it is staged or committed. The
+decisions on the items left to the plan's owner follow as readings (items 60-65), then every finding left unfixed, with
+its reason (items 66-79).
+
+**What reruns: nothing.** Test-only and words-only changes move no row. Rule-module blobs changed, in the review and
+after it, and every rule module's blob is in every row's run_code (7.5 item 3); but no grid of record and no `run_parts`
+exist yet, so nothing reruns. No port A or port B file changed, and round 2's `bot_filters2.py` reads only
+`tradeiq3_ind_*`, so round 2 reruns nothing and 3.6 does not apply.
+
+**Bars before 2021.** No item states a value, count or date of a real bar before 2021-01-01; such bars are named by kind
+only. The counts given are of synthetic bars, of tests or of `grid`'s rows. The real-bar runs of the final check, of
+this workflow and of the shim's equivalence test (item 64) printed pass or fail only: no value, count or date of a bar,
+and no profit, loss, trade list or score.
+
+**The shared layer (`tradeiq3_rules_common.py` and its test).**
+
+1. **SH-F1, the registry check of RMI's compute** (`tests/test_tradeiq3_rules_common.py`; seen under all seven lenses).
+   3.5's registry is process state: in a joint session the RMI module attaches its compute at import, so the test's
+   refusal "no compute attached yet" did not raise. The check is now two: RMI's registry entry has no `compute_ctx`, and
+   its compute is none or the RMI module's own; and the refusal is tested on a key that the test registers itself and
+   removes in a `finally` block. The `start=` refusals after it now also run in joint sessions. Reading SH-R4 (a code
+   contract, 3.5): the shared layer leaves the script rows' computes, RMI's among them, to their own modules, which
+   attach them at import. A one-bar peek in RMI's state and a stray compute attached to RMI are both caught. Can move:
+   nothing (tests only).
+
+2. **SH-F2, the video's rows on a claim market** (`tradeiq3_rules_common.py` and its test; rated a nit). `video_ids`
+   refuses a module outside `CLAIM_MODULES` (AT) on a claim market, with `claim_rows`' error ("the claim markets run ST
+   and the six (PREREG 6.11)"). It gives V and K on every grid market, and V1H and VLO on gold and BTC only. Gold's and
+   BTC's output is unchanged (keys, values and order), on a claim market it equals `claim_rows`, and the docstrings no
+   longer say that all are rows of the base set. A new test covers the claim markets. Reading SH-R1 (6.11 with 6 and
+   8.1; it follows the text, and is not new): V1H and VLO are rows on gold and BTC only, so the claims that read them
+   (9, 46, 47 and 68) are graded there; on a claim market the video's rows are V and K only, for ST and the six, and AT
+   has none. Can move: nothing. ST's half had to follow (item 42).
+
+3. **SH-F3, the words of S0 rows** (`tradeiq3_rules_common.py` and its test; the plan-lines lens, as the skeptic
+   corrected it). New `S0_EXIT_WORDS` for X0 on an S0 row ("no target and no stop: out only at the opposite event, or,
+   still open at the end of the window (of each of its runs, PREREG 3.7), at its last M1 close") and
+   `exit_words(exit, stop)`, which checks both tokens, gives `EXIT_WORDS[exit]` for S2, SA and SP, and refuses S0 with
+   any exit but X0. `describe_row` takes its exit words from it and, on S0 rows, leaves out "and after a stop or a
+   target the row waits for the next event of either side"; the reversal stays in the LS words. Exactly 48 rows' words
+   change (ST-SAR, PP-SAR, PMAX-SAR and RMI-ST, 6 each on gold and on BTC); the other 1,358 rows of the nine modules on
+   the six grid markets are byte-identical. Reading SH-R2 (4.5 with 4.2 steps 4-6, 4.1's window edges, 3.7's runs and
+   7.5 item 3's exact rule in words): an S0 row exits only at the opposite event, or at the last M1 close of the
+   window's run if it is still open; the LS reversal keeps its condition ("when its own entry is allowed"); the plan
+   pairs S0 with X0 only. Can move: the words of those 48 rows, which `FINALISTS.md` and the reports print; never an
+   Exec. The describe tests of ST, PPST, RMI and PMAX had to follow (item 43; RMI's landed with the others group).
+
+4. **SH-F4, an ATR of exactly 0** (`tests/test_tradeiq3_rules_common.py`; the execution lens). A new test sets ATR(14)
+   to exactly 0 (not NaN) on a stretch of bars, for S2, S0, SA and SP, on both sides and with same-side events: the
+   candidate opens nothing and makes nothing busy, and R14 stays finite. With `signal_exec`'s guard weakened to
+   `np.isfinite(a)` it is the file's only failing test. Reading SH-R3 (4.2 step 3; not new, entry 4, item 54): "does not
+   exist or is not above 0" includes an ATR that exists and is 0, so such a candidate is dropped before the harness for
+   every stop, on either side. Can move: nothing (tests only).
+
+**The others group (RMI, PS and SMB, and the 16 port test files).**
+
+5. **OT-F1, PS's `real_check`** (`tests/test_tradeiq3_ind_ps.py`; must or should fix under all seven lenses). It closes
+   entry 6's open point "PS's failure helpers". `except AssertionError: raise` is gone, and every failure leaves as
+   `pytest.fail.Exception(f"{where}: {said}", pytrace=False) from None`. An assertion raised in the module's own frame
+   keeps its message, which names `dv` bars only (the module's assertions are not rewritten); every other error is
+   reported by its type only. `load3` runs inside `real_check` with its end written out, and a missing file still skips.
+   The docstrings say never to use `--full-trace`. New test `test_real_check_reports_pass_or_fail_only`. Why: 3.4 and 11
+   item 9; the old helper chained the original error, whose message pytest prints. Reading OT-R1 (a code contract): an
+   assertion is the module's own when the frame that raised it has the module's globals. Entry 6's other remedy, raising
+   after the handler, still chains inside a `@contextlib.contextmanager` helper, because the `with` statement is still
+   handling the error when the generator raises; only `from None` stops pytest from printing it. Can move: nothing
+   (tests only; no port A blob changed, so round 2 reruns nothing).
+
+6. **OT-F2, port B's `real_step`** (`tests/test_tradeiq3_ind_ps_b.py`). It records the error's type and raises after its
+   handler, `from None` and with `pytrace=False`; `load3` runs inside it with `end="2026-11-13"`. A new test plants a
+   `ValueError` that carries a price, and a rewritten array assertion: neither the value nor "During handling" appears
+   in pytest's report, locals and chain included. Reading OT-R2 (a code contract; 2.1, 3.3): `load3`'s end is written
+   out as 2026-11-13 in the PS and SMB port tests (`ps`, `ps_b`, `smb`, `smb_b`), as in the other twelve; before both
+   freezes the call equals the default, and after them the tests still stop at the cut. This closes entry 6's open point
+   on PS's and SMB's fixtures. With item 5: the 16 port test files pass on synthetic bars (2,040 passed, 401 skipped),
+   planted failures under nine option sets printed no leaking line, and PS's ports pass on real bars (96 passed, pass or
+   fail only). Can move: nothing (tests only).
+
+7. **OT-F3, the real truncation tests' errors** (`tests/test_tradeiq3_rules_smb.py`, `_ps.py` and `_rmi.py`). SMB's test
+   follows RMI's pattern: a `FileNotFoundError` from `load3` skips; any other `load3` error is recorded as
+   `load3 (Type)`, and each row's as `<row id> (Type)`; `pytest.fail(pytrace=False)` runs once, after the loop and
+   outside every `except`. PS's and RMI's tests got the same `load3` handling. Why: 3.4 and 11 item 9, a failure names a
+   row and an error type, never a value. Reading OT-R9 (a code contract, 3.4): a missing store or Binance file still
+   skips with the test's own message, so the store months that a `FileNotFoundError` names are never printed. The real
+   checks pass (2 each, pass or fail only). Can move: nothing (tests only).
+
+8. **OT-F4, claim 55's guard** (`tradeiq3_rules_smb.py` and its test; must fix: claim 55 was computed on a window
+   without the score guard). `claim55_stats` now begins with `S.score_guard(ctx.symbol, start, end, ...)`, so `claim55`
+   is guarded through it, and the docstrings say so. A new test: refused on every sealed window before both freezes,
+   open after. Why: 3.3. Reading OT-R4 (3.3; 8.1): `claim55`'s earlier `ctx.bars("4H")` only reads bars already in
+   memory and computes nothing for a window. Its windows are not limited to `cw` and `e1` (the skeptic's correction):
+   8.1 does not require it, and the limit would turn 3.3's `SealedError` into a `ValueError` that never opens; PS, ST
+   and PPST also accept any window. Can move: nothing on `cw`; claim 55 now refuses sealed windows before both freezes.
+
+9. **OT-F5, claim 42's episode** (`tradeiq3_rules_ps.py` and its test; must fix). `episode42` read the bar's open, not
+   the decision bar's close. It now reads the decision bar's close (`tc`) for the month test and the Friday test, and
+   the following Monday's 1D bar closes at Tuesday 00:00 UTC, counted from the decision. Reading C1 and the docstrings
+   say 8.3's close, in [Friday 00:00, Saturday 00:00) UTC. The test's boundary bars: the 4H bar of Thursday 1 October
+   2026 at 20:00 counts (stopped on the Monday, or by a gap stop at Sunday's reopen), and that of Friday 2 October at
+   20:00 does not. Reading OT-R5 (8.3): the entry decision is the decision bar's close, counted in half-open UTC days,
+   as the ST, PPST, PMAX and SMB modules read 8.3. This conforms to the plan, so it is not a deviation; only C1's
+   wording changes. Can move: which longs claim 42 counts as Friday longs stopped on the following Monday; no result
+   exists.
+
+10. **OT-F6, SMB's pairs and its 8.4 statement** (`tradeiq3_rules_smb.py`; should fix, route B). The module docstring
+    says that `tradeiq3_claims.claim67_pairs` forms claim 67's pairs and `tradeiq3_secondary.pairs_of` forms 7.12's
+    (SMB-CH against SMB; SMB-X1 against SMB|F0|X0|S2, C6), and that 8.4's SMB statement is the claims driver's
+    `PLAN_8_4` (`porting/smb.md` section 1). The module gets no `claim67_pairs`, `pairs` or `code_facts`. Reading OT-R6
+    (7.12; 8.2, claim 67; 8.4): the drivers form these from the plan's text, and they give the comparisons that no
+    module gives: SMB-CH against SMB, SMB-X1 against SMB|F0|X0|S2, X0 against SMB-X1 (claim 67) and VS-H against VS-T
+    (N04, item 66). The driver's `claim67_pairs` also returns 32 ids for a market off the grid, but it is only called on
+    gold and BTC. On synthetic gold and BTC the driver gives 32 pairs, every id a grid row and SMB's 6 among them, and
+    the module pairs of ST, RMI and PS are subsets of the driver's. Can move: nothing.
+
+11. **OT-F7, sealed-window tests of RMI's, PS's and SMB's extras** (their rule tests). A `folders` fixture points the
+    guard's `STUDY_DIR` and `ROUND2_DIR` at tmp folders, and `freeze_both()` writes a stub `FINALISTS.md` and a matching
+    sha256 into both. RMI: claim 33 is refused on every sealed window before both freezes and opens after (`walk()`
+    gained `start=`, for synthetic markets inside `e1`). PS: claim 42 computes nothing on a sealed window. SMB: claims
+    55, 56 and 57. SMB's hygiene test allows exactly `monkeypatch.setattr` of `STUDY_DIR` and `ROUND2_DIR`, as the
+    static scan does. Reading OT-R7 (3.3; 8.1): the tests set the seal only through that injection. RMI's claim 33
+    raises `ValueError` on `e0`, `e2` and `fwd` in both states (8.1: `cw`, and `e1` after both freezes) and
+    `SealedError` on `e1` before them. PS's claim 42 and SMB's claim 57 read only dates there, so they give one "cannot
+    be tested here" row and make no run. Synthetic markets that start inside `e1` are allowed: the load guard refuses
+    ends past 2026-11-13, not early starts. Can move: nothing (tests only).
+
+12. **OT-F8, F's flag `valid` in the RMI, PS and SMB computes** (the three modules and their tests; known item (f), the
+    rule modules' part). Each compute gives `valid`, which the data module reads (item 29) and its merge check leaves
+    out (item 30). RMI and RMI-R: `isfinite(rsi_mfi)`, so F = 14. PS's labels and its five derived series: port A's
+    `ready` (L222), added to `KEEP`. SNP-X: True from bar 1. SMB: from bar 2 x swing_size = 50; SMB-CH: from bar 51. The
+    tests pin the output sets and F, and the data test of RMI-R's F now runs and passes. Why: 3.5, the first valid bar F
+    of each series, with the W applied max(W, F). Reading OT-R8 (3.5, F): each flag is the porting specification's F as
+    3.5 gives it. RMI's F is 14, not the reviewer's 15, because port A's first possible event is a sell on bar 14. SMB's
+    F is the constant 50, not "both swing levels exist", which depends on the data and would raise the W applied to
+    79-236 bars on synthetic markets. PS's `ready` is port A's own warm-up gate; on real bars F can come later than W,
+    and the data module then applies max(W, F). The data group read SMB and PS differently (N07): the decision on N07
+    kept SMB's constant and gave PS `ready` and `date_allowed` (items 56 and 61), which replaces this item's PS
+    sentences. Can move: the W applied where F > W, and so examinability; on the review's synthetic gold and BTC all 11
+    series had F at or below the table's W (after N07, SNP-2020's F lies above it on a synthetic market that starts
+    before 2020, item 51).
+
+13. **OT-F9, the port tests' opt-in** (all 16 port test files; should fix: they read real bars in a default run). Real
+    bars are skipped unless `TRADEIQ3_REAL_PORTS=1`: the gate is the first statement of each "real" fixture, before the
+    store is touched, and each docstring gives the `heavy.sh` command. SMB's old real-bar passages name the opt-in and
+    `load3(symbol, end="2026-11-13")`. No port A or port B file changed. Why: 3.6, memory-heavy runs go through the
+    agents' lock. Reading OT-R3 (a code contract, 3.6): the opt-in is an environment gate, not the `slow` marker,
+    because `-m "slow or not slow"` would run slow tests outside the lock; all store access in the 16 files goes through
+    that fixture. A scratch plugin that refuses every store and `load3` entry point counted no call in a default run.
+    Can move: nothing (tests only; no port A blob, so round 2 reruns nothing).
+
+**The lines group (ST, PPST, PMAX and AT).**
+
+14. **LN-F1, gold's calendar in AT's test** (`tests/test_tradeiq3_rules_at.py`; findings 1, 4, 6 and 11-14, one bug).
+    The `gold_like` fixture had no weekends. `market()` now takes `t=None` and `walk()` passes its own times, and
+    `gold_like` asserts its calendar (on 120 synthetic days: 17 gaps over 40 hours, no Saturday minute, 17 Monday 1D
+    bars that span two days). The causality test now makes 338 cuts, 24 at Saturday 00:00 and 18 at Monday 00:00, and
+    all pass. Reading LN-R6 (a reading of the test; 4.1, gold's calendar; 7.5 item 2): the truncation test must see
+    gold's calendar, shut from Friday 21:00 to Sunday 23:00 UTC with each Sunday stub merged into Monday's 1D bar; the
+    fixture asserts it, so it cannot silently go back to 24/7. Can move: nothing (tests only).
+
+15. **LN-F2, PPST's words** (`tradeiq3_rules_ppst.py`). `signal_words` and the docstring's "What a row does" now say:
+    TUp is the greater of the raw lower band (the centre minus 3 x ATR(10)) and the previous TUp while the previous
+    close is strictly above the previous TUp, and otherwise the raw lower band; TDown is the mirror; there is no
+    fallback (while the previous bar has no band, its test fails and the band is its raw value); the trend starts at +1
+    and turns on strict closes, with no turn while the previous bar has no bands. The old words said that a reset could
+    not raise TUp; on 40 synthetic walks it did on 1,937 bars, and the new words, written out as code, equal port A bit
+    for bit there. Reading LN-R1 (7.5 item 3; the PPST spec's step 5 and traps 7 and 9; port A's `_band_kernel`): both
+    band tests are strict; the "otherwise" branch takes the raw band whatever the previous band was, so a reset can
+    raise TUp or lower TDown; a missing previous band or close fails its test; the trend starts at +1 on bar 0, so the
+    first event is a sell, and the up test comes first whatever the trend. Can move: PPST rows' words only; no Exec.
+
+16. **LN-F3, sealed-window tests of ST's, PPST's and PMAX's extras** (their rule tests). Windows are named through the
+    shim's `window_span3`. (1) `ST.event_count`, `ST.video_run`, `PP.claim26_stats`, `PP.claim26`, `PM.claim48_counts`
+    and `PM.claim48` are refused on `e1` in four states: nothing frozen, study 4 alone, round 2 alone, and round 2
+    edited after its hash. (2) They open once both tmp freezes match, on synthetic markets built to the data end. (3)
+    `PM.claim48` and `PM.claim49` raise `ValueError` on `e0`, `e2` and `fwd`, frozen or not. (4) `ST.claim12`,
+    `PP.claim27` and `PM.claim49` give "cannot be tested" rows on sealed windows and make no run. (5) On spans labelled
+    `e1` that hold the episodes, the extras raise `SealedError` before both freezes and grade after. (6) The older
+    checks now patch both folders. All 12 refusal tests fail when the counting functions skip the guard. Reading LN-R5
+    (3.1; 3.3; 8.1): `e2` is gold's only; `fwd` runs from 2026-11-13 to the data end (not `fwd-1`); USDJPYm has only
+    `e1`. Claims 48 and 49 accept only `cw` and `e1` (8.1), so other windows raise `ValueError`, frozen or not;
+    `PP.claim27` still raises it for BTC on `e2`, kept because the claims stage hands only `cw` or `e1`. No plan window
+    holds an episode, so the guarded paths are shown on synthetic spans labelled `e1`; synthetic markets reach past
+    2026-11-13 only after both freezes in tmp folders, as the shim's own test does. Can move: nothing (tests only).
+
+17. **LN-F4, no copy of ST's rule in PPST and PMAX** (`tradeiq3_rules_ppst.py`, `_pmax.py` and `_st.py`, and the PPST
+    and PMAX tests; finding 5, with the skeptic's full delegation). PPST's `st_video_exec` is `tradeiq3_rules_st.build`
+    of `video_variant` (checked to be V(PPST)'s matched id), and claim 27 runs V(ST) with `tradeiq3_rules_st.video_run`.
+    PMAX's `claim48_counts` takes its ST side from `tradeiq3_rules_st.event_count`, and its copy `_st_events` is
+    deleted. The F3 and STP imports are dropped from both, the docstrings follow (PPST reading 7, PMAX reading 8, ST's
+    `event_count` and `video_run`), and new tests pin both delegations. Reading LN-R2 (6.1; 8.2, claims 27(a) and 48):
+    V(ST) for claim 27(a) is the ST module's own row and run, and claim 48's ST side is the events of every ST row; no
+    module keeps a copy of ST's rule. Can move: nothing expected (the copies computed ST's rule); claims 27(a) and 48
+    now read ST's own row by construction.
+
+18. **LN-F5, AT's 7.12 pairs** (`tradeiq3_rules_at.py`, `tradeiq3_rules_st.py` and AT's test; finding 9, AT's part). New
+    `pairs(symbol)`: AT-R against AT with the same tokens (1H, 4H and 1D; LS and LO; F0, X0 and S2), 6 pairs on gold and
+    on BTC and none elsewhere, each a grid row, worded "AT-R against AT: does volume help? (the RSI switch in place of
+    the MFI; C5)". ST's `pairs()` docstring no longer implies that every other 7.12 pair only swaps a filter, exit or
+    side. Reading LN-R4, AT's reading 10 (7.12; 6.10's C5): 7.12's only AT control is AT-R against AT with the same
+    tokens; 7.12 pairs AT-C, AT-X, AT-ALT and AT-TICK by no rule. Can move: nothing; `tradeiq3_secondary.pairs_of` forms
+    the same pairs from `grid.csv`.
+
+19. **LN-F6, the information flag of ST's and PPST's claim rows** (both modules and their tests; finding 10, their
+    parts). PPST's `_claim_row` sets `information = window != "cw"`, an `e1` row's note starts "information (8.1: the
+    claims on e1)", and `information` is in `CLAIM_KEYS` (PPST reading 11). ST's `claim12` sets `information` to the
+    claim spec's flag or `w != "cw"` (ST reading 12). The PPST tests assert the flag on claim 26's and claim 27's rows.
+    Reading LN-R3 (8.1): a claim row is information on every window but `cw`, the halves `cw-a` and `cw-b` included, as
+    in PMAX, RMI, COMBO and VST; claim 12(d) on USDJPYm is always information; only `e1` rows get the note's prefix, and
+    ST's notes are unchanged. Can move: how `CLAIMS.md` marks claim rows outside `cw`; no number. PS's and SMB's rows
+    followed after the review (N02, items 47 and 48).
+
+20. **Reading LN-R7, the episode dates** (8.3; the five episode extras, claims 12, 27, 42, 49 and 57). The entry
+    decision is the decision bar's close `tc`; a date span is [first day 00:00, last day + 1 00:00) UTC; and gold's
+    Friday 20:00 4H bar, which closes at Saturday 00:00, is a Saturday decision, as in study 2's MSD-P2. ST, PPST and
+    PMAX keep 8.3's letter so, and PS (item 9) and SMB read it alike. Can move: nothing.
+
+**VST (the vstcombo group).**
+
+21. **VC-F1, 6.7's assertion sees both kinds of decision** (`tradeiq3_rules_vst.py`; the plan-vst-combo lens, should
+    fix). It compared only "not examinable (data)", so a warm-up event that `DATA.md` part 2 missed or invented still
+    passed. A new `BEFORE = "before the span"` sits beside `INSIDE`. `data_expected` returns
+    `{"examinable": word != INSIDE, "warm_up": word == BEFORE}` per timeframe, volume and window, so part 2's
+    three-valued word is kept. A new `_agrees` reads a mapping before the pair form and compares `examinable` and, where
+    the series is examinable, whether a merge start exists against `warm_up`; `check_zero_volume` uses it for every key.
+    The bool, pair and `ZeroVolume` forms behave as before, and no signature changed. The docstrings say what the
+    assertion reaches (item 25). Reading VC-R1 (6.7; 3.5 Part 3; 2.4 part 2): a series' zero-volume decision on a window
+    is of two kinds, a run with a bar inside the span ("not examinable (data)") and a run that ends before it (a warm-up
+    event, settled by a merge check that starts after it). 6.7's "asserts that its own check gives the same decisions"
+    covers both, and part 2's word ("inside the span", "before the span" or "none") carries both, so all three values
+    are read. No entry narrows this; entry 3, item 21 restates both kinds. VST's tests pass (69, 2 skipped), and so do
+    the real gold and BTC checks (2, pass or fail only). Can move: nothing on the expected data; the assertion now fails
+    where part 2 misses or invents a window's warm-up events.
+
+22. **VC-F2, its tests** (`tests/test_tradeiq3_rules_vst.py`). The part 2 test's expectation is in the mapping form. Two
+    planted tables must print "failed": on 1H a warm-up event turned into none (missed), and on 4H none turned into a
+    warm-up event (invented), with the same changes to part 2's own table. A new test, with one run inside the span and
+    another before it, pins that this gives no false failure. Mutants: `_agrees` without the warm-up comparison fails 3
+    tests, and comparing it where the series is not examinable fails 2. Can move: nothing (tests only).
+
+23. **Reading VC-R2 (6.7).** Where part 2's word is "inside the span", it does not say whether another run ends before
+    the span, so the warm-up event is compared only where the series is examinable; comparing it there too would wrongly
+    fail series whose spans also have a counted run before them. Can move: nothing.
+
+24. **Reading VC-R3 (a code contract; 3.5 Part 3).** The module's `merge_from` is set exactly when a counted run ends
+    before the span (the bar after the latest such run always lies inside the series, at or before the span's first
+    bar), so `warm_up` is compared with whether `merge_from` is set. Can move: nothing.
+
+25. **Reading VC-R4 (6.7; 2.3; 3.5 Part 3).** Part 2's word is per window, so the assertion catches a window whose
+    warm-up events part 2 missed or invented, all of them, but not one missed run while another also ends before that
+    span. On the expected data that is enough: inside 6.7's range each counted run that 3.5 Part 3 names lies inside a
+    span, so missing one flips an examinable, and the longer run that it names ends before 6.7's range. Can move:
+    nothing.
+
+26. **Reading VC-R5 (a code contract; 3.5 Part 3; 2.4 part 2).** No new false failure: part 2's span start uses
+    `closed_bars`, which counts complete bars only and equals the module's `searchsorted` except at the data end. Where
+    both say that a series is examinable, their runs before the span match whenever their run lists match, and both
+    lists use the same rule (the "VST" registry entry: zero_run 10, no day-first rule) and the same volume. Can move:
+    nothing.
+
+27. **Reading VC-R6 (a code contract).** The mapping is read before the pair form, because unpacking a two-key dict
+    gives its keys, and a (bool, bool) pair or a two-field named tuple would be read as (examinable, merge_from); hence
+    a dict, not a pair. Can move: nothing.
+
+28. **Reading VC-R7 (6.7; 3.5 Part 3).** 6.7 places the module's check from 117 bars before the earliest window's start
+    to the last loaded bar, which leaves out on purpose the longer run that 3.5 Part 3 names. A run-list comparison, if
+    ever added (N09, item 68), runs from the earliest compared span's start, not over the whole data. Can move: nothing.
+
+**The data module (`tradeiq3_data.py` and its test).** Its readings 3, 7, 8, 12, 13, 15 and 16 (DA-R3 to DA-R16) are
+logged before `DATA.md` part 2 and `run`, which apply them.
+
+29. **DA-F1, the series whose F was "not given"** (`tradeiq3_data.py`; finding (f), fix 1). `DIRECTION_KEYS` now names
+    ST (10, 3), ST-PINE, PPST, its three tie series and PMAX; `_line_valid` reads AT's line `at` for AT and AT-ALT;
+    `first_valid` reads the flag `valid` (`F_FLAG`). ST-PINE now gives F = 9, each tie series its port's first finite
+    `tsl`, and AT-ALT AT's first finite line. Why: 3.5 and 2.4 part 2, part 2 gives every series' F. Reading DA-R7 (3.5,
+    F): F comes from `valid` (or `ready`), then from the first non-zero `direction` of the `DIRECTION_KEYS`, then from
+    the line. On synthetic gold and BTC the series with no F fell from 21 to 16 by this change, and to 5 with the others
+    group's flags (item 12; the five are N06's, item 60). Can move: the W applied where F > W, and so examinability.
+
+30. **DA-F2, the merge check leaves F's flag out** (finding (f), fix 2b). `_agreement` compares every key but `valid`,
+    and keeps the check that both runs give the same keys; readings 7 and 8 are reworded. Reading DA-R8 (3.5 Part 2):
+    the merge check compares the series' values, and `valid` is F's flag; FS's `ready` is still compared, as before;
+    ATR(14)'s `valid`, which the stop reads, has no merge check. An SMB flag based on swings moved none of 408 synthetic
+    1D merge results per symbol. Can move: nothing through the merge check.
+
+31. **DA-F3, the F tests read the production computes** (`tests/test_tradeiq3_data.py`; finding (f), fix 3). ST-PINE's F
+    is its ATR period minus 1 (9); RMI-R runs through part 2 with F its first finite RSI (this test now runs and
+    passes); a new test checks PPST's three tie series and AT-ALT against their ports; another shows that a difference
+    in `valid` alone does not fail a merge check, while the two runs must still give the same keys. Why: 3.5. Can move:
+    nothing (tests only).
+
+32. **DA-F4, a required window that the data rule leaves out** (`tradeiq3_data.py` and its test; finding 2).
+    `row_examinability` writes a bool column `window_data_fail`, True only in the window-level data-rule branch.
+    `row_status` waives such required windows (listed in `required_waived`), and `examinable_required` stays a bool even
+    when every required window is waived (as with BTC's `e1`, its only one). A file without the column gives the strict
+    reading. A series-level zero-volume "data" still fails a row. `DATA.md`'s rows block lists the waived windows.
+    Reading DA-R15 (3.5; 3.7; 7.2-7.4): a required window that the window-level data rule leaves out is waived, as round
+    2's committed item 11 does and as `tradeiq3_exam.exam_verdict` reads it ("passes the windows that remain"); the
+    strict reading is the alternative. Can move: nothing on `DATA.md` part 1's decisions (the data rule keeps every
+    required window of gold and BTC); otherwise the selectable set, the champions and the exam words of a symbol whose
+    required window the data rule leaves out.
+
+33. **DA-F5, reference quarters before a data start** (`tradeiq3_data.py` and its test; finding 3, US30m). `data_rule`
+    checks every quarter it judges against the shim's `DATA_START`, not the first loaded bar, and raises a `ValueError`
+    naming the symbol, window, quarter and reference quarter when the reference lies before the data start; USTECm, with
+    no ruled window, passes. US30m is the named exception (`LATE_REFERENCE`, `late_reference()`): its reference is the
+    M1 bars per calendar second of the whole quarters of 3.7's reference years (2019 and 2020) that start at or after
+    its data start, times each quarter's (or part's) seconds; the reference column and `DATA.md`'s quarters block record
+    it. Reading DA-R3 (3.7; 7.10): this keeps US30m's reference outside `tr`, so a thin quarter never lowers its own
+    expectation; the guard is per judged quarter and keyed on `DATA_START`, where `load3` reads, so synthetic markets
+    pass; gold's, BTC's and the FX pairs' references and decisions are unchanged. Can move: US30m's `tr` quarters, so
+    its transfer examinability; nothing before both freezes.
+
+34. **DA-F6, part 2 on a load that ends before part 1's windows** (finding 4). New `_late_windows` and `_check_end` read
+    part 1's window ends from `data_runs.csv` (falling back to the runs' ends, never to the shim's windows). Part 2
+    checks before the shim's load (the requested end) and after any load (the market's end), and raises a `ValueError`
+    naming the windows, part 1's window end and part 2's load end before anything of the symbol is written. Reading
+    DA-R13 (2.4: part 2 builds on part 1's windows): the stricter check that `data_spans.csv`'s load end equals part 2's
+    is not added, since that file is written after part 1's whole loop and can be stale, and the `data_runs.csv` check
+    catches the case that changes decisions. Can move: nothing; the check is quiet on today's `data_runs.csv`.
+
+35. **DA-F7, rows of markets off the grid** (finding 5, part 1). `grid_variants` raises for a transfer market, or any
+    symbol off the grid; `examinable()` defaults to the grid's markets, so rows of other symbols are never recomputed or
+    deleted. Reading DA-R12 (7.10; 2.4): `tr` is checked at the transfer stage, on the moved rows (N10, item 69). Can
+    move: nothing.
+
+36. **DA-F8, an error inside a series check** (finding 6). `series_checks` runs each read's checks in a new
+    `_read_checks` helper (body unchanged). On any exception it raises
+    `RuntimeError("<symbol> <key> <tf> <volume>: <type> (message withheld, PREREG 3.4; 11, item 9)")` after the handler,
+    with no cause or context; the "need" `ValueError` is unchanged. Reading DA-R16 (3.4): such an error is reported by
+    its type and the read only; `_vst_assertion` is left as it was. A planted NaN kline volume gives exactly that line,
+    with no bar and no value, and part 2 writes nothing. Can move: nothing.
+
+37. **DA-F9, missing tests** (finding 7). Where the longer offset fits, both must pass: a parametrized test fails each
+    offset alone (30 days stands in for 182 on a short synthetic market). The W lead-in edge: windows starting on
+    synthetic bars 644, 655 and 656 give "inside the span" and "data" for the first two, and "before the span", a failed
+    zero-volume merge and "warm-up" for the third. Why: 3.5 Parts 2 and 3. A scratch matrix of 16 mutants is all caught.
+    Can move: nothing (tests only).
+
+**The driver and select (`tradeiq3.py`, `tradeiq3_select.py` and their tests).** No real `run_parts` exist yet, so the
+new store key in the `_market` stamp moves no recorded part.
+
+38. **DR-F1, a store refresh** (finding 1, should fix: a refresh left `run_info.csv`'s spans stale). With no loader,
+    `run_job` reads the store's spans once per run, before the symbol loop, adds them to the `_market` stamp (key
+    `store`) and builds `run_info.csv` from the same spans; the lazy read is gone, and no row stamp holds the spans. A
+    changed span is logged by the symbol's name only, never a tick. Reading DR-R1 (7.5 item 3: a result's identity
+    includes the data served): the store's first and last tick lie past the cut and no row reads them, so they stamp the
+    `_market` part, not a row. After a refresh `run` rewrites that part (buy-and-hold and the spans) and `run_info.csv`
+    and recomputes no row; `freeze`'s refusal of a changed span clears once `run` and `select` run again, and a symbol
+    not rerun stays refused. Can move: nothing; the `_market` part and `run_info.csv` only.
+
+39. **DR-F2, BTC's kline files in `FINALISTS.md`** (finding 2: they were missing when BTC had no champion). `data_check`
+    gains `klines=` (BTC's list: `kline_files3` of the BTC market that it loads again, inside the withheld block), and
+    the new `tradeiq3.kline_sha1(files)` is `binance_identity`'s hash. `freeze` always takes `FINALISTS.md`'s kline
+    lines from that list, and the new `tradeiq3_select.kline_problems` refuses before the cut checks, writing nothing,
+    when (a) on the store's path the list is empty, (b) its sha1 differs from `run_info.csv`'s `binance_sha1` where one
+    is recorded, or (c) the manifest's BTC list differs; the list also goes to `finalists_md` and to the parse-back
+    check. Reading DR-R3 (7.5 item 3; 2.3, BTC's volume is the Binance klines): `FINALISTS.md` records BTC's 1h kline
+    files with their published sha256 whether or not BTC has a would-be champion. Reading DR-R5 (a code contract):
+    `data_check` takes the list when the market's klines are set (truthy), the condition `rederivation_inputs` uses for
+    the manifest's list, so equal markets give equal lists (the reviewer's verdict said "is not None"). Reading DR-R8 (a
+    code contract; 7.5): the `FINALISTS.draft.md` that `select` writes has no kline line when BTC has no would-be
+    champion, and says that `freeze` writes them from the BTC market that its data check loads again. Can move:
+    `FINALISTS.md`'s kline lines; `freeze` may refuse; no result.
+
+40. **DR-F3, exception text on the store's markets** (finding 3). New `withheld(real, what)`: on the store's markets any
+    exception is raised again as `WithheldError` (a `RunError`) `from None`, as
+    `<what>: <type> at <file>:<line> in <function> > ... on the real bars (message withheld, PREREG 3.4)`. It wraps
+    `run_job`'s spans read, load, identity, buy-and-hold and warm-up; `_score`'s build and scoring; `data_check`'s load,
+    identity and klines; `cut_check`'s load; `recompute`'s build and scoring; and `select`'s re-derivation (its loads,
+    identity, klines, build and decision tables). `_per_bar`'s message names the array, not its shape or the bar count.
+    `_Work` gains `real`, and the exception is cleared from `__exit__`'s locals. Reading DR-R2 (3.4): what was being
+    done (the row id, or the job, symbol and module), the type and the code sites are reported, never the message; on a
+    test's market (a loader given) the message is kept; the text is written nowhere. Reading DR-R6 (a code contract):
+    the code sites come from `traceback.walk_tb` (file, line, function), without reading a source line; `WithheldError`
+    subclasses `RunError`, so existing callers still catch it, and a nested wrapper passes an error already withheld
+    unchanged. Reading DR-R7 (a code contract; 3.3, 3.4): the guard errors that pass unchanged are study 2's
+    `HoldOutError` and its subclass, the shim's `SealedError` (with the code check's `CodeChangedError`); study 1's own
+    base `HoldOutError` can fire only while study 1's `FINALISTS.md` is missing, would then be withheld like any other
+    exception, and is not listed because reaching it through study 1's module could trip 3.3's scan. Can move: nothing;
+    error text only.
+
+41. **DR-F4, `freeze`'s read of the store's metadata** (finding 3's remaining gap). `store_span_changes` reads the
+    store's spans inside `withheld(True, ...)`, always, since that metadata is the store's whatever the loader (on a
+    malformed `meta.json` pandas would quote a tick past 2026-11-13); its signature is unchanged. Reading DR-R4 (3.4):
+    `select`'s re-derivation and `freeze`'s data and cut checks report an exception on the store's markets by what was
+    being done, its type and its code sites, and a per-bar array of the wrong length is refused without its shape or the
+    bar count. Can move: nothing.
+
+**The final check.**
+
+42. **FC-F1, ST's video ids on the claim markets** (`tradeiq3_rules_st.py`; a regression of item 2). ST's `video_ids`
+    names K2 only where the shared `video_ids` names V1H (gold and BTC), so only V, K and K1 (= K) are named on a claim
+    market. Before, it raised `KeyError` on EURUSDm, GBPUSDm, USDJPYm and USTECm, in `ST.video_ids`, `ST.video_variant`
+    and claim 12's episode (d) on USDJPYm, the path the claims stage takes. Gold and BTC keep the same keys, values and
+    order (V, K, V1H, VLO, K1, K2). Why: 6.11 (on a claim market only V and K are rows) with 6.1 ("V1H(ST) is K2", on
+    gold and BTC). Can move: nothing; `grid.csv` is byte-identical before and after.
+
+43. **FC-F2, the other groups' tests** (`tests/test_tradeiq3_rules_st.py`, `_ppst.py` and `_pmax.py`; a regression of
+    items 2 and 3). The shared group's test edits, as the lines group had verified them: ST's claim-market test expects
+    V, K and K1, with the plan's rows as values; the describe tests of ST, PPST and PMAX read `C.exit_words(exit, stop)`
+    and assert that an S0 row says neither "out at the stop" nor "after a stop or a target". The ST-SAR LO assertion was
+    left out because it needed N01, and landed with it (item 46). The 11 failing tests (ST 7, PPST 2, PMAX 2) pass. Can
+    move: nothing (tests only).
+
+44. **The final check's runs.** (a) `grid`, exit 0: all 86 count rows equal the plan's table (6.1-6.11) and 6.12's
+    summary; 1,406 rows (672 on gold, 678 on BTC and 56 on the claim markets), 518 eligible on each symbol; how the
+    eligible rows split into selectable and not examinable is `DATA.md` part 2's to decide (2.4). `grid.csv`'s sha256 is
+    141a9bb53cfffbe1308d5d389cfc6d3d453cc36d26da66ce4e82dcd80af36fbe. (b) Every synthetic test (45 files) in one
+    process, with no real-bar opt-in set and a plugin that refuses any read of real bars: 4,725 passed, 425 skipped (419
+    opt-in real-bar tests, and 6 of PMAX's TSF with a length of 2) and 4 failed, all in `tests/test_tradeiq3_report.py`,
+    another workflow's module, which that workflow edited during the run; on its current version the file passes alone
+    (35 passed, 1 xfailed), so none came from the review's fixes. No real-bar read was refused; the shim's committed
+    test listed the store's metadata 15 times (folder names and first and last ticks, no bar), as it does alone. (c) The
+    real-market tests, in one hold of the lock (12:51-13:13 IST) and with `--tb=line`: the eight ports' real-bar tests
+    with `TRADEIQ3_REAL_PORTS=1` (passed: ST 58, PPST 44, RMI 66, PS 26, PMAX 48, SMB 64, VST 72, AT 20) and the nine
+    rule modules' real-market tests (2 passed each, PMAX 3), every step exit 0 and pass or fail only. The shim's
+    real-bar equivalence test was left out (N18, item 64). (d) The static scan alone: 168 passed. (e) Round 2 froze 21
+    seconds after the synthetic session ended, while the real run was on its last steps. The reviewed modules read round
+    2's freeze only through `both_frozen()` and `canonical_both_frozen()`, which stayed False, and the report tests and
+    the static scan, rerun after the freeze, pass. Can move: nothing.
+
+45. **Findings reported open that had landed by the end (X01-X10).** X01 and X02: ST's `KeyError` on the claim markets
+    and the describe tests (items 42 and 43). X03: RMI's describe test, with the others group's edit. X04: the driver
+    put `traceback.format_exc()` of a row error into `RunError`; `_score` now runs inside `withheld`, so the pool
+    formats only the withheld error (item 40). X05: PS's episode edge tests (item 9). X06: a test of claim 67's 32
+    pairs, in part (item 79). X07: entry 6's open points on PS's failure helpers and on PS's and SMB's `load3(symbol)`
+    (items 5 and 6). X08: a collection error of `tests/test_tradeiq3_data.py` from a concurrent edit, gone in the joint
+    session. X09 and X10: failures of `tests/test_tradeiq3_report.py` and `tests/test_tradeiq3_accounts.py` caused by
+    other workflows' concurrent edits; the report file passes alone on its current pair (35 passed, 1 xfailed), the
+    accounts file passed in the final check's joint session, and neither failure came from the review's fixes. Can move:
+    nothing.
+
+**After the commit: the pre-run fixes of this workflow (in the working tree, not committed).** The review's exact
+changes for N01, N02, N03, N05, N07's PS half and N08, with the additions named below; a check of the result; and a
+second fix that added a test of N07's effect and corrected N07's reading, which items 56 and 57 give in place of the
+first fix's.
+
+46. **N01, ST-SAR's words** (`tradeiq3_rules_st.py`, `SIGNAL_WORDS["ST-SAR"]`). Before: "...the script's own model: no
+    stop, so a sell reverses a long and a buy a short, an LS row is always in the market once its first event has filled
+    and an LO row is long or flat". After, the review's text exactly: "...the script's own model: no stop; on LS a sell
+    reverses a long and a buy a short, so the row is always in the market once its first event has filled; on LO a sell
+    only closes the long, so the row is long or flat". The prefix that the describe test reads is kept. Beyond the exact
+    change, the module docstring's ST-SAR bullet got the same wording by side. `test_h_describe_every_row`
+    (`tests/test_tradeiq3_rules_st.py`) asserts that "on LO a sell only closes the long" is in a row's words exactly
+    when its rule is ST-SAR. Why: 4.5 and 7.5 item 3; the old words said "a sell reverses a long" on LO rows too (they
+    were so before the review, so the final check, which fixed regressions only, left them). Reading: `SIGNAL_WORDS` is
+    keyed by rule, so the words change on all 12 ST-SAR rows (6 on gold and 6 on BTC, LS and LO), not only on the 3 LO
+    rows per symbol that the review named; the LS rows say the same thing in a new order. A words check found the other
+    148 of the 160 ST rows on the six grid markets byte-identical. Can move: the words of the 12 ST-SAR rows; no Exec
+    (ST-SAR has no claim-market row).
+
+47. **N02 (a), the information flag of PS's claim rows** (`tradeiq3_rules_ps.py` and its test). `CLAIM_KEYS` gains
+    `information`, and a new `_E1_NOTE` is "information (8.1: the claims on e1)". `_claim_row` now sets
+    `information = window != "cw"`, and on `e1` the note gains that text as a prefix (followed by "; " and the old
+    note), or is that text alone when it was empty. Beyond the exact change: a docstring for `_claim_row`, `information`
+    among the documented row keys, and a new reading C2, worded like PPST's reading 11. Tests: claim 42's `cw` row has
+    the flag False, and its `e1` row True with that note; a window named `e1` over `cw`'s synthetic span inside `dv`
+    gives `cw`'s row but for the window, the note (prefixed) and the flag; the sealed-window rows carry the flag and the
+    `e1` note. Why: 8.1 (item 19). Can move: the information marking of claim 42's rows outside `cw`; no number.
+
+48. **N02 (b), the same for SMB's claim rows** (`tradeiq3_rules_smb.py` and its test). A module `_E1_NOTE`, and `_row`
+    sets the same flag and note (before, it had neither); the docstring's row keys name `information`, and a new reading
+    9 says so. Tests: `cw` rows have the flag False; claims 55 and 56 on a window named `e1` over the same synthetic
+    span inside `dv` equal the `cw` rows but for the window, the note (prefixed) and the flag, and claim 55's rows on
+    `cw-a` are information without the prefix; claim 57 is False on `cw` and prefixed on a leg named `e1`; the
+    sealed-window tests of claims 55, 56 and 57 assert the flag and the note. Why: 8.1. Can move: the information
+    marking of claims 55-57 outside `cw`; no number.
+
+49. **N03, claim 58 without BTC** (`tradeiq3_rules_vst.py`, `claim58`, and its test). After the bad-window `ValueError`
+    and before it reads BTC's context, the extra returns no row when the evidence's markets (`ev.symbols`; by default
+    gold and BTC) leave BTCUSDm out. Before, it always read BTC's context. The docstrings say so. Tests: with gold and
+    BTC the rows are unchanged; with gold alone it returns no row on `cw`, on `cw` with `e1`, and on `e1`, through a
+    context that fails if it is ever called, and a bad window still raises. Why: 8.2, claim 58 is BTC 4H's. Can move:
+    claim 58 on an evidence without BTC (no row, and no BTC context read).
+
+50. **N05, two `pairs()` docstrings** (`tradeiq3_rules_rmi.py`, `tradeiq3_rules_ps.py`). "Every other pair of 7.12 swaps
+    one shared token" became "Every other pair of 7.12 that holds an RMI row (a PS row) swaps one shared token ... and
+    needs no module code", as AT's reads, because 7.12 also pairs scripts against ST, controls and the plan's own
+    levels. Beyond the exact change, PS's module docstring got the same rewording. Can move: nothing (docstrings).
+
+51. **N07, PS's F flag** (`tradeiq3_rules_ps.py` and its test; SMB was not touched for N07). `KEEP` gains port A's
+    `date_allowed` (L306), with a comment that says why; a new `label_valid(out)` (in `__all__`) gives
+    `ready & date_allowed` as a new array; `labels_compute` and `derived_compute` (SNP-A, SNP-AA, SNP-V1, SNP-2020 and
+    SNP-NY) take `valid` from it; reading 11 is reworded. SNP-X's flag (True from bar 1) is unchanged. Tests: the flag
+    of "PS labels" equals `ready & date_allowed`, with `date_allowed` True from bar 0 and F the warm-up; SNP-A's F is
+    the warm-up; on a synthetic BTC 4H market that starts before 2020, SNP-2020's `ready` still turns on at the warm-up,
+    but F is its first 4H bar opening at or after 2020-01-01, above W (267), no label comes before it, and the data
+    module's F agrees (`D.first_valid`, `D.warm_bars`). Why: the decision on N07 (item 61). Can move: SNP-2020's F (item
+    57).
+
+52. **N08, sealed-window tests of claims 58 and 66** (`tests/test_tradeiq3_rules_vst.py`,
+    `tests/test_tradeiq3_rules_combo.py`). VST: on a synthetic BTC market inside `e1`, claim 58 raises `ValueError` on
+    `e0`, `e2` and `fwd`, frozen or not; before both freezes `e1` raises `SealedError` on its own span and on a span
+    inside it that the market holds (through `score_guard` in `claim58_counts`); once both tmp folders are frozen, that
+    span gives six rows, all information, the Binance rows' notes start with 8.1's words, and the counts are those of
+    `claim58_counts` on the span. COMBO: `walk()` gains `start=` (its default unchanged); a `folders` fixture
+    monkeypatches only `STUDY_DIR` and `ROUND2_DIR`, as the static scan allows; `freeze_both` writes stub `FINALISTS.md`
+    files with a matching sha256; on synthetic gold, on gold's calendar inside `e1`, claim 66 (which executes through
+    `run_exec3`) is refused on every sealed window before both freezes and opens after, its `e1` rows equal to its `cw`
+    rows on the same span but for the window, the note and the flag. Reading (3.3; 8.1): claims 58 and 66 accept only
+    `cw` and `e1`, so `e0`, `e2` and `fwd` raise `ValueError`, frozen or not, never `SealedError`. Can move: nothing
+    (tests only).
+
+53. **The second fix: a test of N07's effect** (`tests/test_tradeiq3_data.py`, whose paragraph (h) names it). The new
+    test runs part 2's `series_checks` with the production computes on synthetic markets. Synthetic BTC from before
+    `e0`, one M1 bar an hour, with a Binance outage shaped like the one that 3.5 Part 3 names: a zero-volume run shorter
+    than PS's 20 bars that holds a day's first 4H bar. SNP-2020's F is its first 4H bar opening at or after 2020-01-01
+    (W 267, W applied F). On `e0` and `e1` the closed bars at the start are fewer than F, so the span starts at the data
+    start and holds the run: the series is not examinable, reason "data", and the run's dates are in the detail. On a
+    window from 2021 the span starts after the run, and the series is examinable. "PS labels" keeps F = W = W applied =
+    267, with the run before its spans. On synthetic gold (tick volume, no bar of volume 0) the same F gives "warm-up"
+    on `e0`, `e2` and `e1`. With the old flag (`ready` alone, monkeypatched), F is 267 and `e0` and `e1` are examinable.
+    A mutant that restores the old flag fails the test at its F assertion, so the test pins N07. Can move: nothing
+    (tests only).
+
+54. **The reading of N02.** `information = window != "cw"`, so `cw-a` and `cw-b` count as information too, as item 19
+    reads it for PMAX, RMI, COMBO and VST; only `e1` rows get the note's prefix. No number, word or information mark
+    moves in the claims driver, for three reasons: it marks a part information when its evidence window is not `cw` or
+    the row's flag is set; it calls these extras on `cw` or on `e1` only; and the part still enters the claim's word
+    (`in_word`) on both. The only visible change there is the prefix on `e1` notes. Can move: as items 47 and 48.
+
+55. **The reading of N03.** A bad window still raises first. An evidence with no `symbols` attribute defaults to gold
+    and BTC, so it behaves as before. The driver's one-market pass gives BTC alone, so its claim 58 rows are unchanged;
+    the change only stops another market's pass from reading BTC's context. Can move: as item 49.
+
+56. **The reading of N07 (PS), in place of the first fix's.** Every PS label series ("PS labels", SNP-A, SNP-AA, SNP-V1,
+    SNP-2020 and SNP-NY) takes F's flag from `label_valid(out)`: port A's `ready` (L222, the gate's code 1) and
+    `date_allowed` (L306, code 2), both in `KEEP`. Port A's `date_allowed` is True from bar 0 for every series that
+    starts at the data start, which all but SNP-2020 do, so there the flag equals `ready` and F and the W applied are
+    unchanged; SNP-2020 alone starts at the script's own date, 2020-01-01 (6.4). This replaces the PS sentences of OT-F8
+    and OT-R8 (item 12). Unchanged: SNP-X's flag (True from bar 1), and SMB's constant F of 50 (SMB-CH 51) from OT-F8
+    and OT-R8, the choice made between N07's two readings (item 61). The merge check leaves `valid` out (item 30), so no
+    merge result moves. Checked in the code and the plan: the data module's span starts W applied bars before the
+    window's start, or at the data start when fewer bars exist; its reason is "data" when a counted run lies inside the
+    span and "warm-up" otherwise; `row_examinability` ranks "data" first; SMB's flags are bar >= 50 and bar >= 51. Can
+    move: SNP-2020's F (item 57).
+
+57. **N07's expected effect on `DATA.md` part 2** (expected, not measured: part 2 has not run). SNP-2020's W applied,
+    its F, is more than the closed bars before `e0`, `e1` and gold's `e2`, so its four rows (4H, LS and LO, on gold and
+    on BTC; sensitivity rows, never eligible) become not examinable there. On gold the reason is "(warm-up)". On BTC it
+    is "(data)": the zero-volume span then starts at the data start and holds the Binance outage that 3.5 Part 3 names
+    as holding a day's first 4H bar, and the data module ranks "data" first. `e0` and `e2` end before 2020, so the rows
+    have no label there anyway; `e1` holds 2020, so their 2020 labels (6.4) are no longer examined. On those windows the
+    four rows leave 7.7's base rate and 7.12's `e1` and `e2` pair counts (information; three pairs per symbol: each
+    SNP-2020 row against Supertrend, and its LO row against its LS row). On every later window SNP-2020's zero-volume
+    span starts F bars before the window instead of 267: about a year after the data start on the windows that start in
+    2021 (`d`, `dv`, `cw`, `cw-a`), and about four years after it on those that start in 2024 (`v`, `cw-b`). 2.3 knows
+    no counted run in that added stretch (a run it knows there is too short for PS 4H and holds no day's first bar, 3.5
+    Part 3), so no examinability on `d`, `v`, `dv`, `cw`, `cw-a` or `cw-b` is expected to move. Only SNP-2020's four
+    rows read its series, and none of them is any row's matched row. No eligible row, selectable set, 6.12 count or byte
+    of `grid.csv` moves. `DATA.md` part 2, on the real bars through the lock, decides: it should show SNP-2020's F at
+    the first 4H bar of 2020 on both symbols, BTC's `e0` and `e1` "not examinable (data)", gold's `e0`, `e2` and `e1`
+    "(warm-up)", and no other series or window moved.
+
+58. **What the pre-run fixes can move, and their blob ids.** The five changed rule-module blobs enter every row's
+    run_code (7.5 item 3); no `run_parts` exist yet and study 4 is not frozen, so nothing reruns and no sealed window
+    opened. Blob ids, 40e24d8 -> working tree: `backtesting/research/tradeiq3_rules_st.py` e2d8ffd84e4e -> d7c0fd52ee53,
+    `_ps.py` e8428ec86288 -> f968f89e3ce0, `_smb.py` 4d8bc0ca9535 -> 28231a585a5c, `_vst.py` 301ae555ffdc ->
+    95d3a2f6f314 and `_rmi.py` f72cf5c68fdf -> a83a9e9bedb5; `tests/test_tradeiq3_data.py` a1e16ae0c041 -> 3de1b678ece5,
+    `test_tradeiq3_rules_combo.py` a7e5241d7df8 -> b9492062e7d1, `_ps.py` 7454fde2114a -> 971d731dd74f, `_smb.py`
+    9c52018095c0 -> 8c47ec9fbf15, `_st.py` 4d9cb8e9f76a -> 895b49c42939 and `_vst.py` 9a5bcfd36e1e -> 4dc8616cccbb.
+    `PREREG.md`, port A, port B, `bot_filters*.py`, the frozen code of studies 1-3 and the data module
+    (`tradeiq3_data.py`, still 2a51aaee) are unchanged.
+
+59. **The pre-run tests** (logs in the session's scratch folder, `study4/n_items/`, `study4/prerun/check/` and
+    `study4/prerun/fix2/`). (a) The synthetic suite in one process, with no real-bar opt-in set and the final check's
+    plugin that refuses any read of real bars: the ten rule test files, `test_tradeiq3_data.py`, `test_tradeiq3.py`,
+    `test_tradeiq3_select.py` and the static scan gave 1,140 passed and 19 skipped (the opt-in real tests: 2 per rule
+    module, 3 for PMAX), none failed; no real-bar read was refused, and the store's metadata was not listed. (b) `grid`,
+    exit 0: all 86 count rows ok, the same 1,406 rows and 518 eligible per symbol, and `grid.csv` byte-identical to the
+    final check's (the sha256 of item 44). (c) The real truncation checks of ST, PS, SMB and VST, in one hold of the
+    lock (13:39-13:40 IST), each with only its own opt-in, `-k real_markets` and `--tb=line`: 2 passed each, pass or
+    fail only (RMI's change is a docstring). (d) The claims driver's tests (`tests/test_tradeiq3_claims.py`, which reads
+    these extras; unchanged): 43 passed, no real read. (e) The second fix: its test passes alone and fails with the old
+    flag restored; the affected set (`test_tradeiq3_data.py`, `test_tradeiq3_rules_ps.py` and the static scan, which
+    reads every test file) gave 290 passed and 2 skipped (PS's real opt-ins), with no real read; no real-bar test was
+    rerun, since no rule or data code changed. During the first fix one of its own new assertions failed (a bound on the
+    flips of the half-year synthetic span was set too high) and was lowered before the full run. (f) The check: `grid`
+    again (exit 0, `grid.csv` byte-identical), the words check of item 46, and two synthetic sessions with the same
+    plugin and no opt-in: the ST, PS, SMB, VST, COMBO and RMI rule tests with the claims driver's tests and the static
+    scan, 722 passed and 12 skipped; the data, driver, select, shared, AT, PMAX and PPST tests with the report and exam
+    tests, 520 passed, 7 skipped and 1 xfailed; no real-bar read was refused and the store's metadata was not listed.
+    Can move: nothing.
+
+**The decisions on the items left to the plan's owner (logged as readings).**
+
+60. **N06, the five series that give no F of their own.** VST, VS-H, AT-C, AT-R and study 2's Heikin Ashi (XM2's) give
+    no F flag, so `DATA.md` part 2 prints their F as "not given". They use the W of 3.5's table (117, 117, 18, 77 and 7
+    bars), which encodes the specs' F. No flag is added, and neither group's proposal is taken (the first finite bar of
+    each series' line or of the Heikin Ashi open; AT-R's RSI, and a vote-ready flag for VST and VS-H). Can move:
+    nothing; the W applied is the table's, as before.
+
+61. **N07, the two F flags in dispute.** SMB keeps the constant of 3.5's table, F = 50, the first confirmable swing
+    (SMB-CH 51), not "both swing levels exist", which depends on the data (item 12). PS's label series use
+    `ready & date_allowed` (items 51 and 56), so SNP-2020, a sensitivity row, gets its later F (item 57). Can move: the
+    examinability of SNP-2020's four rows on `e0`, `e1` and gold's `e2`; nothing for SMB.
+
+62. **N15 and N16, how real-bar tests run until both freezes.** Every real-bar test runs through the memory lock and
+    only with `--tb=line`, never with `--tb=long`, `-l` or `--full-trace`, until both freezes (item 5's warning). This
+    covers the ten port test files that call `load3` outside a pass-or-fail helper (N16) and the shim's equivalence test
+    (N15); neither is changed (items 74 and 75). Can move: nothing.
+
+63. **N17, the stale port A docstrings.** Port A's usage examples that name study 2's loader, and its status sentences,
+    stay as written, because round 2 admitted port A's blobs at 2fc12a3, and a change would make round 2 rerun (3.6).
+    This closes entry 6's open point "Stale port docstrings" for port A; port B's are item 76. Can move: nothing; they
+    are text, not calls, and the static scan does not read them.
+
+64. **N18, the shim's real-bar equivalence test (PREREG 4.1).** It runs before `run`, through the memory lock and with
+    `--tb=line` (`TRADEIQ3_REAL_EQUIV=1`, `tests/test_tradeiq3_market.py -k real_bars`): it keeps only the bars of
+    2021-2023 before computing anything, and reports pass or fail only. The final check left it out because it
+    reproduces study 2's trades and scores on real bars, which that step could not compute; the plan schedules it (4.1;
+    11, item 6; entry 4, items 21 and 23), and it tests the committed shim, not the reviewed code. Result: it ran at
+    13:19 IST, after the review's commit and before the pre-run fixes, in the orchestrator's queue
+    (`study4/s4q/data1.sh`, which takes the memory lock that `heavy.sh` uses), with `--tb=line`: 2 passed (gold and
+    BTC), pass or fail only (`study4/s4q/data1/equivalence.log`). The shim and its test are unchanged since 2ac7fd8.
+
+65. **N10 and N11, before the transfer check and the report.** N10: `tr`'s merge checks are printed into `DATA.md` (2.4
+    and 3.5 Part 2 say that `DATA.md` prints the merge checks) or logged as living in `transfer_examinable.csv`, before
+    the transfer check (9.2 step 12). N11: the report reads `data_status.csv`'s `required_waived` column and says which
+    symbol's champions can at most "pass the windows that remain" (3.7), before the report. Can move: where `tr`'s merge
+    checks are printed; `RESULTS.md`'s words where a required window is waived (none today).
+
+**Every finding left unfixed, with its reason.** N01, N02, N03, N05, N07's PS half and N08 landed after the review
+(items 46-52).
+
+66. **N04 (superseded).** No `pairs(symbol)` in the VST and SMB modules (VS-H against VS-T; SMB-CH against SMB; SMB-X1
+    against SMB|F0|X0|S2). The others group took route B with the skeptic (item 10): `tradeiq3_secondary.pairs_of` forms
+    every 7.12 pair from `grid.csv` (its controls hold VS-H against VS-T, AT-R against AT, SMB-CH against SMB, RMI-R
+    against RMI and SNP-X against SNP, and its plan rules SMB-X1 and SNP-M), and `tradeiq3_claims.claim67_pairs` forms
+    claim 67's 32 pairs. So 7.12's pairs are the secondary driver's; ST, RMI, PS, PMAX, AT and COMBO also expose a
+    `pairs()` helper. Can move: nothing.
+
+67. **N06 and N07's SMB half (decided, items 60 and 61).** No F flag is added for the five series, and SMB's flag keeps
+    the constant. The groups' exact changes stay in the record. Can move: nothing.
+
+68. **N09 (not needed).** The optional run-level comparison of 6.7's assertion with part 2's `zero_series` table. It
+    would act only if another group's file passed `zero_series`; on the expected data the required fix already reaches
+    every counted run in 6.7's range (item 25), and the runs themselves are compared with `DATA.md` part 1's
+    `data_zero_volume.csv` by VST's port test (`test_real_bars_zero_volume_runs_are_data_md_s`). Can move: nothing.
+
+69. **N10 (open; item 65).** Transfer rows (`from_id` keys, the "transfer information" status, US30m's later quarter
+    start) are not in the data module. `tradeiq3_secondary.transfer` moves `FINALISTS.md`'s roles with
+    `C.transfer_variant` and `matched_variant`, keys `transfer_examinable.csv` by `from_id` and searches quarter starts
+    with the data module's series checks on part 1's `tr` runs; it never calls part 2, `row_examinability` or
+    `row_status`. Left to the secondary (transfer) workflow, before the transfer check. Can move: where `tr`'s merge
+    checks are printed.
+
+70. **N11 (open; item 65).** The report should read `required_waived`. Left to the report workflow:
+    `tradeiq3_exam.exam_verdict` already gives that verdict, citing the data module's reading 15. Can move:
+    `RESULTS.md`'s words where a required window is waived (none today).
+
+71. **N12 (not changed).** The shared test's causal loop compares one prefix cut, at two thirds of the bars: it catches
+    a one-bar peek in RMI's output, but passed a peek that fed RMI's compute the close shifted by one bar, because the
+    discrete outputs did not change at the cut bar. Not changed: the registry's computes feed only 3.5's merge checks,
+    not row decisions, whose causality 7.5 item 2's truncation tests check with many cuts. More cuts remain an option.
+    Can move: nothing.
+
+72. **N13 (not needed).** Bar indexes and counts in the guards' own messages: `tradeiq3_rules_common.py`'s "bar N: a buy
+    and a sell event on one bar" and "the bars {n}", the AT and COMBO modules', and port A's in PMAX, ST and PPST. On
+    the store's markets the driver now withholds all of them (item 40), and port A cannot be edited (round 2 admitted it
+    by blob at 2fc12a3). Can move: nothing.
+
+73. **N14 (information for the exam and the accounts).** `tradeiq3_exam` builds the driver's `_Work` without the new
+    `real` field (default False), so its pool keeps row messages; `tradeiq3_accounts` calls `run_job` with no loader, so
+    it now reads the store's spans once per run and withholds a load, identity or warm-up error, while its own
+    `_compute` is not wrapped. Left so: 3.4 binds only until both freezes, and the exam and the accounts run after them;
+    the new keyword arguments have defaults, and `store_span_changes` and `data_check` keep their signatures. Can move:
+    nothing.
+
+74. **N15 (not applied).** The shim's real-bar equivalence test loads from the data start
+    (`load3(symbol, end="2024-01-01")`), catches only `FileNotFoundError`, and its handler is not `from None`. Not this
+    review's file (the shim is committed), and harmless today, because the guarded block sees only the bars of
+    2021-2023; it runs with `--tb=line` (item 62). The record gives the exact change (report an error by its type,
+    `from None`, and fail a `load3` error after the block), for the test's next real run if it is wanted. Can move:
+    nothing (tests only).
+
+75. **N16 (latent).** Ten port test files (both ports' tests of ST, PPST, RMI, PMAX and AT) call `load3` outside a
+    pass-or-fail helper and catch only `FileNotFoundError`, so another `load3` error would print the raising frame's
+    arguments (the market's M1 arrays from the data start) under a long traceback. Latent: `load3` succeeds on every
+    market, the opt-in keeps these tests out of default runs, and the change would need heavy reruns of ten
+    reconciliations of record. So they run only with `--tb=line` (item 62); VST's pattern is the exact change if it is
+    ever made. Can move: nothing (tests only).
+
+76. **N17 (port B's docstrings).** Port A's stay as written (item 63). Port B's docstrings that name study 2's loader as
+    the source of the drafts' measurements, and its sections "What the readings change on our bars", which keep the
+    drafts' whole-span facts (entry 6; PREREG 11, item 9), were not tidied either: no group took them, and they are
+    cosmetic. Nor was ST's port B's sentence that its ST-PINE has not been run on market data
+    (`tests/tradeiq3_oracle_st.py`). Can move: nothing.
+
+77. **N18 (done before `run`: passed, item 64).** Left out of the final check on purpose, since that step could compute
+    no trade list or score on real data. Can move: nothing.
+
+78. **N19 (this entry).** The review's groups left `DEVIATIONS.md`, the plan owner's record, unwritten; 9.2 step 8 asks
+    for this entry before `run`, from the record's fixes, readings and open findings and its list of what the groups
+    asked to be logged. Can move: as each item says.
+
+79. **X06's remainder, claim 67's pairs.** `tests/test_tradeiq3_claims.py` asserts 32 pairs on gold and counts claim
+    67's wins over them on synthetic trades. Not asserted there (the claims workflow's file): BTC's pairs, what a market
+    off the grid gives (today 32 pairs, none of whose ids is a grid row, item 10; the driver calls it on gold and BTC
+    only), every id a grid row, and no pair of SMB-X3. Item 10's synthetic check found 32 pairs on gold and on BTC,
+    every id a grid row. Can move: nothing.
+
+**What it changes.** Nothing in the plan: no rule, filter, window, threshold or row of section 6 changes, and 6.12's
+counts hold (`grid.csv` is byte-identical after the final check and after the pre-run fixes). The changes are words (48
+S0 rows, PPST's rows and the 12 ST-SAR rows), the information marking of claim rows outside `cw`, guards on sealed
+windows, withheld error text, the data module's F, merge check, waiver and end checks, which `DATA.md` part 2 will
+apply, SNP-2020's later F, and tests. None of it is a profit, a loss, a trade list or a score of a rule. Can move: as
+each item says.
+
+(Checked and corrected before run, 29 Nov 2026.)

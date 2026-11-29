@@ -29,7 +29,9 @@ the warm-up rule (3.5) and the rows' examinability (3.5, 6.12, 7.2, 7.6).
     a read's checks reported by its type only (reading 16).
 (h) The rule modules' series through part 2's checks with their production computes: the two port additions
     (``tradeiq3_rules_st``'s ST-PINE on ``pine_supertrend``, ``tradeiq3_rules_rmi``'s RMI-R on ``rmi(osc="rsi")``),
-    PPST's tie series and AT-ALT, and their F on the bars (reading 7).
+    PPST's tie series and AT-ALT, and their F on the bars (reading 7); SNP-2020's F, its first bar of 2020 (the PS
+    module's ``label_valid``: ready and date_allowed), which makes its 4H series "not examinable (data)" on BTC's e0
+    and e1 (its zero-volume span then starts at the data start) and "(warm-up)" on gold's e0, e2 and e1.
 
 Synthetic markets only (PREREG 3.3): M1 times and bars made here, no store, no Binance file, no real bar. Prices lie
 near 7.8e8 (gold) and 5.6e8 (BTC), so that a printed price or level would show as a number with nine digits before
@@ -1256,3 +1258,59 @@ def test_h_rmi_rs_f_is_its_first_finite_rsi_bar():
     out = D.series_checks(ctx, [read], plan_of(("w", [("2021-04-01", "2021-04-25")])))
     s = out["series"].iloc[0]
     assert s.F == int(np.argmax(np.isfinite(rsi))) and 0 < s.F <= 77 and s.W_used == 77
+
+
+def test_h_snp_2020s_f_is_its_first_bar_of_2020_so_btcs_e0_and_e1_spans_hold_the_outage(monkeypatch):
+    """The PS label series' F flag (``tradeiq3_rules_ps.label_valid``, its reading 11): the port's ``ready`` (L222)
+    and ``date_allowed`` (L306). SNP-2020's start date makes its F its first 4H bar opening at or after 2020-01-01,
+    and the W applied is F. Synthetic BTC from 2018-01-01 (one M1 bar an hour) with a 32-hour Binance outage that
+    zeroes seven 4H bars and holds a day's first one, as 3.5 Part 3 expects of 2018-02-08's: on e0 and e1 F is more
+    than the closed bars at the start, so the zero-volume span starts at the data start and holds the run, and the
+    reason is "data" (ranked before "warm-up"); on a window from 2021 the span starts F bars before it, the bar count
+    of 2020, after the run, and the series is examinable. "PS labels" (from the data start) keeps F = W = 267, the
+    run before its spans. On gold (tick volume: no bar of volume 0) the same F gives "warm-up" on e0, e2 and e1. With
+    the old flag (``ready`` alone) SNP-2020's F was the table's W, and e0 and e1 were examinable."""
+    from backtesting.research import tradeiq3_rules_ps as RP
+    t = np.arange(S.s_of("2018-01-01"), S.s_of("2021-06-10"), HOUR, dtype=np.int64)
+    ctx = S.Context3(with_klines(market(BTC, t, seed=13), (("2018-02-08 01:00", 32),)))
+    snp, lab = C.Read(RP.SERIES["SNP-2020"], "4H", "auto"), C.Read(RP.LABELS, "4H", "auto")
+    plan = plan_of(("e0", [("2018-04-01", "2018-11-13")]), ("e1", [("2018-11-13", "2021-01-01")]),
+                   ("d21", [("2021-01-01", "2021-06-01")]))
+    b = ctx.bars("4H")
+    F = int(np.searchsorted(b.t, RP.SCRIPT_START))                 # the first 4H bar opening at or after 2020-01-01
+    runs = D.counted_runs(C.get(snp.key), "4H", D.volume_of(ctx, "4H", "auto"), b)
+    assert len(runs) == 1
+    r0, r1 = runs[0]                                                # shorter than 20 bars, counted for the VWAP
+    assert r1 - r0 + 1 == 7 < C.get(snp.key).zero_run and D.day_first(b)[r0:r1 + 1].any()
+    out = D.series_checks(ctx, [snp, lab], plan)
+    s = out["series"].set_index("series")
+    assert (s.loc[snp.key, "F"], s.loc[snp.key, "F_time"], s.loc[snp.key, "W"], s.loc[snp.key, "W_used"]) == \
+        (F, "2020-01-01 00:00", 267, F)
+    assert s.loc[lab.key, "F"] == s.loc[lab.key, "W"] == s.loc[lab.key, "W_used"] == 267
+    ex = {(r.series, r.window): r for r in out["examinable"].itertuples(index=False)}
+    for w in ("e0", "e1"):
+        r = ex[(snp.key, w)]
+        assert r.bars_at_start < F and not r.formula and not r.examinable, w
+        assert (r.zero_volume, r.reason) == ("inside the span", "data"), w
+        assert "a zero-volume run inside the span (2018-02-08 04:00 to 2018-02-09 08:00)" in r.detail, w
+        assert ex[(lab.key, w)].formula and ex[(lab.key, w)].zero_volume == "before the span", w
+    r = ex[(snp.key, "d21")]
+    in_2020 = int(((b.t >= S.s_of("2020-01-01")) & (b.t < S.s_of("2021-01-01"))).sum())
+    assert r.formula and r.bars_at_start - F == in_2020 > r1                 # the span starts after the run
+    assert (r.zero_volume, r.zero_merge, r.examinable, r.reason) == ("before the span", "pass", True, "")
+    # gold: no bar of volume 0, so the same F gives "warm-up" on every window before 2020
+    tg = np.arange(S.s_of("2016-01-04"), S.s_of("2021-01-10"), HOUR, dtype=np.int64)
+    g = D.series_checks(S.Context3(market(GOLD, tg, seed=14)), [snp],
+                        plan_of(("e0", [("2016-04-01", "2017-01-01")]), ("e2", [("2017-01-01", "2018-11-13")]),
+                                ("e1", [("2018-11-13", "2021-01-01")])))
+    assert g["series"].iloc[0].F_time == "2020-01-01 00:00"
+    ge = g["examinable"]
+    assert list(ge.window) == ["e0", "e2", "e1"] and not ge.formula.any() and not ge.examinable.any()
+    assert set(ge.zero_volume) == {"none"} and set(ge.reason) == {"warm-up"}
+    # the old flag (the port's ready alone): F was the table's W, and the run lay before both spans
+    monkeypatch.setattr(RP, "label_valid", lambda o: np.asarray(o["ready"], bool))
+    old = D.series_checks(ctx, [snp], plan)
+    assert old["series"].iloc[0].F == old["series"].iloc[0].W_used == 267
+    oe = old["examinable"].set_index("window")
+    for w in ("e0", "e1"):
+        assert oe.loc[w, "formula"] and oe.loc[w, "zero_volume"] == "before the span" and oe.loc[w, "examinable"], w

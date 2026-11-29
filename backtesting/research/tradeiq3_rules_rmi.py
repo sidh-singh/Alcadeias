@@ -577,7 +577,7 @@ def claim67_pairs(symbol: str) -> List[Tuple[str, str]]:
 def pairs(symbol: str) -> List[Tuple[str, str, str]]:
     """7.12's pairs that only this script has, on a symbol (reading 8): (the row, the row it is paired with, what is
     compared): RMI-R against RMI with the same tokens (timeframe, side, F0, X0, S2): does volume help? Every other pair
-    of 7.12 swaps one shared token (the filter, the exit, the side) and needs no module code."""
+    of 7.12 that holds an RMI row swaps one shared token (the filter, the exit, the side) and needs no module code."""
     if symbol not in C.SYMBOLS:
         return []
     out = []

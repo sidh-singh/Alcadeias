@@ -20,9 +20,10 @@ Study 4's SMB rule rows (``backtesting/research/tradeiq3_rules_smb.py``): PREREG
     reading is caught; the real-market check runs only when asked for, through the memory lock, pass or fail only.
 (f) The claims: whipsaw stretches by hand, claim 55's counts against a plain transcription, claim 56's seeded draws
     (a skip gates the entry only) executed by the harness, claim 57's episode check on hand-made trades, the three
-    extras' rows on a synthetic evidence, and the guard (3.3): each extra driven with e0, e1, e2 and the forward window,
-    refused (or, for claim 57's episode, nothing computed) while the guard's folders hold no FINALISTS.md, open once
-    both are frozen (tmp folders).
+    extras' rows on a synthetic evidence with their information flag (reading 9: graded on cw, information on every
+    other window, an e1 row's note saying so), and the guard (3.3): each extra driven with e0, e1, e2 and the forward
+    window, refused (or, for claim 57's episode, nothing computed) while the guard's folders hold no FINALISTS.md,
+    open once both are frozen (tmp folders).
 (g) The words of every row, ``warm`` and ``main_signal``, and the hygiene of both files (PREREG 3.3).
 
 Synthetic markets only (PREREG 3.3), from 2021-03-01 or 2022-05-01, inside study 4's open span [2021-01-01,
@@ -951,12 +952,25 @@ def evidence(ctxs, span, windows=("cw",)):
     return SimpleNamespace(symbols=list(ctxs), context=lambda s: ctxs[s], span=lambda w, s: span, windows=windows)
 
 
+E1_NOTE = "information (8.1: the claims on e1)"      # reading 9: an e1 row's note starts so
+
+
+def same_but_window(x, y) -> bool:
+    """Two claim rows equal on every key but window, note and information (floats by value, two NaN equal)."""
+    keys = set(x) - {"window", "note", "information"}
+    if keys != set(y) - {"window", "note", "information"}:
+        return False
+    nan = lambda a: isinstance(a, float) and np.isnan(a)                       # noqa: E731
+    return all(x[k] == y[k] or (nan(x[k]) and nan(y[k])) for k in keys)
+
+
 def test_f_the_claim_extras_rows_on_a_synthetic_evidence(chop):
     gold = chop
     b = gold.bars("4H")
     span = (str(M.utc(int(b.t[60]))), str(M.utc(int(b.tc[-1]))))
     ev = evidence({GOLD: gold}, span)
-    keys = {"claim", "part", "symbol", "window", "rows", "test", "class", "holds", "verdict", "note", "start", "end"}
+    keys = {"claim", "part", "symbol", "window", "rows", "test", "class", "holds", "verdict", "note", "start", "end",
+            "information"}
     r55 = R.claim55(ev)
     assert [r["claim"] for r in r55] == [55, 55] and [r["class"] for r in r55] == ["M", "C"]
     x = R.claim55_stats(gold, *span)
@@ -968,6 +982,16 @@ def test_f_the_claim_extras_rows_on_a_synthetic_evidence(chop):
         assert keys <= set(r) and r["symbol"] == GOLD and r["window"] == "cw"
         assert r["verdict"] in ("holds", "does not hold") or r["verdict"].startswith("cannot be tested here (")
         assert r["start"] >= span[0][:10] and r["end"][:10] <= span[1][:10]       # nothing outside the window
+        assert r["information"] is False and not r["note"].startswith("information")   # reading 9: cw is graded
+    # reading 9 (8.1): after both freezes the same table on e1 is information. A window named e1 over the same
+    # synthetic span inside dv gives the same rows, marked information, each note starting with 8.1's words
+    on_e1 = evidence({GOLD: gold}, span, windows=("e1",))
+    e1 = R.claim55(on_e1) + R.claim56(on_e1, draws=4)
+    assert len(e1) == 4 and all(r["window"] == "e1" and r["information"] is True for r in e1)
+    for r, c in zip(e1, r55 + r56):
+        assert r["note"] == f"{E1_NOTE}; {c['note']}" and same_but_window(r, c), r["part"]
+    half = R.claim55(evidence({GOLD: gold}, span, windows=("cw-a",)))           # a half of cw: information too
+    assert all(r["information"] is True and not r["note"].startswith("information") for r in half)
     assert R.claim57(ev) == []                                                   # the episode is BTC's
     # claim 57 on a BTC market that holds June 2022 (synthetic prices: the episode is not found, the row is made)
     mk = walk(61, 17, symbol=BTC, base=30000.0, sp=5.0, start=M.s_of("2022-05-01"))
@@ -975,6 +999,10 @@ def test_f_the_claim_extras_rows_on_a_synthetic_evidence(chop):
     rows = R.claim57(ev57)
     assert len(rows) == 1 and rows[0]["class"] == "E" and rows[0]["holds"] is False and rows[0]["claim"] == 57
     assert rows[0]["verdict"] == "does not hold" and rows[0]["candidates"] >= 0
+    assert rows[0]["information"] is False and keys <= set(rows[0])
+    e1_57 = R.claim57(evidence({BTC: S.Context3(mk)}, ("2022-05-01", "2022-07-01"), windows=("e1",)))
+    assert len(e1_57) == 1 and e1_57[0]["information"] is True and same_but_window(e1_57[0], rows[0])
+    assert e1_57[0]["note"] == f"{E1_NOTE}; {rows[0]['note']}"
     rows = R.claim57(evidence({BTC: S.Context3(mk)}, ("2022-05-01", "2022-06-20")))
     assert rows[0]["holds"] is None and rows[0]["verdict"].startswith("cannot be tested here")
 
@@ -1040,6 +1068,7 @@ def test_f_claim55_refuses_every_sealed_window_before_both_freezes_and_opens_aft
             rows = R.claim55(on({s: ctx}, (w,)))
             assert [(r["claim"], r["window"], r["symbol"]) for r in rows] == [(55, w, s)] * 2
             assert all(r["holds"] is None and r["start"] == r["end"] == "" for r in rows), w
+            assert all(r["information"] is True and r["note"].startswith(E1_NOTE) is (w == "e1") for r in rows), w
             assert R.claim55_stats(ctx, *S.window_span3(w, s))["bars"] == 0
 
 
@@ -1064,6 +1093,7 @@ def test_f_claim56_refuses_every_sealed_window_before_both_freezes_and_opens_aft
     rows = R.claim56(on({GOLD: gold_2020}, ("e1",), inside), draws=2)
     assert [(r["claim"], r["window"], r["class"]) for r in rows] == [(56, "e1", "B")] * 2 and rows[1]["draws"] == 2
     assert all(r["start"] == "" or inside[0] <= r["start"][:10] <= r["end"][:10] <= inside[1] for r in rows)
+    assert all(r["information"] is True and r["note"].startswith(f"{E1_NOTE}; ") for r in rows)     # reading 9
 
 
 def test_f_claim57_computes_nothing_on_a_sealed_window(btc, gold, folders):
@@ -1080,6 +1110,7 @@ def test_f_claim57_computes_nothing_on_a_sealed_window(btc, gold, folders):
             rows = R.claim57(on({BTC: btc}, (w,)))
             assert len(rows) == 1 and rows[0]["window"] == w and rows[0]["holds"] is None, w
             assert rows[0]["verdict"] == want and rows[0]["start"] == rows[0]["end"] == "", w
+            assert rows[0]["information"] is True and (rows[0]["note"] == E1_NOTE) is (w == "e1"), w
         with pytest.raises(ValueError):
             R.claim57(on({BTC: btc}, ("e2",)))
         assert R.claim57(on({GOLD: gold}, ("e1",))) == []

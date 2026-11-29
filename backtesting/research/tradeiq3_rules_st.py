@@ -71,8 +71,8 @@ What a row does (6.1, 4.2, 4.5, 5.5)
   their rule token:
   - ST (the base set, the C1 extras, the exits, SA, the claim-market rows): those events;
   - ST-SAR (6.1: "the script's own model (always in on LS; long or flat on LO)"): the same events with no stop (S0;
-    R on 2 x ATR(14), 4.4): a sell reverses a long and a buy a short, so an LS row is always in once its first event
-    inside the window has filled, and an LO row is long or flat;
+    R on 2 x ATR(14), 4.4): on LS a sell reverses a long and a buy a short, so the row is always in once its first
+    event inside the window has filled; on LO a sell only closes the long, so the row is long or flat;
   - ST-PINE (6.1: "a control: TradingView's ``ta.supertrend(3, 10)`` on hl2. It flips against the current band; it
     is a different algorithm (spec trap 4)"): the buy and sell events of port A's ``pine_supertrend`` (factor 3, ATR
     period 10), which the port defines.
@@ -567,8 +567,9 @@ _ST_WORDS = ("Supertrend (10, 3), KivancOzbilgic's script (Pine v4; ATR period 1
              "a buy event is the trend turning up, a sell event the trend turning down (they alternate)")
 SIGNAL_WORDS: Dict[str, str] = {
     "ST": _ST_WORDS,
-    "ST-SAR": (f"{_ST_WORDS}; the script's own model: no stop, so a sell reverses a long and a buy a short, an LS row "
-               "is always in the market once its first event has filled and an LO row is long or flat"),
+    "ST-SAR": (f"{_ST_WORDS}; the script's own model: no stop; on LS a sell reverses a long and a buy a short, so the "
+               "row is always in the market once its first event has filled; on LO a sell only closes the long, so the "
+               "row is long or flat"),
     "ST-PINE": ("TradingView's built-in ta.supertrend(3, 10) on hl2, a control (Wilder's ATR(10), factor 3, as the "
                 "Pine reference manual defines it): its lower band keeps its previous level unless its raw value is "
                 "higher or the previous close fell below that level (a missing previous band read as 0), the upper "

@@ -123,13 +123,13 @@ shim's ``Context3`` from the data start) and optionally ``ev.span(window, symbol
 ``tradeiq3_market.window_span3``). A row's keys: claim, part, symbol, window, rows, test, class (8.1's tolerance
 class), holds (True / False; None when the part cannot be tested), verdict ("holds", "does not hold" or "cannot be
 tested here (reason)"), note, start and end (the first open and the last close of the bars counted, inside the
-window), and the part's figures. Nothing outside the window is counted; the indicators read the history before it as
-their warm-up only. Every window that an extra counts or executes on passes the shim's ``score_guard``: claim 55's
-counts call it first (``claim55_stats``) and claim 56 executes through ``run_exec3``, which calls it, so before both
-freezes a window outside [2021-01-01, 2026-11-13) (``e0``, ``e1``, ``e2``, the forward windows) raises
-``SealedError`` (3.3). Claim 57 executes (through ``run_exec3`` too) only on a window that holds its episode's month,
-June 2022, which no sealed window does: elsewhere nothing is executed, and its row says that it cannot be tested
-there, from the dates alone.
+window), information (True on every window but ``cw``, reading 9) and the part's figures. Nothing outside the window
+is counted; the indicators read the history before it as their warm-up only. Every window that an extra counts or
+executes on passes the shim's ``score_guard``: claim 55's counts call it first (``claim55_stats``) and claim 56
+executes through ``run_exec3``, which calls it, so before both freezes a window outside [2021-01-01, 2026-11-13)
+(``e0``, ``e1``, ``e2``, the forward windows) raises ``SealedError`` (3.3). Claim 57 executes (through ``run_exec3``
+too) only on a window that holds its episode's month, June 2022, which no sealed window does: elsewhere nothing is
+executed, and its row says that it cannot be tested there, from the dates alone.
 * ``claim55`` (8.2 claim 55; the ST and SMB ports, 4H). (a) A whipsaw stretch is a run of 20 consecutive 4H bars that
   holds 3 or more ST (10, 3) events (flips); overlapping runs are merged into one stretch. The part holds (M: "most" of
   a set other than the six is more than half, 8.1) when SMB prints no event in more than half of the stretches. (b) C,
@@ -190,6 +190,10 @@ Readings where the plan is silent (proposed for DEVIATIONS.md, before any result
 8. ``build`` accepts the rows of ``variants`` exactly (and, on a transfer market, a transfer row whose frozen row,
    ``params['from_id']``, is one of them with the same tokens): a COMBO row with SMB's signal is the combo module's,
    which reads ``main_signal``.
+9. Every claim row says whether it is information (8.1: "After both freezes the same table on e1 is information";
+   3.1 and 7.6 list the claims on e1 as information): ``information`` is True on every window but ``cw`` and False on
+   ``cw``, as the ST, PPST, PMAX, RMI, COMBO and VST extras mark theirs, and an e1 row's note starts "information (8.1:
+   the claims on e1)". Claims 55-57 are graded on ``cw`` only.
 """
 
 from __future__ import annotations
@@ -559,6 +563,7 @@ def describe(variant: M.Variant) -> str:
 # ───────────────────────────── the claims (8.1-8.3) ─────────────────────────────
 
 CLAIM_WINDOWS = ("cw",)            # 8.1: the video's window (after both freezes, e1 as information)
+_E1_NOTE = "information (8.1: the claims on e1)"    # an e1 row's note (reading 9)
 STRETCH_BARS = 20                  # claim 55 (a): a run of 20 consecutive 4H bars ...
 STRETCH_EVENTS = 3                 # ... that holds 3 or more ST events
 DELAY_BARS = 25                    # claim 55 (b): the median delay >= 25 bars
@@ -750,9 +755,14 @@ def episode_check(trades: pd.DataFrame, tc, spec: Mapping[str, object], symbol: 
 
 def _row(claim: int, part: str, symbol: str, window: str, rows: str, test: str, cls: str, holds: Optional[bool],
          note: str, start: str, end: str, why: str = "", **figures) -> Dict[str, object]:
+    """One claim row. ``information``: every window but ``cw`` (8.1: "After both freezes the same table on e1 is
+    information"; reading 9), and an e1 row's note says so."""
     verdict = ("holds" if holds else "does not hold") if holds is not None else f"cannot be tested here ({why})"
+    if window == "e1":
+        note = f"{_E1_NOTE}; {note}" if note else _E1_NOTE
     return {"claim": claim, "part": part, "symbol": symbol, "window": window, "rows": rows, "test": test,
-            "class": cls, "holds": holds, "verdict": verdict, "note": note, "start": start, "end": end, **figures}
+            "class": cls, "holds": holds, "verdict": verdict, "note": note, "start": start, "end": end,
+            "information": window != "cw", **figures}
 
 
 def _bar_span(b, first: int, last: int) -> Tuple[str, str]:
