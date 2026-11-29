@@ -2495,7 +2495,15 @@ The bases, stacked ones included, in the Development format on today's store bef
 are the first rows of every `dev_<base>.csv` (the identity checks); `score` writes this table.
 
 <!-- bot_filters2:bases -->
-(not run yet)
+| base | 2021 | 2022 | 2023 | 2024-25 | 2025-26 | mean_q | dd_fresh | score | periods_up | eligible_final10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| xau_v3lite | 27.98 | 15.52 | 102.41 | 143.8 | 392.94 | 136.53 | 45.21 | 3.02 | 5 | True |
+| xau_top1 | 76.94 | -81.19 | -6.58 | 137.91 | 707.28 | 166.87 | 41.55 | 4.016 | 3 | False |
+| xau_top2 | -11.65 | -10.08 | 7.69 | 156.45 | 442.73 | 117.03 | 18.52 | 6.32 | 3 | False |
+| btc_top2 | -21.45 | 20.21 | 23.29 | 146.09 | 58.78 | 45.38 | 9.8 | 4.629 | 4 | True |
+| btc_turtle | 79.27 | 13.42 | 44.63 | 198.48 | 179.57 | 103.07 | 25.42 | 4.056 | 5 | True |
+| xau_top2_s100 | -18.88 | 18.69 | 27.73 | 158.53 | 393.86 | 115.99 | 12.31 | 9.42 | 4 | True |
+| xau_top2_msd | 7.17 | -25.31 | 5.48 | 161.63 | 421.99 | 114.19 | 12.31 | 9.274 | 4 | True |
 <!-- /bot_filters2:bases -->
 
 ## 7. Readings
