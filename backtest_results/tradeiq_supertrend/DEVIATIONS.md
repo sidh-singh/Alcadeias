@@ -3290,3 +3290,24 @@ the full market's rates (`use_placebo_rates`, its reading V6 (f)). The exam's cu
   base rate's cut rechecks of VS-P rows, so they should be identical); the result is added to this entry's follow-up.
 - **What it can move.** Nothing in the champions' exam; the base rate's VS-P rows can now be rechecked at all. No result
   of the exam had been read when this entry was written.
+
+## 12. Entry 11's fix moved inside the exam's jobs; the second attempt set aside (29 Nov 2026)
+
+The second `exam` (18:34-18:37 IST, with entry 11's fix) stopped at the same place. Cause: `_job` clears the Context's
+cache after every module, so the VS-P rates given to the cut Context before the job were gone by the time the VST module
+(seventh in the modules' order) warmed. A replay on real gold `e1` (warm only, every module in order, the cache cleared
+between them; pass or fail printed) reproduced it and showed the fix.
+
+- **The fix.** `_job` takes an optional `before_warm` hook, called right before each module's warm, after the previous
+  module's cache clear; every cut job of `_symbol_pass` passes `_placebo_hook(full Context)`, which gives VS-P's rates
+  (`_give_placebo_rates`) for that module's rows only. The direct call of entry 11 is removed. A second test
+  (`test_the_placebo_hook_gives_the_rates_after_a_cache_clear`) clears the cache and calls the hook as `_job` does. The
+  replay then warmed all nine modules on the cut market.
+- **The second attempt's files**, moved aside unread for the same reason as the first's (`.git/study4_exam_attempt2/`,
+  not published): EXAM.md (2a117561f34c...), exam.csv (64eeec19152f...), exam_buy_and_hold.csv (ad16f7411a0f...),
+  exam_checks.csv (3e518315c2f3...), exam_info.csv (fc7b0af62cd5...), exam_runs.csv (d2757fe058a0...), exam_spread.csv
+  (6c7ec6b8ee31...), exam_trades.csv.gz (2ab6d3b6eac8...). Its champions' files equal the first attempt's byte for byte
+  (the same sha256 for exam.csv, exam_buy_and_hold.csv, exam_checks.csv, exam_runs.csv and exam_spread.csv); only the
+  files that record this module's blob differ. So the champions' pass is the same with and without the fix, as expected.
+- **What it can move.** Nothing: no exam result had been read when this entry was written; the exam runs again from the
+  start.

@@ -1194,3 +1194,34 @@ def test_cut_markets_get_the_full_markets_vs_p_rates():
     for _key, v in rows:
         vol = v.params.get("volume", "auto")
         assert tuple(_RV.placebo_rates(cut, v.tf, vol)) == tuple(_RV.placebo_rates(full, v.tf, vol))
+
+
+def test_the_placebo_hook_gives_the_rates_after_a_cache_clear():
+    """Entry 12: ``_job`` clears the Context's cache after every module, so a cut job gives VS-P's rates through the
+    ``before_warm`` hook, right before each module's warm. After a clear, the hook gives them again."""
+    import numpy as _np
+    from backtesting.research import tradeiq3_market as _S, tradeiq3_rules_common as _C, tradeiq3_rules_vst as _RV
+    t0 = int(pd.Timestamp("2020-12-01", tz="UTC").timestamp())
+    t = t0 + 3600 * _np.arange(int((pd.Timestamp("2026-11-12 23:00", tz="UTC").timestamp() - t0) // 3600) + 1)
+    rng = _np.random.default_rng(8)
+    c = 2000.0 + 50.0 * _np.sin(2 * _np.pi * (t - t[0]) / 86400.0 / 11.0) + _np.cumsum(rng.normal(0.0, 0.5, len(t)))
+    o = _np.concatenate(([c[0]], c[:-1]))
+    mk = _S.TMarket3("XAUUSDm", {"t": t.astype(_np.int64), "o": o, "h": _np.maximum(o, c) + 0.3,
+                                 "l": _np.minimum(o, c) - 0.3, "c": c, "spread_mean": _np.full(len(t), 0.2),
+                                 "n": rng.integers(1, 60, len(t)).astype(_np.float64)},
+                     end_s=_S.s_of("2026-11-13 00:00"))
+    full = _S.Context3(mk)
+    vsp = [v for v in _RV.variants("XAUUSDm") if (v.params or {}).get("rule") == "VS-P" and v.tf in ("1H", "4H")]
+    cut = _S.Context3(_C.cut_market(mk, "2023-01-01 00:00"))
+    hook = EX._placebo_hook(full)
+    hook("vst", cut, vsp)
+    cut.cache.clear()                                   # what _job does after the module before
+    with pytest.raises(ValueError):
+        _RV.placebo_rates(cut, vsp[0].tf, vsp[0].params.get("volume", "auto"))
+    hook("st", cut, vsp)                                # another module's rows: nothing is given
+    with pytest.raises(ValueError):
+        _RV.placebo_rates(cut, vsp[0].tf, vsp[0].params.get("volume", "auto"))
+    hook("vst", cut, vsp)
+    for v in vsp:
+        vol = v.params.get("volume", "auto")
+        assert tuple(_RV.placebo_rates(cut, v.tf, vol)) == tuple(_RV.placebo_rates(full, v.tf, vol))

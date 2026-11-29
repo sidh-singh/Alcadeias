@@ -796,7 +796,7 @@ class Pre:
 
 
 def _job(pre: Pre, job: str, ctx, plan: Sequence[Tuple[str, object, dict]], compute, holes, data: Mapping,
-         ) -> Dict[str, Tuple[str, Path, dict]]:
+         before_warm: Optional[Callable[[str, object, list], None]] = None) -> Dict[str, Tuple[str, Path, dict]]:
     """Every row of ``plan`` ((module key, row, what it computes)) on ``ctx``'s market whose part is not complete for
     its stamp (its identity, what, the code's blob ids, this module's, the versions, the data served, the holes):
     ``compute(work, row, stamp)`` in study 2's fork pool, one module at a time, the code hashed before and after each
@@ -820,6 +820,8 @@ def _job(pre: Pre, job: str, ctx, plan: Sequence[Tuple[str, object, dict]], comp
         if not todo:
             continue
         pre.snap.check(f" (before {job} {sym} {key})")
+        if before_warm is not None:                  # after the cache clear of the module before (see below)
+            before_warm(key, ctx, [vs[i] for i in todo])
         D._warm(ctx, pre.modules[key], [vs[i] for i in todo])
         if any(GROSS in stamps[i]["costs"] for i in todo):
             ctx.mk.costed(GROSS)
@@ -1256,6 +1258,14 @@ def _give_placebo_rates(full_ctx, cut_ctx, rows) -> None:
         RV.use_placebo_rates(cut_ctx, tf, RV.placebo_rates(full_ctx, tf, volume), volume)
 
 
+def _placebo_hook(full_ctx) -> Callable[[str, object, list], None]:
+    """The ``before_warm`` hook of a cut job: ``_job`` clears the Context's cache after every module, so VS-P's rates
+    are given to the cut Context right before each module's warm, not once before the job (entry 12)."""
+    def hook(key: str, cut_ctx, rows: list) -> None:
+        _give_placebo_rates(full_ctx, cut_ctx, [(key, v) for v in rows])
+    return hook
+
+
 def _symbol_pass(pre: Pre, symbol: str, rows: Sequence[Tuple[str, object]], windows: Sequence[str],
                  cut_windows: Sequence[str], costs: Sequence[float], clean: bool, recheck_rows: bool, job: str,
                  tables, rescore_window: Optional[str] = None, extra=None) -> dict:
@@ -1295,12 +1305,11 @@ def _symbol_pass(pre: Pre, symbol: str, rows: Sequence[Tuple[str, object]], wind
                     continue                                    # the market ends there: nothing to cut
                 cm = C.cut_market(mk, z)
                 cctx = S.Context3(cm)
-                _give_placebo_rates(ctx, cctx, todo)            # VS-P reads dv's rates; a cut market lacks dv
                 chold = _exam_holes(pre.hz, cm)                 # the same rule as the full market's, to the cut
                 plan_c = [(k, v, {"window": w, "run": n, "start": a, "end": z, "costs": [float(c) for c in costs]})
                           for k, v in todo]
                 got = _job(pre, f"{job}_cut_{w}_{n}", cctx, plan_c, _compute_cut, chold,
-                           D.data_identity(cm, real=False))
+                           D.data_identity(cm, real=False), before_warm=_placebo_hook(ctx))
                 cut.update({(vid, w, n): e for vid, e in got.items()})
                 del cctx, cm
                 gc.collect()
