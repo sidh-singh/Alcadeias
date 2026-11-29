@@ -83,10 +83,13 @@ def _metrics(sid: str) -> pd.DataFrame:
 def test_every_contract_file_validates():
     rep = C.validate(DATA)
     assert rep["errors"] == []
-    # the only warnings: the 1y tick rows (median row, middle-run curve) of FINAL10 and of study 3's tick designs
-    # (bot_filters.export_compare); no window key spans two dates
+    # the only warnings: the 1y tick rows (median row, middle-run curve) of FINAL10, of study 3's tick designs
+    # (bot_filters.export_compare) and of round 2's tick bases (bot_filters2 export, its PREREG 10: the last year on
+    # raw ticks under eight timings); no window key spans two dates
     tick_1y = ("final10 curves 1y: final10:",) + tuple(
-        f"bot_filters curves 1y: bot_filters:{k}|" for k in ("xau_v3lite", "xau_top1", "xau_top2", "btc_top2"))
+        f"bot_filters curves 1y: bot_filters:{k}|" for k in ("xau_v3lite", "xau_top1", "xau_top2", "btc_top2")) + tuple(
+        f"bot_filters_trend curves 1y: bot_filters_trend:{k}|" for k in ("xau_v3lite", "xau_top1", "xau_top2",
+                                                                        "xau_top2_s100", "xau_top2_msd", "btc_top2"))
     for w in rep["warnings"]:
         assert w.startswith(tick_1y), w
     sids = C.sources_in(DATA)
@@ -764,9 +767,12 @@ def test_the_page_in_a_browser(tmp_path):
         want = {S["label"][M["s"][j]][:50] if len(S["label"][M["s"][j]]) <= 50 else S["label"][M["s"][j]][:49] + "…"
                 for j in cand[:10]}
         assert want <= names and not any("1% risk" in n or "vol-targeted" in n for n in names)
-        # per 0.01 lot: the CAGR switch is disabled, and x1.5 has no rows on 5y
+        # per 0.01 lot: the CAGR switch is disabled; x1.5 is disabled exactly when gold's 5y has no per-0.01-lot x1.5
+        # row (study 4's focus rows have them: its PREREG 7.11 costs x1.0 and x1.5)
+        has15 = any(M["w"][j] == w5 and M["b"][j] == 1 and M["c"][j] == 1.5 and S["sym"][M["s"][j]] == "XAUUSDm"
+                    for j in range(len(M["s"])))
         dis = page.evaluate("() => Array.from(document.querySelectorAll('.seg button:disabled')).map(b => b.textContent)")
-        assert "CAGR %" in dis and "x1.5" in dis
+        assert "CAGR %" in dis and ("x1.5" in dis) == (not has15)
         page.locator("#basisseg button", has_text="Account").click()
         # the exam column: blanks last in both directions; the header is a keyboard-reachable button
         for _ in range(2):
