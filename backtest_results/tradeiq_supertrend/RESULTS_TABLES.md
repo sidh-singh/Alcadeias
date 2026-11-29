@@ -1,6 +1,6 @@
 # TradeIQ video 3 (the Supertrend family): the tables of RESULTS.md
 
-Written by `python -B -m backtesting.research.tradeiq3 report` on 29 Nov 2026 13:58 UTC from the files of `run`, `select`, `freeze` and, where they exist, the exam, the claims, the secondary checks and the comparison page (both studies are frozen: the sealed windows' files are read). Per 0.01 lot after Exness costs (no swap), x1.0 unless named; every window one continuous run that starts flat (the exam windows: the data rule's runs, 3.7). The words are the plan's (7.6, 7.7, 7.12, 8.1), as the modules that compute them wrote them. PREREG 9.1 lists what RESULTS.md covers; RESULTS.md is written from these tables.
+Written by `python -B -m backtesting.research.tradeiq3 report` on 29 Nov 2026 14:04 UTC from the files of `run`, `select`, `freeze` and, where they exist, the exam, the claims, the secondary checks and the comparison page (both studies are frozen: the sealed windows' files are read). Per 0.01 lot after Exness costs (no swap), x1.0 unless named; every window one continuous run that starts flat (the exam windows: the data rule's runs, 3.7). The words are the plan's (7.6, 7.7, 7.12, 8.1), as the modules that compute them wrote them. PREREG 9.1 lists what RESULTS.md covers; RESULTS.md is written from these tables.
 
 ## 1. Counts (6.12, 7.2-7.4)
 
@@ -1505,7 +1505,56 @@ The placebo entries (7.10): 1,000 sets of one placebo trade per real trade; p = 
 
 ## 18. Multiple testing (7.9) and the cumulative count
 
-Not computed yet (tradeiq3_secondary's `multiple-testing` writes multiple_testing.csv).
+As tradeiq3_secondary's `multiple-testing` computed them (`multiple_testing.csv`, `cumulative_count.csv`): the report computes none of 7.9 and checks both files against 7.9's settings and the study's own files (the checks section).
+
+dv's weekly P/L at x1.0 (weeks from Saturday 00:00 UTC): Hansen's SPA and White's Reality Check (7.9: studentised, stationary bootstrap, a mean block of 8 weeks, 5,000 resamples, seed 20261128; the values the file records beside) and the deflated Sharpe on the raw weekly Sharpe (N every row run on the symbol, a duplicate counted once; the null variance 1 / (T - 1) beside):
+
+| Symbol | Test | Universe | Benchmark | Role | Row | N | Weeks | Resamples | Block | Seed | SPA p | Reality Check p | DSR | DSR (null variance) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gold (XAUUSDm) | SPA and Reality Check | every row run on the symbol | flat |  | - | 651 | 307 | 5,000 | 8.0 | 20261128 | 0.278 | 0.090 | - | - |
+| Gold (XAUUSDm) | SPA and Reality Check | every row run on the symbol | the matched Supertrend row (information) |  | - | 645 | 307 | 5,000 | 8.0 | 20261128 | 0.262 | 0.068 | - | - |
+| Gold (XAUUSDm) | SPA and Reality Check | the selectable rows (information) | flat |  | - | 458 | 307 | 5,000 | 8.0 | 20261128 | 0.236 | 0.085 | - | - |
+| Gold (XAUUSDm) | SPA and Reality Check | the selectable rows (information) | the matched Supertrend row (information) |  | - | 452 | 307 | 5,000 | 8.0 | 20261128 | 0.233 | 0.065 | - | - |
+| Gold (XAUUSDm) | deflated Sharpe | every row run on the symbol |  | the highest dv weekly Sharpe | `XAUUSDm\|4H\|ST\|ST\|LS\|E200\|XT3\|S2` | 651 | 307 | 5,000 | 8.0 | 20261128 | - | - | 0.778 | 0.604 |
+| Gold (XAUUSDm) | deflated Sharpe | every row run on the symbol |  | finalist 1 | `XAUUSDm\|4H\|ST\|ST\|LO\|E200\|XT3\|S2` | 651 | 307 | 5,000 | 8.0 | 20261128 | - | - | 0.685 | 0.473 |
+| Gold (XAUUSDm) | deflated Sharpe | every row run on the symbol |  | finalist 2 | `XAUUSDm\|4H\|SMB\|SMB\|LO\|ADX20\|XT2\|S2` | 651 | 307 | 5,000 | 8.0 | 20261128 | - | - | 0.449 | 0.261 |
+| Gold (XAUUSDm) | deflated Sharpe | every row run on the symbol |  | finalist 3 | `XAUUSDm\|4H\|AT\|AT\|LO\|E200\|XT2\|S2` | 651 | 307 | 5,000 | 8.0 | 20261128 | - | - | 0.406 | 0.251 |
+| BTC (BTCUSDm) | SPA and Reality Check | every row run on the symbol | flat |  | - | 659 | 307 | 5,000 | 8.0 | 20261128 | 0.381 | 0.588 | - | - |
+| BTC (BTCUSDm) | SPA and Reality Check | every row run on the symbol | the matched Supertrend row (information) |  | - | 653 | 307 | 5,000 | 8.0 | 20261128 | 0.165 | 0.366 | - | - |
+| BTC (BTCUSDm) | SPA and Reality Check | the selectable rows (information) | flat |  | - | 458 | 307 | 5,000 | 8.0 | 20261128 | 0.324 | 0.771 | - | - |
+| BTC (BTCUSDm) | SPA and Reality Check | the selectable rows (information) | the matched Supertrend row (information) |  | - | 452 | 307 | 5,000 | 8.0 | 20261128 | 0.140 | 0.319 | - | - |
+| BTC (BTCUSDm) | deflated Sharpe | every row run on the symbol |  | the highest dv weekly Sharpe | `BTCUSDm\|4H\|COMBO\|PMAX\|LS\|F0\|XM2\|S2` | 659 | 307 | 5,000 | 8.0 | 20261128 | - | - | 0.257 | 0.122 |
+| BTC (BTCUSDm) | deflated Sharpe | every row run on the symbol |  | finalist 1 | `BTCUSDm\|4H\|PMAX\|PMAX\|LS\|F0\|XT2\|S2` | 659 | 307 | 5,000 | 8.0 | 20261128 | - | - | 0.231 | 0.117 |
+| BTC (BTCUSDm) | deflated Sharpe | every row run on the symbol |  | finalist 2 | `BTCUSDm\|4H\|PPST\|PP\|LS\|E200\|XT3\|S2` | 659 | 307 | 5,000 | 8.0 | 20261128 | - | - | 0.217 | 0.103 |
+
+How many rules and designs have been run on XAUUSDm and BTCUSDm, each count read from its study's own files; the searches not counted row by row are listed, so the total is a lower bound. This is the fourth study of its kind on the same two markets. Beside the totals, the deflated Sharpe of this study's best row at that N with the null variance, for information:
+
+| Study | Symbol | Count | Unit | Source | How | Status | Best row | DSR (null variance) |
+|---|---|---|---|---|---|---|---|---|
+| study 1 (TradeIQ video 1, RSI) | Gold (XAUUSDm) | 336 | rows | tradeiq_rsi/multiple_testing.csv | N per symbol | read |  | - |
+| study 1 (TradeIQ video 1, RSI) | BTC (BTCUSDm) | 414 | rows | tradeiq_rsi/multiple_testing.csv | N per symbol | read |  | - |
+| study 2 (TradeIQ video 2, 2027) | Gold (XAUUSDm) | 775 | rows | tradeiq_2027/multiple_testing.csv | N_all per symbol ('all variants run') | read |  | - |
+| study 2 (TradeIQ video 2, 2027) | BTC (BTCUSDm) | 762 | rows | tradeiq_2027/multiple_testing.csv | N_all per symbol ('all variants run') | read |  | - |
+| study 3 (entry filters, round 1) | Gold (XAUUSDm) | 186 | variants | bot_filters/multiple_testing.csv | N per design, summed per symbol | read |  | - |
+| study 3 (entry filters, round 1) | BTC (BTCUSDm) | 125 | variants | bot_filters/multiple_testing.csv | N per design, summed per symbol | read |  | - |
+| the ladder study | Gold (XAUUSDm) | 1,493 | designs | ladder/SEARCH_<symbol>.md | N of its haircut (the Var[SR] line) | read |  | - |
+| the ladder study | BTC (BTCUSDm) | 1,168 | designs | ladder/SEARCH_<symbol>.md | N of its haircut (the Var[SR] line) | read |  | - |
+| FINAL10 | Gold (XAUUSDm) | 87 | designs | final10/selection.json | pool_size per symbol | read |  | - |
+| FINAL10 | BTC (BTCUSDm) | 78 | designs | final10/selection.json | pool_size per symbol | read |  | - |
+| round 2 (entry filters, round 2) | Gold (XAUUSDm) | 167 | variants | bot_filters_trend/dev_*.csv | variants (kind single, pair, exit) per symbol | read |  | - |
+| round 2 (entry filters, round 2) | BTC (BTCUSDm) | 72 | variants | bot_filters_trend/dev_*.csv | variants (kind single, pair, exit) per symbol | read |  | - |
+| study 4 (this study) | Gold (XAUUSDm) | 651 | rows counted once | tradeiq_supertrend/grid.csv, qualification.csv | rows per symbol, duplicates counted once (DEVIATIONS 5) | read |  | - |
+| study 4 (this study) | BTC (BTCUSDm) | 659 | rows counted once | tradeiq_supertrend/grid.csv, qualification.csv | rows per symbol, duplicates counted once (DEVIATIONS 5) | read |  | - |
+| total (a lower bound) | Gold (XAUUSDm) | 3,695 | rows, variants and designs |  | the counts above summed | read | `XAUUSDm\|4H\|ST\|ST\|LS\|E200\|XT3\|S2` | 0.383 |
+| total (a lower bound) | BTC (BTCUSDm) | 3,278 | rows, variants and designs |  | the counts above summed | read | `BTCUSDm\|4H\|COMBO\|PMAX\|LS\|F0\|XM2\|S2` | 0.047 |
+| total (a lower bound) | both symbols | 6,973 | rows, variants and designs |  | both symbols | read |  | - |
+| backtest_results/improve/ | both symbols | - |  | improve/ | not counted row by row (7.9): the total is a lower bound | exists |  | - |
+| backtest_results/balke/ | both symbols | - |  | balke/ | not counted row by row (7.9): the total is a lower bound | exists |  | - |
+| backtest_results/optimise/ | both symbols | - |  | optimise/ | not counted row by row (7.9): the total is a lower bound | exists |  | - |
+| backtest_results/sweeps/ | both symbols | - |  | sweeps/ | not counted row by row (7.9): the total is a lower bound | exists |  | - |
+| backtest_results/levers/ | both symbols | - |  | levers/ | not counted row by row (7.9): the total is a lower bound | exists |  | - |
+| backtest_results/robustness/ | both symbols | - |  | robustness/ | not counted row by row (7.9): the total is a lower bound | exists |  | - |
+| backtest_results/candidates/ | both symbols | - |  | candidates/ | not counted row by row (7.9): the total is a lower bound | exists |  | - |
 
 ## 19. Compared with studies 1-3, round 2, the bots' designs and buy-and-hold (7.11)
 
@@ -1782,6 +1831,10 @@ Not exported yet: round 2 (the Supertrend family as bot filters): its finalists 
 | comparisons_words.csv's words are 7.12's rule on their own d and v counts | agrees |  |
 | comparisons.csv's pairs are the report's own pairing of 7.12 (pair_rows) | agrees |  |
 | the d and v wins of comparisons.csv are the report's own, pair by pair (x1.0) | agrees |  |
+| multiple_testing.csv holds 7.9's tests per symbol (the SPA and Reality Check of both universes against both benchmarks, once each, 5,000 resamples, a mean block of 8 weeks, seed 20261128, one T) | agrees |  |
+| multiple_testing.csv's rows, duplicates and N are the study's (qualification.csv: every row run on the symbol, a duplicate counted once, DEVIATIONS.md entry 5) | agrees |  |
+| multiple_testing.csv's deflated Sharpe lines are 7.9's (the highest dv weekly Sharpe and the finalists, results_run.csv's dv Sharpe, skewness and kurtosis, the trials' variance, the null variance) | agrees |  |
+| cumulative_count.csv's totals are its counts summed (7.9: a lower bound), this study's count is grid.csv's rows counted once, 7.9's searches not counted are listed, and the best row is multiple_testing.csv's | agrees |  |
 | the exam's words are 7.6's rule on the lines' own numbers (exam.csv, rescore_<w>.csv) | agrees |  |
 | every examinable e0 line's labels hold 3.5's 'the weaker merge check (7 days)' (exam.csv) | agrees |  |
 | exam.csv's verdicts are 3.7's for the required windows data_status.csv waives (required_waived) | agrees |  |

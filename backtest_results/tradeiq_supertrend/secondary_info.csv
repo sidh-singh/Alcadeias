@@ -1,4 +1,5 @@
-command,written_utc,study4_frozen,both_frozen,code_changes,env_changes,allow_code_change,markets,rows,n_sets,windows,lines,pairs,unmatched
-transfer,2026-11-29 13:49:08+00:00,True,True,,,False,XAGUSDm;AUDUSDm;NZDUSDm;USDCADm;USDCHFm;US30m,168,,,,,
-placebo,2026-11-29 13:53:22+00:00,True,True,,,False,,26,1000,dv;e1;e2;e0,26,,
-compare,2026-11-29 13:58:49+00:00,True,True,,,,,,,d;v;dv;e1;e2,,3181,208
+command,written_utc,study4_frozen,both_frozen,code_changes,env_changes,allow_code_change,markets,rows,n_sets,windows,lines,pairs,unmatched,B
+transfer,2026-11-29 13:49:08+00:00,True,True,,,False,XAGUSDm;AUDUSDm;NZDUSDm;USDCADm;USDCHFm;US30m,168,,,,,,
+placebo,2026-11-29 13:53:22+00:00,True,True,,,False,,26,1000,dv;e1;e2;e0,26,,,
+compare,2026-11-29 13:58:49+00:00,True,True,,,,,,,d;v;dv;e1;e2,,3181,208,
+multiple-testing,2026-11-29 14:04:23+00:00,True,True,,,,,15,,,,,,5000

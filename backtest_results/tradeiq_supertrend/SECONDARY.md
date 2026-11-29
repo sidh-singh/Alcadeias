@@ -1,6 +1,67 @@
 # TradeIQ video 3 (the Supertrend family): the secondary checks
 
-Written by `tradeiq3_secondary` on 29 Nov 2026 13:58 UTC from the CSVs in this folder (PREREG 7.9, 7.10, 7.12, 9.1). Information-weighted checks never turn a pass into a fail or the reverse (3.1).
+Written by `tradeiq3_secondary` on 29 Nov 2026 14:04 UTC from the CSVs in this folder (PREREG 7.9, 7.10, 7.12, 9.1). Information-weighted checks never turn a pass into a fail or the reverse (3.1).
+
+## Multiple testing (7.9)
+
+On the weekly P/L of the `dv` runs at x1.0; studentised stationary bootstrap, a mean block of 8 weeks, 5,000 resamples, seed 20261128. Duplicates (DEVIATIONS 5) are counted once.
+
+| Symbol | Universe | Benchmark | Rows | Duplicates | N | Weeks | SPA p | Reality Check p | SPA's best row |
+|---|---|---|---|---|---|---|---|---|---|
+| Gold (XAUUSDm) | every row run on the symbol | flat | 672 | 21 | 651 | 307 | 0.2776 | 0.0898 | `XAUUSDm\|4H\|AT\|AT\|LS\|E200\|XT2\|S2` |
+| Gold (XAUUSDm) | every row run on the symbol | the matched Supertrend row (information) | 672 | 21 | 645 | 307 | 0.2618 | 0.0678 | `XAUUSDm\|1H\|ST\|ST\|LS\|F2-4H\|X0\|S2` |
+| Gold (XAUUSDm) | the selectable rows (information) | flat | 672 | 21 | 458 | 307 | 0.2362 | 0.0846 | `XAUUSDm\|4H\|AT\|AT\|LS\|E200\|XT2\|S2` |
+| Gold (XAUUSDm) | the selectable rows (information) | the matched Supertrend row (information) | 672 | 21 | 452 | 307 | 0.2330 | 0.0648 | `XAUUSDm\|1H\|ST\|ST\|LS\|F2-4H\|X0\|S2` |
+| BTC (BTCUSDm) | every row run on the symbol | flat | 678 | 19 | 659 | 307 | 0.3810 | 0.5880 | `BTCUSDm\|4H\|PMAX\|PMAX\|LS\|F0\|XT2\|S2` |
+| BTC (BTCUSDm) | every row run on the symbol | the matched Supertrend row (information) | 678 | 19 | 653 | 307 | 0.1646 | 0.3662 | `BTCUSDm\|1H\|SMB\|SMB\|LO\|STH\|X0\|S2` |
+| BTC (BTCUSDm) | the selectable rows (information) | flat | 678 | 19 | 458 | 307 | 0.3242 | 0.7712 | `BTCUSDm\|4H\|PMAX\|PMAX\|LS\|F0\|XT2\|S2` |
+| BTC (BTCUSDm) | the selectable rows (information) | the matched Supertrend row (information) | 678 | 19 | 452 | 307 | 0.1404 | 0.3186 | `BTCUSDm\|1H\|SMB\|SMB\|LO\|STH\|X0\|S2` |
+
+| Symbol | Row | Role | N | Weeks | Raw weekly Sharpe | Var of the trials | E[max] | DSR | E[max], null variance | DSR, null variance |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gold (XAUUSDm) | `XAUUSDm\|4H\|ST\|ST\|LS\|E200\|XT3\|S2` | the highest dv weekly Sharpe | 651 | 307 | 0.1919 | 0.002436 | 0.1545 | 0.7783 | 0.1790 | 0.6043 |
+| Gold (XAUUSDm) | `XAUUSDm\|4H\|ST\|ST\|LO\|E200\|XT3\|S2` | finalist 1 | 651 | 307 | 0.1760 | 0.002436 | 0.1545 | 0.6849 | 0.1790 | 0.4735 |
+| Gold (XAUUSDm) | `XAUUSDm\|4H\|SMB\|SMB\|LO\|ADX20\|XT2\|S2` | finalist 2 | 651 | 307 | 0.1484 | 0.002436 | 0.1545 | 0.4489 | 0.1790 | 0.2609 |
+| Gold (XAUUSDm) | `XAUUSDm\|4H\|AT\|AT\|LO\|E200\|XT2\|S2` | finalist 3 | 651 | 307 | 0.1411 | 0.002436 | 0.1545 | 0.4061 | 0.1790 | 0.2514 |
+| BTC (BTCUSDm) | `BTCUSDm\|4H\|COMBO\|PMAX\|LS\|F0\|XM2\|S2` | the highest dv weekly Sharpe | 659 | 307 | 0.1216 | 0.002411 | 0.1539 | 0.2571 | 0.1792 | 0.1225 |
+| BTC (BTCUSDm) | `BTCUSDm\|4H\|PMAX\|PMAX\|LS\|F0\|XT2\|S2` | finalist 1 | 659 | 307 | 0.1131 | 0.002411 | 0.1539 | 0.2311 | 0.1792 | 0.1170 |
+| BTC (BTCUSDm) | `BTCUSDm\|4H\|PPST\|PP\|LS\|E200\|XT3\|S2` | finalist 2 | 659 | 307 | 0.1130 | 0.002411 | 0.1539 | 0.2167 | 0.1792 | 0.1025 |
+
+## The cumulative count (7.9): a lower bound
+
+| Study | Symbol | Count | Unit | Source | Status |
+|---|---|---|---|---|---|
+| study 1 (TradeIQ video 1, RSI) | XAUUSDm | 336 | rows | tradeiq_rsi/multiple_testing.csv | read |
+| study 1 (TradeIQ video 1, RSI) | BTCUSDm | 414 | rows | tradeiq_rsi/multiple_testing.csv | read |
+| study 2 (TradeIQ video 2, 2027) | XAUUSDm | 775 | rows | tradeiq_2027/multiple_testing.csv | read |
+| study 2 (TradeIQ video 2, 2027) | BTCUSDm | 762 | rows | tradeiq_2027/multiple_testing.csv | read |
+| study 3 (entry filters, round 1) | XAUUSDm | 186 | variants | bot_filters/multiple_testing.csv | read |
+| study 3 (entry filters, round 1) | BTCUSDm | 125 | variants | bot_filters/multiple_testing.csv | read |
+| the ladder study | XAUUSDm | 1,493 | designs | ladder/SEARCH_<symbol>.md | read |
+| the ladder study | BTCUSDm | 1,168 | designs | ladder/SEARCH_<symbol>.md | read |
+| FINAL10 | XAUUSDm | 87 | designs | final10/selection.json | read |
+| FINAL10 | BTCUSDm | 78 | designs | final10/selection.json | read |
+| round 2 (entry filters, round 2) | XAUUSDm | 167 | variants | bot_filters_trend/dev_*.csv | read |
+| round 2 (entry filters, round 2) | BTCUSDm | 72 | variants | bot_filters_trend/dev_*.csv | read |
+| study 4 (this study) | XAUUSDm | 651 | rows counted once | tradeiq_supertrend/grid.csv, qualification.csv | read |
+| study 4 (this study) | BTCUSDm | 659 | rows counted once | tradeiq_supertrend/grid.csv, qualification.csv | read |
+| total (a lower bound) | XAUUSDm | 3,695 | rows, variants and designs | nan | read |
+| total (a lower bound) | BTCUSDm | 3,278 | rows, variants and designs | nan | read |
+| total (a lower bound) | both | 6,973 | rows, variants and designs | nan | read |
+| backtest_results/improve/ | both | - | nan | improve/ | exists |
+| backtest_results/balke/ | both | - | nan | balke/ | exists |
+| backtest_results/optimise/ | both | - | nan | optimise/ | exists |
+| backtest_results/sweeps/ | both | - | nan | sweeps/ | exists |
+| backtest_results/levers/ | both | - | nan | levers/ | exists |
+| backtest_results/robustness/ | both | - | nan | robustness/ | exists |
+| backtest_results/candidates/ | both | - | nan | candidates/ | exists |
+
+The deflated Sharpe of this study's best row at the cumulative N, with the null variance (information):
+
+| Symbol | Best row | N | Weeks | E[max], null variance | DSR, null variance |
+|---|---|---|---|---|---|
+| Gold (XAUUSDm) | `XAUUSDm\|4H\|ST\|ST\|LS\|E200\|XT3\|S2` | 3,695 | 307 | 0.2064 | 0.3830 |
+| BTC (BTCUSDm) | `BTCUSDm\|4H\|COMBO\|PMAX\|LS\|F0\|XM2\|S2` | 3,278 | 307 | 0.2046 | 0.0469 |
 
 ## The comparisons (7.12, 9.1): the words per symbol
 
