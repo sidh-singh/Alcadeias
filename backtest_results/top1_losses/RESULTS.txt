@@ -1,0 +1,100 @@
+prepare 124,754,868 rows in 9s
+xau_top1: 1240 baskets, final $15,167.68 (published 8y $15,167.68), 63s
+xau_v3lite: 809 baskets, final $11,957.34 (published 8y $11,957.00), 43s
+xau_top2: 1316 baskets, final $8,544.75 (published 8y $8,545.00), 42s
+
+=== Top 1 per 0.01-lot unit (Discovery = Nov 2018-Dec 2022, Test = 2023-Nov 2026) ===
+  D: 629 trades, net $340, win 46%, avg win $21.60, avg loss $-17.13, PF 1.06, longest losing streak 10
+  T: 611 trades, net $4,512, win 51%, avg win $54.45, avg loss $-41.73, PF 1.36, longest losing streak 8
+all: 1240 trades, net $4,852, win 48%, avg win $38.71, avg loss $-28.60, PF 1.26, longest losing streak 10
+exit reasons of losing trades (all years): {'stop_loss': 641}
+losses: median hold 19.4 h (wins 25.2 h); median worst floating loss $-19.4 (wins $-7.1)
+
+next-trade result after k consecutive losses (k = closed losses just before the trade opens):
+  D: k=0: n=287 win 46% avg $1.14 | k=1: n=154 win 53% avg $2.14 | k=2: n=73 win 34% avg $-4.13 | k=3: n=48 win 44% avg $0.32 | k=4+: n=67 win 40% avg $-0.46
+  T: k=0: n=312 win 51% avg $6.27 | k=1: n=154 win 52% avg $11.82 | k=2: n=74 win 45% avg $0.18 | k=3: n=41 win 56% avg $7.71 | k=4+: n=30 win 60% avg $13.52
+
+=== Top 1 by market condition at entry: avg P&L per trade (n) — Discovery | Test ===
+- H1 ATR % of price:
+    Q1(<=0.18): +0.8(126) | +2.9(75)
+    Q2(0.18..0.218): +0.6(126) | +4.5(100)
+    Q3(0.218..0.26): +1.1(125) | +2.7(104)
+    Q4(0.26..0.322): -2.6(126) | +4.4(113)
+    Q5(>0.322): +2.8(126) | +14.0(219)
+- H1 ATR rank (30d):
+    Q1(<=0.145): -0.9(126) | +10.2(114)
+    Q2(0.145..0.371): -2.3(127) | +5.8(138)
+    Q3(0.371..0.606): +1.1(124) | +3.7(107)
+    Q4(0.606..0.83): +1.8(126) | -2.2(116)
+    Q5(>0.83): +3.1(126) | +17.7(136)
+- H1 ADX:
+    Q1(<=17.3): -0.2(126) | +9.3(145)
+    Q2(17.3..21): -0.2(126) | +1.4(101)
+    Q3(21..25.9): +4.1(125) | +7.4(125)
+    Q4(25.9..32.2): +0.0(126) | +26.4(102)
+    Q5(>32.2): -1.0(126) | -4.3(138)
+- H4 ADX:
+    Q1(<=17.7): -0.0(126) | +9.6(145)
+    Q2(17.7..21.4): -1.1(126) | +6.1(99)
+    Q3(21.4..25.6): +3.5(125) | -0.0(77)
+    Q4(25.6..33.3): -3.6(126) | +3.2(146)
+    Q5(>33.3): +3.9(126) | +14.2(144)
+- H1 tick volume vs 20h avg:
+    Q1(<=0.792): +0.0(126) | +10.1(163)
+    Q2(0.792..0.994): -2.1(126) | +2.7(116)
+    Q3(0.994..1.23): +1.2(125) | +0.5(104)
+    Q4(1.23..1.65): +0.9(126) | +11.1(82)
+    Q5(>1.65): +2.7(126) | +10.9(146)
+- last H1 range / ATR:
+    Q1(<=0.683): -1.5(126) | +13.8(126)
+    Q2(0.683..0.93): +0.1(126) | +4.9(123)
+    Q3(0.93..1.21): -1.0(125) | +5.2(115)
+    Q4(1.21..1.72): +0.5(126) | +0.3(127)
+    Q5(>1.72): +4.6(126) | +12.8(120)
+- spread (M1):
+    Q1(<=0.2): -0.7(127) | +7.0(386)
+    Q2(0.2..0.238): -0.0(125) | +0.7(88)
+    Q3(0.238..0.261): +4.3(125) | +6.6(66)
+    Q4(0.261..0.336): -1.8(126) | +26.5(50)
+    Q5(>0.336): +1.0(126) | +0.1(21)
+- with H1 MA200 trend:
+    against: -0.6(148) | +4.9(118)
+    with: +0.9(481) | +8.0(493)
+- with D1 MA200 trend:
+    against: +1.0(268) | +9.2(234)
+    with: +0.2(361) | +6.2(377)
+- with D1 MA50 slope:
+    against: +0.1(279) | +5.8(251)
+    with: +0.9(350) | +8.5(360)
+- session (UTC hour):
+    Asia 0-6: +1.0(121) | +13.8(139)
+    LDN/NY 12-15: +1.4(230) | +5.7(195)
+    London 7-11: +0.9(110) | +14.9(111)
+    NY 16-20: -1.4(137) | +1.3(130)
+    late 21-23: +0.1(31) | -9.7(36)
+- weekday:
+    Fri: +2.3(124) | +13.5(120)
+    Mon: -2.8(110) | +7.7(107)
+    Thu: +2.0(150) | -0.9(116)
+    Tue: +1.3(123) | +15.5(141)
+    Wed: -0.7(122) | -0.1(127)
+- side:
+    BUY: +1.3(336) | +6.5(348)
+    SELL: -0.3(293) | +8.5(263)
+
+=== Switching rules (per 0.01-lot unit; D = Nov 2018-Dec 2022, T = 2023-Nov 2026) ===
+Top 1 alone                                  D:  629 tr  net $    340  maxDD $   660  worst wk $   -87   T:  611 tr  net $  4,512  maxDD $   476  worst wk $  -308
+V3-lite alone                                D:  411 tr  net $    533  maxDD $   255  worst wk $   -76   T:  398 tr  net $  3,521  maxDD $   394  worst wk $  -146
+Top 2 alone                                  D:  681 tr  net $   -173  maxDD $   313  worst wk $  -135   T:  635 tr  net $  3,131  maxDD $   262  worst wk $  -122
+after 2 losses: pause until a shadow win     D:  441 tr  net $    657  maxDD $   343  worst wk $   -77   T:  466 tr  net $  3,776  maxDD $   549  worst wk $  -177
+after 2 losses: switch to V3-lite till shadow win D:  559 tr  net $    745  maxDD $   455  worst wk $   -77   T:  566 tr  net $  4,338  maxDD $   453  worst wk $  -230
+after 2 losses: switch to Top 2 till shadow win D:  664 tr  net $    404  maxDD $   435  worst wk $   -81   T:  637 tr  net $  3,916  maxDD $   642  worst wk $  -257
+after 3 losses: pause until a shadow win     D:  514 tr  net $    355  maxDD $   466  worst wk $   -77   T:  540 tr  net $  3,790  maxDD $   569  worst wk $  -236
+after 3 losses: switch to V3-lite till shadow win D:  590 tr  net $    501  maxDD $   491  worst wk $   -77   T:  591 tr  net $  4,083  maxDD $   573  worst wk $  -236
+after 3 losses: switch to Top 2 till shadow win D:  650 tr  net $    206  maxDD $   511  worst wk $   -77   T:  627 tr  net $  4,185  maxDD $   534  worst wk $  -255
+losing week -> skip Top 1 next week          D:  308 tr  net $    712  maxDD $   205  worst wk $   -77   T:  336 tr  net $  1,957  maxDD $   654  worst wk $  -236
+losing week -> V3-lite next week             D:  509 tr  net $  1,091  maxDD $   339  worst wk $   -91   T:  513 tr  net $  3,304  maxDD $   525  worst wk $  -308
+losing week -> Top 2 next week               D:  654 tr  net $    672  maxDD $   282  worst wk $   -77   T:  606 tr  net $  3,449  maxDD $   439  worst wk $  -263
+
+conditions chosen on Discovery (avg < 0, t <= -2, n >= 40): none
+
