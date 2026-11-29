@@ -7,11 +7,49 @@ TradeIQ video 3 (the Supertrend family) on gold and BTC (study 4): the driver, f
     python -B -m backtesting.research.tradeiq3 select [ARGS ...]                   # 7.3-7.4: tradeiq3_select.main
     python -B -m backtesting.research.tradeiq3 freeze [ARGS ...]                   # 7.5: tradeiq3_select.main
 
+The commands after select, in the order of 9.2 (steps 12 and 14; compare may run at any time after select), each
+handed to the module that writes it with its own name first, as select and freeze are (``HANDOVER``):
+
+    python -B -m backtesting.research.tradeiq3 compare  [ARGS ...]                 # 7.12, 9.1: tradeiq3_secondary.main
+    python -B -m backtesting.research.tradeiq3 exam     [ARGS ...]                 # 7.6-7.8: tradeiq3_exam.main
+    python -B -m backtesting.research.tradeiq3 exam-md  [ARGS ...]                 # EXAM.md again: tradeiq3_exam.main
+    python -B -m backtesting.research.tradeiq3 accounts [ARGS ...]                 # 4.7, 7.11: tradeiq3_accounts.main
+    python -B -m backtesting.research.tradeiq3 export   [ARGS ...]                 # 7.11, 9.1: tradeiq3_accounts.main
+    python -B -m backtesting.research.tradeiq3 claims   [ARGS ...]                 # 8: tradeiq3_claims.main
+    python -B -m backtesting.research.tradeiq3 transfer [ARGS ...]                 # 7.10: tradeiq3_secondary.main
+    python -B -m backtesting.research.tradeiq3 placebo  [ARGS ...]                 # 7.10: tradeiq3_secondary.main
+    python -B -m backtesting.research.tradeiq3 report   [ARGS ...]                 # 9.1: tradeiq3_report.main
+    python -B -m backtesting.research.tradeiq3 rescore  {fwd-1,fwd-2} [ARGS ...]   # 3.1: tradeiq3_exam.main
+
+where ARGS are the module's own (its ``--help``):
+
+    compare   [--study-dir DIR] [--exam-results FILE]
+    exam      [--study-dir DIR] [--workers {1,2}] [--no-base-rate] [--no-recheck] [--allow-code-change]
+    exam-md   [--study-dir DIR]
+    accounts  [--study-dir DIR] [--compare-dir DIR] [--page-dir DIR] [--workers {1,2}] [--no-export] [--no-budget]
+              [--allow-code-change]
+    export    [--study-dir DIR] [--compare-dir DIR] [--page-dir DIR] [--no-budget] [--allow-code-change]
+    claims    [--study-dir DIR] [--no-e1] [--partial] [--allow-code-change]
+    transfer  [--study-dir DIR] [--allow-code-change]
+    placebo   [--study-dir DIR] [--windows dv e1 ...] [--allow-code-change]
+    report    [--study-dir DIR] [--compare-dir DIR]
+    rescore   {fwd-1,fwd-2} [--study-dir DIR] [--workers {1,2}] [--no-base-rate] [--no-recheck] [--allow-code-change]
+
+with, for tests on other folders only, ``--rules STUB.py`` (all but exam-md and report) and claims' ``--boot N`` and
+``--draws N``, refused without ``--study-dir`` and on the study folder. All but compare and report run only after both
+freezes and refuse before them (3.6: ``SealedError``, exit code 2); compare and report read run's windows until then,
+and refuse (``SealedError``) a sealed window's file they would read (compare: the exam's every-row results). transfer
+needs DATA.md part 1 of the six transfer markets first (``data part1 --symbols ...``, after both freezes). The commands
+that load markets (exam, rescore, accounts, claims, transfer, placebo) go through the agents' memory lock
+(``heavy.sh``, 3.6): one symbol at a time, never beside round 2's BTC runs. 7.9's ``multiple-testing`` (after select)
+and ``md`` (SECONDARY.md again) are not handed over: ``python -B -m backtesting.research.tradeiq3_secondary
+multiple-testing|md [--study-dir DIR]``.
+
 The plan is ``backtest_results/tradeiq_supertrend/PREREG.md`` (frozen; its sha256 is in ``PREREG.md.sha256``), read
 with ``DEVIATIONS.md``. This file is the first half of the driver of PREREG 9.1: ``grid``, ``run`` and the hand-over of
-``data``, ``select`` and ``freeze``. The second half (``select`` and ``freeze``) is ``tradeiq3_select.py``, which
-reads ``run``'s files through ``read_grid``, ``read_results``, ``read_trades`` and their siblings below, and runs the
-look-ahead check of 7.5 item 2 through ``cut_check``. The sections it implements:
+``data``, ``select``, ``freeze`` and the commands after select. The second half (``select`` and ``freeze``) is
+``tradeiq3_select.py``, which reads ``run``'s files through ``read_grid``, ``read_results``, ``read_trades`` and their
+siblings below, and runs the look-ahead check of 7.5 item 2 through ``cut_check``. The sections it implements:
 
 * 1.1 and 9.1: the driver's modules are the eight script keys (st, ppst, rmi, ps, pmax, smb, vst, at) and combo, each
   a rule module ``backtesting/research/tradeiq3_rules_<key>.py`` with study 2's contract: ``variants(symbol)`` and
@@ -1611,12 +1649,36 @@ HANDOVER: Dict[str, Tuple[str, bool, str]] = {
     "select": ("backtesting.research.tradeiq3_select", True,
                "PREREG 7.3-7.4: qualification, champions, finalists -> CANDIDATES.md"),
     "freeze": ("backtesting.research.tradeiq3_select", True, "PREREG 7.5: FINALISTS.md and its sha256, once"),
+    # after select, in the order of 9.2 (steps 12 and 14); all but compare and report only after both freezes (3.6)
+    "compare": ("backtesting.research.tradeiq3_secondary", True,
+                "PREREG 7.12, 9.1: the pairs, wins and words (e1 and e2 only after both freezes) -> comparisons*.csv"),
+    "exam": ("backtesting.research.tradeiq3_exam", True,
+             "PREREG 7.5 item 2, 7.6-7.8: the champions' exam, its look-ahead rechecks and the base rate -> exam.csv, "
+             "EXAM.md"),
+    "exam-md": ("backtesting.research.tradeiq3_exam", True, "EXAM.md again from the exam's files (after both freezes)"),
+    "accounts": ("backtesting.research.tradeiq3_accounts", True,
+                 "PREREG 4.7, 7.11: the accounts after both freezes and the exam, then the pages' files (9.1)"),
+    "export": ("backtesting.research.tradeiq3_accounts", True,
+               "PREREG 7.11, 9.1: the comparison page's and the study page's files again from the accounts' parts"),
+    "claims": ("backtesting.research.tradeiq3_claims", True,
+               "PREREG 8: the video's claims on cw (graded) and e1 (information), after both freezes -> CLAIMS.md"),
+    "transfer": ("backtesting.research.tradeiq3_secondary", True,
+                 "PREREG 7.10: every champion unchanged on the six transfer markets over tr at x1.0 and x2.0, in R "
+                 "(after both freezes and the exam) -> transfer*.csv, results_tr.csv"),
+    "placebo": ("backtesting.research.tradeiq3_secondary", True,
+                "PREREG 7.10: 1,000 placebo sets per champion on dv and each exam window it sits (after both "
+                "freezes) -> placebo.csv, placebo_sets.csv.gz"),
+    "report": ("backtesting.research.tradeiq3_report", True,
+               "PREREG 9.1: the tables of RESULTS.md -> RESULTS_TABLES.md"),
+    "rescore": ("backtesting.research.tradeiq3_exam", True,
+                "PREREG 3.1: a forward re-score (fwd-1, fwd-2) at its fixed date -> rescore_<w>.csv, RESCORE_<w>.md"),
 }
 
 
 def handover(cmd: str, argv: Sequence[str]) -> int:
     """Hand ``cmd`` to the module that writes it: ``<module>.main(args)``, where args is ``argv`` (data) or ``[cmd] +
-    argv`` (select, freeze). Raises HandoverError when the module is not written yet or has no main()."""
+    argv`` (every other command: select, freeze and the commands after select). Raises HandoverError when the module is
+    not written yet or has no main()."""
     full, lead, _what = HANDOVER[cmd]
     name = full.rsplit(".", 1)[-1]
     mod = sys.modules.get(full)

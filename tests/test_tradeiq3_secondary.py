@@ -544,6 +544,8 @@ def test_multiple_testing_counts_every_row_once_and_both_universes_and_benchmark
                         rel_tol=1e-9)
     assert ds.loc["would-be finalist 1"].vid == fin                    # before the freeze: the would-be finalists
     assert set(mt.symbol) == {GOLD, BTC} and int(mt.T_weeks.iloc[0]) == WEEKS and (mt.B == 300).all()
+    assert set(mt.test) == {SEC.MT_SPA, SEC.MT_DSR} and SEC.MT_BEST in set(ds.index)    # the words the report reads
+    assert list(mt.columns) == list(SEC.MT_COLUMNS)
 
 
 def test_multiple_testing_reads_the_frozen_finalists_and_refuses_inputs_that_moved(sealed):
@@ -624,6 +626,8 @@ def test_the_cumulative_count_reads_each_study_and_is_a_lower_bound(sealed, tmp_
     assert int(by[("the ladder study", BTC)].count) == 1168 and int(by[("round 2 (entry filters, round 2)", GOLD)].count) \
         == 3
     assert int(by[("total (a lower bound)", "both")].count) == want[GOLD] + want[BTC]
+    assert {(SEC.CUM_THIS, GOLD), (SEC.CUM_TOTAL, BTC), (SEC.CUM_TOTAL, SEC.CUM_BOTH)} <= set(by)   # the report's words
+    assert list(cum.columns) == list(SEC.CUM_COLUMNS)
     nc = cum[cum.how.astype(str).str.startswith("not counted")]
     assert [x.rstrip("/").split("/")[-1] for x in nc.study] == list(SEC.NOT_COUNTED)
     assert dict(zip(nc.study, nc.status))["backtest_results/improve/"] == "exists"
@@ -1636,6 +1640,11 @@ def test_the_plans_numbers():
     assert (SEC.COMPARE_WINDOWS, SEC.INFO_WINDOWS, SEC.EXAM_INFO_WINDOWS) == (("d", "v"), ("dv",), ("e1", "e2"))
     assert SEC.LEVELS == (("symbol",), ("symbol", "tf"), ("symbol", "script"))
     assert SEC.NOT_COUNTED == ("improve", "balke", "optimise", "sweeps", "levers", "robustness", "candidates")
+    # the words of 7.9's two files (tradeiq3_report reads and checks them by these; it computes none of 7.9)
+    assert (SEC.MT_FILE, SEC.CUMULATIVE_FILE) == ("multiple_testing.csv", "cumulative_count.csv")
+    assert (SEC.MT_SPA, SEC.MT_DSR, SEC.MT_BEST) == ("SPA and Reality Check", "deflated Sharpe",
+                                                     "the highest dv weekly Sharpe")
+    assert (SEC.CUM_THIS, SEC.CUM_TOTAL, SEC.CUM_BOTH) == ("study 4 (this study)", "total (a lower bound)", "both")
     assert inspect.signature(SEC.multiple_testing).parameters["B_"].default == 5000
     assert inspect.signature(SEC.placebo).parameters["n_sets"].default == 1000
     assert inspect.signature(SEC.placebo_draws).parameters["seed"].default == 20261128

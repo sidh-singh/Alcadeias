@@ -1,13 +1,14 @@
 """
-Study 4's driver, first half (``backtesting/research/tradeiq3.py``: grid, run, the hand-over of data, select and freeze,
-the readers and the look-ahead cut check), on the stub rule modules of ``tests/tradeiq3_stub_rules.py`` (seeded events
-through the plan's protocol, not study 4 rules) and on synthetic markets of one bar every 30 minutes from 2020-12-01 to
-2026-11-13, so that the plan's own run windows (d, v, dv, cw, cw-a, cw-b) are run unchanged inside study 4's open span
-[2021-01-01, 2026-11-13) (PREREG 3.3). No real market data is read: the driver's default loader (``load3``), its
-Binance and store identities and its discovery of the real rule modules raise; the guard's folders are empty tmp
-folders (the only state of the shim a test may point elsewhere); the code identity leaves out the study 4 files other
-workflows edit meanwhile (ports, rule modules, the shim and the filters), which a test of its own checks against 7.5
-item 3. One run of the stubs (``reference``) is shared by the tests that only read or resume it.
+Study 4's driver, first half (``backtesting/research/tradeiq3.py``: grid, run, the hand-over of data, select, freeze and
+the commands after select, the readers and the look-ahead cut check), on the stub rule modules of
+``tests/tradeiq3_stub_rules.py`` (seeded events through the plan's protocol, not study 4 rules) and on synthetic markets
+of one bar every 30 minutes from 2020-12-01 to 2026-11-13, so that the plan's own run windows (d, v, dv, cw, cw-a,
+cw-b) are run unchanged inside study 4's open span [2021-01-01, 2026-11-13) (PREREG 3.3). No real market data is read:
+the driver's default loader (``load3``), its Binance and store identities and its discovery of the real rule modules
+raise; the guard's folders are empty tmp folders (the only state of the shim a test may point elsewhere); the code
+identity leaves out the study 4 files other workflows edit meanwhile (ports, rule modules, the shim and the filters),
+which a test of its own checks against 7.5 item 3. One run of the stubs (``reference``) is shared by the tests that
+only read or resume it.
 
 * The plan's tables: the count table is 6.1-6.11's and 6.12's (672 / 678 rows, 56 claim rows, 1,406 in all) and the
   rule layer's (``tradeiq3_rules_common.expected_rows``); 6.12's family lines add up.
@@ -23,6 +24,11 @@ item 3. One run of the stubs (``reference``) is shared by the tests that only re
   peek; the truncation test catches the one-bar peek and passes the causal rows.
 * The readers, the hand-over, the data and code identity and the data check of 7.5 item 3 (column names, never a
   value; BTC's kline files of the market it loads again), and the static scan of PREREG 3.3 on these files.
+* The commands after select (compare, exam, exam-md, accounts, export, claims, transfer, placebo, report, rescore):
+  each reaches its module's main with its own name first, and a parser of that module that knows it and every option
+  the driver's docstring lists for it; through the real modules, on the stub study as select leaves it with a sealed
+  window's file planted (``selected``), each ends with exit code 2 and the guard's SealedError, writing nothing, while
+  either FINALISTS.md is missing (neither frozen, round 2's only, this study's only).
 * run's own path (no loader given; the stub markets through the driver's default loader, its store spans and Binance
   identity patched, so that nothing real is read): a store refreshed after run rewrites the _market part and
   run_info.csv's spans and no row; an exception's message is withheld (3.4) on every step that touches a market (the
@@ -862,7 +868,7 @@ def test_the_readers_give_the_run_back(reference):
 
 
 def test_data_select_and_freeze_are_handed_over(monkeypatch, capsys):
-    assert {c: D.HANDOVER[c][:2] for c in D.HANDOVER} == {
+    assert {c: D.HANDOVER[c][:2] for c in ("data", "select", "freeze")} == {
         "data": ("backtesting.research.tradeiq3_data", False), "select": ("backtesting.research.tradeiq3_select", True),
         "freeze": ("backtesting.research.tradeiq3_select", True)}
     calls = []
@@ -881,6 +887,166 @@ def test_data_select_and_freeze_are_handed_over(monkeypatch, capsys):
     assert D.main(["data"]) == 2 and "not written yet" in capsys.readouterr().err
     monkeypatch.setitem(sys.modules, "tradeiq3_fake_not_written", SimpleNamespace())
     assert D.main(["data"]) == 2 and "no main" in capsys.readouterr().err
+
+
+# the commands after select (PREREG 9.2 steps 12 and 14) and the modules that write them
+AFTER_SELECT = {"compare": "tradeiq3_secondary", "exam": "tradeiq3_exam", "exam-md": "tradeiq3_exam",
+                "accounts": "tradeiq3_accounts", "export": "tradeiq3_accounts", "claims": "tradeiq3_claims",
+                "transfer": "tradeiq3_secondary", "placebo": "tradeiq3_secondary", "report": "tradeiq3_report",
+                "rescore": "tradeiq3_exam"}
+FREEZE_STATES = ("nothing frozen", "round 2 frozen", "study 4 frozen")
+
+
+def _after_select_modules() -> dict:
+    """{command: the module it is handed to}: the real modules, imported here (the driver imports none of them)."""
+    from backtesting.research import tradeiq3_accounts as A
+    from backtesting.research import tradeiq3_claims as CL
+    from backtesting.research import tradeiq3_exam as EX
+    from backtesting.research import tradeiq3_report as R
+    from backtesting.research import tradeiq3_secondary as SEC
+    by_name = {m.__name__.rsplit(".", 1)[-1]: m for m in (A, CL, EX, R, SEC)}
+    return {c: by_name[name] for c, name in AFTER_SELECT.items()}
+
+
+def _usage_lines(doc: str) -> dict:
+    """The driver's docstring: {command: its line 'python -B -m backtesting.research.tradeiq3 <command> ...'}."""
+    out = {}
+    for line in doc.splitlines():
+        m = re.match(r"^\s+python -B -m backtesting\.research\.tradeiq3 ([a-z][a-z0-9-]*)\s", line)
+        if m:
+            out[m.group(1)] = line
+    return out
+
+
+def _listed_args(doc: str) -> dict:
+    """The driver's docstring: {command after select: the options and the choices ('{a,b}') its ARGS line and its
+    continuation list}."""
+    out, cur, token = {}, None, r"--[a-z][a-z0-9-]*|\{[a-z0-9,-]+\}"
+    for line in doc.splitlines():
+        m = re.match(r"^    ([a-z][a-z0-9-]*)\s{2,}([\[{].*)$", line)
+        if m and m.group(1) in AFTER_SELECT:
+            cur = m.group(1)
+            out[cur] = set(re.findall(token, m.group(2)))
+        elif cur and re.match(r"^\s{10,}\[", line):
+            out[cur] |= set(re.findall(token, line))
+        else:
+            cur = None
+    return out
+
+
+def test_the_commands_after_select_are_handed_to_their_modules_with_their_name_first(monkeypatch):
+    """Each command after select reaches its module's main (the real module, its main replaced by a recorder) with its
+    own name first and every other argument unchanged, and the module's exit code is the driver's."""
+    assert {c: D.HANDOVER[c][:2] for c in D.HANDOVER} == {
+        "data": ("backtesting.research.tradeiq3_data", False), "select": ("backtesting.research.tradeiq3_select", True),
+        "freeze": ("backtesting.research.tradeiq3_select", True),
+        **{c: (f"backtesting.research.{m}", True) for c, m in AFTER_SELECT.items()}}
+    mods = _after_select_modules()
+    codes = {c: i for i, c in enumerate(AFTER_SELECT, 10)}
+    calls = []
+    for mod in set(mods.values()):
+        monkeypatch.setattr(mod, "main", lambda argv, m=mod: calls.append((m.__name__, list(argv))) or codes[argv[0]])
+    for c, mod in mods.items():
+        argv = [c] + (["fwd-1"] if c == "rescore" else []) + ["--study-dir", "elsewhere", "--allow-code-change"]
+        assert D.main(argv) == codes[c]
+        assert calls[-1] == (mod.__name__, argv)
+    assert len(calls) == len(AFTER_SELECT)
+
+
+def test_each_module_takes_its_commands_and_the_options_the_docstring_lists(capsys):
+    """Through the driver, each command after select reaches a parser of its module that knows it (``--help``, exit
+    code 0) and takes every option and choice the driver's docstring lists for it; every command handed over has its
+    usage line there, naming the module's main."""
+    usage, listed = _usage_lines(D.__doc__), _listed_args(D.__doc__)
+    for c, (full, _lead, _what) in D.HANDOVER.items():
+        assert f"{full.rsplit('.', 1)[-1]}.main" in usage[c], c
+    assert set(listed) == set(AFTER_SELECT)
+    assert "{fwd-1,fwd-2}" in listed["rescore"] and "{fwd-1,fwd-2}" in usage["rescore"]
+    for c in AFTER_SELECT:
+        with pytest.raises(SystemExit) as e:
+            D.main([c, "--help"])
+        out = capsys.readouterr().out
+        assert e.value.code == 0 and re.search(rf"backtesting\.research\.tradeiq3 {re.escape(c)}\s", out), c
+        assert listed[c] and all(o in out for o in listed[c]), (c, sorted(o for o in listed[c] if o not in out))
+
+
+@pytest.fixture(scope="module")
+def selected(reference, tmp_path_factory):
+    """The reference run with DATA.md part 2's two files for its grid (every row examinable: ``write_data_files`` of
+    tests/tradeiq3_stub_select.py) and select's files (``tradeiq3_select.select`` without the re-derivation's inputs;
+    FINALISTS.draft.md among them): the study folder as select leaves it, its parts left out."""
+    from backtesting.research import tradeiq3_select as SEL
+    import tradeiq3_stub_select as SSEL
+    base = tmp_path_factory.mktemp("selected")
+    d = base / "study"
+    shutil.copytree(reference.dir, d, ignore=shutil.ignore_patterns(D.PARTS))
+    (base / "study4").mkdir()
+    (base / "round2").mkdir()
+    with pytest.MonkeyPatch.context() as mp:
+        _seal(mp, base / "study4", base / "round2")
+        SSEL.write_data_files(d, D.read_grid(d))
+        SEL.select(d, STUB.MODULES, STUB.COUNTS, decisions=False, log=quiet)
+    assert all((d / f).exists() for f in (SEL.QUAL_FILE, SEL.CHAMPS_FILE, SEL.DRAFT_MD))
+    return d
+
+
+def _frozen_md(d: Path, text: str) -> None:
+    """FINALISTS.md and its sha256 in ``d``, in the guard's format ('<sha256>  FINALISTS.md')."""
+    (d / "FINALISTS.md").write_text(text, encoding="utf-8")
+    sha = hashlib.sha256((d / "FINALISTS.md").read_bytes()).hexdigest()
+    (d / "FINALISTS.md.sha256").write_text(f"{sha}  FINALISTS.md\n", encoding="utf-8")
+
+
+def _files(d: Path) -> dict:
+    """Every file and directory under ``d`` (``d`` included) with its kind, size and modification time."""
+    out = {d: ("dir", 0, d.stat().st_mtime_ns)}
+    for p in sorted(d.rglob("*")):
+        st = p.stat()
+        out[p] = ("dir" if p.is_dir() else "file", st.st_size if p.is_file() else 0, st.st_mtime_ns)
+    return out
+
+
+@pytest.mark.parametrize("state", FREEZE_STATES)
+def test_the_commands_after_select_refuse_before_both_freezes(selected, sealed, tmp_path, capsys, state):
+    """PREREG 3.6 through the driver and the real modules, on the stub study as select leaves it (the guard's folder),
+    with a sealed window's file planted in it (the exam's every-row results): while either FINALISTS.md is missing,
+    every command after select ends with exit code 2 and the guard's SealedError, which names the FINALISTS.md that is
+    missing, and writes nothing anywhere. The study's own freeze alone is select's draft frozen as FINALISTS.md (its
+    sha256 lines those of the files here). compare and report read run's windows before both freezes, so theirs is the
+    refusal of the sealed file (compare's --exam-results one too); the others refuse before anything else."""
+    s4, r2 = sealed, Path(S.ROUND2_DIR)
+    shutil.copytree(selected, s4, dirs_exist_ok=True)
+    (s4 / "results_exam.csv").write_text("vid,window\n", encoding="utf-8")
+    outside = tmp_path / "exam_results.csv"
+    outside.write_text("vid,window\n", encoding="utf-8")
+    if state == "round 2 frozen":
+        _frozen_md(r2, "# Round 2 (a stub freeze for the tests)\n")
+    elif state == "study 4 frozen":
+        _frozen_md(s4, (s4 / "FINALISTS.draft.md").read_text(encoding="utf-8"))
+    assert (S.frozen(), S.round2_frozen(), S.both_frozen()) == (state == "study 4 frozen", state == "round 2 frozen",
+                                                               False)
+    at, rules = ["--study-dir", str(s4)], ["--rules", STUB.__file__]
+    pages = ["--compare-dir", str(tmp_path / "compare"), "--page-dir", str(tmp_path / "page")]
+    commands = ((["compare", *at], "the comparisons on e1 and e2"),
+                (["compare", *at, "--exam-results", str(outside)], "the comparisons on e1 and e2"),
+                (["exam", *at, *rules], "exam"),
+                (["exam-md", *at], "exam-md"),
+                (["accounts", *at, *pages, *rules], "accounts"),
+                (["export", *at, *pages, *rules], "export"),
+                (["claims", *at, *rules], "claims"),
+                (["transfer", *at, *rules], "transfer"),
+                (["placebo", *at, *rules], "placebo"),
+                (["report", *at, "--compare-dir", str(tmp_path / "compare")], "report"),
+                (["rescore", "fwd-1", *at, *rules], "rescore fwd-1"))
+    assert {argv[0] for argv, _what in commands} == set(AFTER_SELECT)
+    before = _files(tmp_path)
+    for argv, what in commands:
+        assert D.main(argv) == 2, argv
+        err = capsys.readouterr().err
+        assert f"SealedError: {what}:" in err and "runs only after both freezes" in err, (argv, err)
+        assert (str(s4 / "FINALISTS.md") in err) == (state != "study 4 frozen"), (argv, err)
+        assert (str(r2 / "FINALISTS.md") in err) == (state != "round 2 frozen"), (argv, err)
+        assert _files(tmp_path) == before, argv
 
 
 def test_the_binance_identity_is_the_shims_list_of_the_kline_files():

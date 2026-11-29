@@ -22,8 +22,17 @@ one set of files per source ``<sid>``:
   ``<sid>__curves_<window>.csv.gz``   series_id, date, equity_usd: the account's equity at the end of each UTC day (its
                           last mark, open positions marked), account basis, cost x1.0; the first row is dated the day
                           before the window starts and holds the $2,000 the account starts with.
-Studies 2 (``tradeiq_2027``) and 3 (``bot_filters``) write their own files in this format; ``build`` shows them as
-"pending" until their files exist. README.md in the same folder states every definition and its source.
+Studies 2 (``tradeiq_2027``) and 3 (``bot_filters``), study 3's round 2 (``bot_filters_trend``) and study 4
+(``tradeiq_supertrend``) write their own files in this format; ``build`` shows them as "pending" until their files
+exist. README.md in the same folder states every definition and its source. A data folder that holds the files of one
+source of ``STUDY_PAGES`` alone is that study's own page (study 4's ``<study>/page_data``, its PREREG 9.1): ``build``
+gives it the study's title, intro and windows note, and lists no other source as pending.
+
+Study 4 and round 2 are sealed jointly (study 4's PREREG 3.3, 3.6, 7.11; round 2's PREREG 4.3, 8, 10): their exports
+show nothing outside [2021-01-01, 2026-11-13) before both FINALISTS.md files are frozen, and nothing that starts
+before 2021-01-01 before both studies' exams. ``validate`` is the page's second lock on the repository's own folders
+(``joint_state``, ``seal_errors``): a row or a curve of theirs whose seal is not open is an error, so ``build``
+refuses the page.
 
 ``max_dd_usd`` and ``p_dd`` are on the same marks as ``max_dd_pct`` (the row's ``dd_marks``) or empty: a drawdown in $
 read off a coarser curve is never put in them. The page adds the drawdown at daily closes as its own, marked column.
@@ -36,11 +45,16 @@ THE HARD RULES this module keeps (the workflow's):
   markets are built by its own ``TMarket`` from the store's bars from 2019-01-01 on (``market_from``);
   ``tradeiq_checks`` shows that this gives study 1's own numbers.
 * ``bot_filters/dev_*.csv`` is never opened; nothing under ``backtest_results/`` outside ``compare/`` is written.
+* Nothing of study 4 (``tradeiq3*``) or of study 3's two rounds (``bot_filters``, ``bot_filters2``) is imported: the
+  joint seal is read from the two folders' own files (FINALISTS.md and its sha256, ABANDONED.md, EXAM.md and round 2's
+  exam_verdict.csv), by the rule both guards apply (``tradeiq3_market.frozen`` / ``abandoned``,
+  ``bot_filters2.frozen`` / ``abandoned``).
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import math
@@ -88,6 +102,26 @@ WINDOW_META = {
     "tsel": ("Multisymbol", "multisymbol's Turtle selection, 13 Nov 2018 - 13 May 2024"),
     "since 2020": ("Balke", "Balke's span, 1 Jul 2020 - 13 Nov 2026"),
     "early": ("Study 2", "study 2's Early window, 2017 - 2018 (gold)"),
+    # study 4's windows (its PREREG 3.1), under the keys tradeiq3_accounts exports: its full span is "s4-full", since
+    # "full" is study 1's and study 2's 2019-to-the-end span; e1 has the span of new and both are exported
+    "s4-full": ("Study 4", "study 4's full span, gold from 1 Jan 2017, BTC from 13 Nov 2018, to the data end"),
+    "d": ("Study 4", "study 4's selection, older half, 1 Jan 2021 - 1 Jan 2024"),
+    "v": ("Study 4", "study 4's selection, newer half, 1 Jan 2024 - 13 Nov 2026"),
+    "dv": ("Study 4", "study 4's selection, 1 Jan 2021 - 13 Nov 2026 as one run"),
+    "cw": ("Study 4", "study 4's claims, the video's window, 1 Jan 2021 - 1 Nov 2026"),
+    "cw-a": ("Study 4", "study 4's claims, older half, 1 Jan 2021 - 1 Jan 2024"),
+    "cw-b": ("Study 4", "study 4's claims, newer half, 1 Jan 2024 - 1 Nov 2026"),
+    "e1": ("Study 4", "study 4's exam 1, 13 Nov 2018 - 1 Jan 2021 (the span of new)"),
+    "e2": ("Study 4", "study 4's exam 2, 1 Jan 2017 - 13 Nov 2018 (gold)"),
+    "e0": ("Study 4", "study 4's exam 3, information-weighted: gold 1 Apr 2016 - 1 Jan 2017, BTC 1 Apr - 13 Nov 2018"),
+    "fwd": ("Study 4", "study 4's forward window, 13 Nov 2026 to the data end (information)"),
+    "fwd-1": ("Study 4", "study 4's forward re-score 1, 13 Nov 2026 - 13 Feb 2027 (information-weighted)"),
+    "fwd-2": ("Study 4", "study 4's forward re-score 2, 13 Nov 2026 - 13 May 2027 (information-weighted)"),
+    # round 2's sealed windows (its PREREG 4.2): its export carries T0 as "t0" beside 8y, 5y, new (= its T1) and 1y
+    "t0": ("Study 3, round 2", "round 2's T0, the primary exam: gold 1 Apr 2016 - 1 Jan 2017, BTC 1 Apr - 13 Nov 2018 "
+                               "(the periods the data rule keeps)"),
+    "t1": ("Study 3, round 2", "round 2's T1, 13 Nov 2018 - 1 Jan 2021 (the span of new; second use)"),
+    "t2": ("Study 3, round 2", "round 2's T2, 3 Jan 2017 - 13 Nov 2018 (gold; second use)"),
 }
 WINDOW_TEXT = {k: v[1] for k, v in WINDOW_META.items()}
 # the windows of other studies that buy-and-hold is computed on as well (all from 2019 on), so that every window with an
@@ -134,20 +168,71 @@ SOURCES = {
     "final10": dict(study="FINAL10 - the bots' designs and the final ten", short="FINAL10"),
     "tradeiq_rsi": dict(study="TradeIQ video 1 - four RSI replacements", short="TradeIQ 1 (RSI)"),
     "tradeiq_2027": dict(study="TradeIQ video 2 - nine indicators for 2027", short="TradeIQ 2 (2027)",
-                         pending="study 2 is running now (pre-registered); its files arrive after its freeze and "
-                                 "exam"),
+                         pending="study 2 (pre-registered): its files arrive after its freeze and exam"),
     "bot_filters": dict(study="Entry filters on the bots' designs", short="Bot filters",
-                        pending="study 3 is running now (pre-registered); its accounts arrive after its exam"),
+                        pending="study 3 (pre-registered): its accounts arrive after its exam"),
+    # study 3's round 2 (its PREREG 10: "source bot_filters_trend, shown in the bot_filters colour group"); its study
+    # name is bot_filters2.STUDY_NAME, which its export takes from here
+    "bot_filters_trend": dict(study="Entry filters on the bots' designs, round 2 (the Supertrend family)",
+                              short="Bot filters 2 (Supertrend)",
+                              pending="study 3's round 2 (pre-registered, sealed jointly with study 4): its accounts "
+                                      "arrive after both studies' freezes and exams"),
+    # study 4 (its PREREG 9.1: "this study as source tradeiq_supertrend"; tradeiq3.STUDY_NAME)
+    "tradeiq_supertrend": dict(study="TradeIQ video 3 - the Supertrend family", short="TradeIQ 3 (Supertrend)",
+                               pending="study 4 (pre-registered, sealed jointly with study 3's round 2): its accounts "
+                                       "arrive after both freezes and its exam, its windows before 2021 after both "
+                                       "studies' exams"),
     "benchmarks": dict(study="Buy-and-hold benchmarks", short="Buy and hold"),
     "balke": dict(study="René Balke's Four Edge strategies (bot unit rule)", short="Balke"),
     "ladder": dict(study="DCA ladder search (the live ladder family)", short="Ladder"),
 }
-EXPECTED_SOURCES = ("final10", "tradeiq_rsi", "tradeiq_2027", "bot_filters", "benchmarks", "balke", "ladder")
+EXPECTED_SOURCES = ("final10", "tradeiq_rsi", "tradeiq_2027", "bot_filters", "bot_filters_trend", "tradeiq_supertrend",
+                    "benchmarks", "balke", "ladder")
 # what the page says about a window computed later (reader text; the command is in README.md)
 LATER = "they arrive after study 2's exam (bars before 2019 are sealed until then)"
+# study 4's and round 2's accounts that start before 2021 (study 4's PREREG 7.11, round 2's PREREG 10). Only the
+# windows each export always carries once both exams have run are listed: study 4's continuous s4-full, 8y and new (its
+# e1, e2 and e0 depend on the data rule), round 2's 8y and new (its t0 is left out when the data rule keeps no period)
+EXAMS_LATER = "they arrive after both studies' exams (study 4 and study 3's round 2 are sealed jointly)"
 # (source, window) pairs that are expected but computed later
 PENDING_WINDOWS = {("tradeiq_rsi", "8y"): LATER, ("tradeiq_rsi", "new"): LATER,
-                   ("benchmarks", "8y"): LATER, ("benchmarks", "new"): LATER}
+                   ("benchmarks", "8y"): LATER, ("benchmarks", "new"): LATER,
+                   ("tradeiq_supertrend", "8y"): EXAMS_LATER, ("tradeiq_supertrend", "new"): EXAMS_LATER,
+                   ("tradeiq_supertrend", "s4-full"): EXAMS_LATER,
+                   ("bot_filters_trend", "8y"): EXAMS_LATER, ("bot_filters_trend", "new"): EXAMS_LATER}
+# a study's own page: a data folder that holds this source's files alone (study 4's PREREG 9.1: its study page, the
+# folder <study>/page_data that tradeiq3_accounts.export writes and build turns into <study>/index.html). The page takes
+# its title and heading, its intro and its windows note from here in place of the comparison page's, and expects no
+# other source: none is listed as pending or as not present (``build_blob``, ``page_head``)
+STUDY_PAGES = {
+    "tradeiq_supertrend": dict(
+        title="TradeIQ video 3 - the Supertrend family: every gold and BTC row",
+        intro=("Study 4, TradeIQ video 3 (the Supertrend family; pre-registered), with every one of its gold and BTC "
+               "rows: the champions, the finalists, each family's best row and every other row. Per 0.01 lot, each "
+               "row's own scores on every window it was scored on: the selection's d, v and dv and the claims' cw, "
+               "cw-a and cw-b, then its exam's e1, e2 (gold), e0 and fwd, and the forward re-scores once they have "
+               "run. As one fresh $2,000 account with FINAL10's sizing (units = floor(balance / 2,500) + 1, at most "
+               "10, times 0.01 lot): every row on 5y and 1y, and on 8y and new after both studies' exams; the "
+               "champions, the finalists and the best rows also on s4-full, e1, e2 (gold), e0 and the forward "
+               "windows. Costs x1.0 and x1.5 (the accounts of the other rows at x1.0 only); each account's daily "
+               "curve is at x1.0. Max DD % is on M1 marks, and the accounts' max DD $ and P/DD are empty: the page "
+               "adds the drawdown at daily closes. "
+               "Buy-and-hold of 0.01 lot is beside them per 0.01 lot on every window. The comparison page "
+               "(backtest_results/compare/index.html) shows the champions, the finalists and the best rows beside "
+               "the other studies."),
+        windows=("5y, 8y, new and 1y are the comparison page's (5y 13 Nov 2021 - 13 Nov 2026, 8y from 13 Nov 2018, "
+                 "new 13 Nov 2018 - 1 Jan 2021, 1y the last year); study 4's own windows (s4-full, its full span; d, "
+                 "v, dv, cw, cw-a, cw-b; e1, which has the span of new; e2; e0; fwd, fwd-1 and fwd-2) are under "
+                 "\"Study windows\", with their real dates in the table. In-sample: d, v, dv, cw, cw-a, cw-b, 5y and "
+                 "1y; out-of-sample: new, e1, e2, e0 and the forward windows; partly: s4-full and 8y. Study 4 and "
+                 "study 3's round 2 are sealed jointly: every window that starts before 2021 appears only after both "
+                 "studies' exams.")),
+}
+
+
+def _study_page(found: Sequence[str]) -> Optional[str]:
+    """The source whose own page a data folder is (``STUDY_PAGES``): the folder holds that source's files alone."""
+    return found[0] if len(found) == 1 and found[0] in STUDY_PAGES else None
 
 
 def _iso(x) -> str:
@@ -1378,9 +1463,168 @@ def export(data: Path = DATA, log=print) -> None:
             f"({time.time() - t0:.0f} s)")
 
 
+# ───────────────────────────── the joint seal of study 4 and round 2 ─────────────────────────────
+#
+# Study 4 (TradeIQ video 3) and study 3's round 2 are sealed jointly (study 4's PREREG 3.3 and 3.6, round 2's 4.3 and
+# 8): before both FINALISTS.md files are frozen nothing of theirs is scored outside [2021-01-01, 2026-11-13), and
+# their page rows that start before 2021-01-01 are exported only after both studies' exams (study 4's 7.11, round 2's
+# 10). Their exports refuse earlier; validate() refuses such files as well, on the repository's own result folders
+# (``_gated``), as STUDY2_EXAM backs compute's flag. The folders' files are read; nothing of either study is imported.
+
+STUDY4_DIR = RESULTS / "tradeiq_supertrend"     # tradeiq3_market.STUDY_DIR
+ROUND2_DIR = RESULTS / "bot_filters_trend"      # tradeiq3_market.ROUND2_DIR, bot_filters2.STUDY_DIR
+JOINT_OPEN = ("2021-01-01", "2026-11-13")       # [start, end): what either may show before both freezes (3.3)
+# source -> the file that says its exam has run: study 4's EXAM.md (tradeiq3_accounts.EXAM_MD), round 2's
+# exam_verdict.csv (its `verdict` command, run before its export; tradeiq3_accounts.ROUND2_EXAM reads the same file)
+JOINT = {"tradeiq_supertrend": "EXAM.md", "bot_filters_trend": "exam_verdict.csv"}
+# what writes a marker that its own study's export does not ask for, named where the seal finds the marker missing:
+# round 2's export checks both freezes and study 4's exam, never its own exam_verdict.csv (bot_filters2 is frozen), so
+# a skipped `verdict` shows up only here, as every 8y, new and t0 row of round 2 refused
+JOINT_WRITER = {"bot_filters_trend": "round 2's `verdict` writes it: run python -B -m backtesting.research.bot_filters2 "
+                                     "verdict after round 2's exam (every base's) and before its export"}
+# an ABANDONED.md's entry line and a DEVIATIONS.md heading or item, as both guards read them (tradeiq3_market's and
+# bot_filters2's _ENTRY_LINE and _ITEM_HEAD, the same expressions)
+_ENTRY_LINE = re.compile(r"^\s*(?:the\s+)?(?:DEVIATIONS\.md\s+)?entry\s*:\s*(\S.*?)\s*$", re.IGNORECASE)
+_ITEM_HEAD = re.compile(r"^[\s#*+\-]*")
+
+
+def _hash_ok(path: Path) -> bool:
+    """``path`` and ``path.sha256`` exist and the first word of the latter is the former's sha256 (both guards'
+    rule)."""
+    try:
+        body = Path(path).read_bytes()
+        want = Path(str(path) + ".sha256").read_text(encoding="utf-8").split()
+    except OSError:
+        return False
+    return bool(want) and hashlib.sha256(body).hexdigest() == want[0].strip().lower()
+
+
+def frozen(folder: Path) -> bool:
+    """The folder's FINALISTS.md is frozen: it and FINALISTS.md.sha256 exist and the hash matches."""
+    return _hash_ok(Path(folder) / "FINALISTS.md")
+
+
+def abandoned(folder: Path) -> bool:
+    """
+    A study's valid abandonment, read as both guards read it (study 4's PREREG 3.3; round 2's 4.3): ABANDONED.md with a
+    matching ABANDONED.md.sha256, and the DEVIATIONS.md entry named on its first ``Entry: <label>`` line begins a
+    heading or an item of the folder's DEVIATIONS.md (list marks, '#' and '**' set aside), followed by the end of the
+    line or by a character that is not a letter or a digit.
+    """
+    folder = Path(folder)
+    if not _hash_ok(folder / "ABANDONED.md"):
+        return False
+    try:
+        text = (folder / "ABANDONED.md").read_text(encoding="utf-8")
+        deviations = (folder / "DEVIATIONS.md").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    label = None
+    for line in text.splitlines():
+        m = _ENTRY_LINE.match(line)
+        if m:
+            label = m.group(1).strip().strip("`'\"*").strip() or None
+            break
+    if label is None:
+        return False
+    for line in deviations.splitlines():
+        body = _ITEM_HEAD.sub("", line, count=1)
+        if body.startswith(label) and (len(body) == len(label) or not body[len(label)].isalnum()):
+            return True
+    return False
+
+
+def _missing_marker(path: Path, sid: str, *also: str) -> str:
+    """The seal's words for an exam marker of ``sid`` that does not exist, with what writes it (``JOINT_WRITER``)."""
+    notes = list(also) + ([JOINT_WRITER[sid]] if sid in JOINT_WRITER else [])
+    return f"{_rel(path)} does not exist" + (f" ({'; '.join(notes)})" if notes else "")
+
+
+def joint_state() -> Dict[str, Dict[str, object]]:
+    """
+    Per source of the joint seal (``JOINT``), from its folder and the other's (``STUDY4_DIR``, ``ROUND2_DIR``):
+    ``frozen``, whether its sealed windows may be shown (its own FINALISTS.md frozen and no ABANDONED.md of its own, and
+    the other's FINALISTS.md frozen or the other validly abandoned), and ``exams``, whether its rows that start before
+    2021-01-01 may be shown as well (``frozen``, its own exam's marker, and the other's or the other's valid
+    abandonment), each with what is missing (``why_frozen``, ``why_exams``).
+    """
+    folders = {"tradeiq_supertrend": Path(STUDY4_DIR), "bot_filters_trend": Path(ROUND2_DIR)}
+    out: Dict[str, Dict[str, object]] = {}
+    for sid, marker in JOINT.items():
+        own = folders[sid]
+        (other_sid,) = [x for x in JOINT if x != sid]
+        other, other_marker = folders[other_sid], JOINT[other_sid]
+        why_f, why_e = [], []
+        if not frozen(own):
+            why_f.append(f"{_rel(own / 'FINALISTS.md')} with a matching sha256 does not exist")
+        if (own / "ABANDONED.md").exists():
+            why_f.append(f"{_rel(own / 'ABANDONED.md')} exists")
+        other_out = abandoned(other)
+        if not (frozen(other) or other_out):
+            why_f.append(f"{_rel(other / 'FINALISTS.md')} with a matching sha256 does not exist (nor a valid "
+                         "ABANDONED.md there)")
+        if not (own / marker).exists():
+            why_e.append(_missing_marker(own / marker, sid))
+        if not ((other / other_marker).exists() or other_out):
+            why_e.append(_missing_marker(other / other_marker, other_sid, "nor a valid ABANDONED.md there"))
+        out[sid] = dict(frozen=not why_f, exams=not why_f and not why_e, why_frozen="; ".join(why_f),
+                        why_exams="; ".join(why_f + why_e))
+    return out
+
+
+def _gated(data: Path) -> bool:
+    """The joint seal binds the repository's own result folders (``RESULTS``): the comparison page's data, a study's
+    page folder and the temporary folders the studies' exports stage inside them. A folder elsewhere (a test's
+    stub, a budget build's temporary copy) is shown to nobody, and its stub studies' gates are their own."""
+    try:
+        Path(data).resolve().relative_to(Path(RESULTS).resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def seal_errors(sid: str, s: pd.DataFrame, m: pd.DataFrame, cv: Dict[str, pd.DataFrame],
+                state: Dict[str, object]) -> List[str]:
+    """
+    One source's breaches of the joint seal (``joint_state``), per window: before both freezes, every metrics row
+    outside [2021-01-01, 2026-11-13) and every curve with a day outside it (a curve's opening row is the day before
+    its window, so 2020-12-31 opens a window of 2021-01-01; its last day inside the span is 2026-11-12), and an exam
+    word in the series; after both freezes but before both exams, every row and curve that starts before 2021-01-01.
+    """
+    if state["frozen"] and state["exams"]:
+        return []
+    a, z = JOINT_OPEN
+    first_ok, last_ok = _dstr(_dnum(a) - 1), _dstr(_dnum(z) - 1)
+    out: List[str] = []
+    if not state["frozen"]:
+        what = f"sealed until both freezes ({state['why_frozen']}; study 4's PREREG 3.3 and 3.6, round 2's 4.3 and 8)"
+        bad = m[(m.start < a) | (m.end > z)]
+        for w, g in bad.groupby("window", sort=True):
+            out.append(f"{sid}: window {w} ({len(g)} rows, {g.start.min()} .. {g.end.max()}) lies outside [{a}, {z}): "
+                       + what)
+        ex = s[s.exam.astype(str) != ""]
+        if len(ex):
+            out.append(f"{sid}: {len(ex)} series carry an exam word ({ex.series_id.iloc[0]} ...): " + what)
+    else:
+        what = f"shown only after both studies' exams ({state['why_exams']}; study 4's PREREG 7.11, round 2's 10)"
+        bad = m[m.start < a]
+        for w, g in bad.groupby("window", sort=True):
+            out.append(f"{sid}: window {w} ({len(g)} rows from {g.start.min()}) starts before {a}: " + what)
+    for w, c in sorted(cv.items()):
+        if list(c.columns) != CURVE_COLS or not len(c):
+            continue
+        d = c.date.astype(str)
+        lo, hi = d.min(), d.max()
+        if not state["frozen"] and (lo < first_ok or hi > last_ok):
+            out.append(f"{sid} curves {w}: days {lo} .. {hi} reach outside [{a}, {z}): " + what)
+        elif state["frozen"] and lo < first_ok:
+            out.append(f"{sid} curves {w}: days from {lo}, before {a}: " + what)
+    return out
+
+
 # ───────────────────────────── validation ─────────────────────────────
 
-def validate(data: Path = DATA) -> Dict[str, List[str]]:
+def validate(data: Path = DATA, gate: Optional[bool] = None) -> Dict[str, List[str]]:
     """
     Check every contract file in ``data``: the columns exactly, the ids (unique across all sources, prefixed with the
     source), the vocabularies, the units (account rows start at $2,000, unit rows at 0 with no % fields), the dates
@@ -1390,12 +1634,18 @@ def validate(data: Path = DATA) -> Dict[str, List[str]]:
     start). Returns {"errors": [...], "warnings": [...]}; a warning is a curve whose last value differs from its row's
     final equity (FINAL10's 1y tick rows: the curve is the middle timing run, the row the median of 8), or a window key
     whose rows span different dates on one symbol.
+
+    ``gate``: whether the joint seal of study 4 and round 2 is checked (``seal_errors`` on their sources' files, against
+    ``joint_state``); None checks it on the repository's own result folders (``_gated``) and nowhere else.
     """
     errors: List[str] = []
     warnings: List[str] = []
     seen: Dict[str, str] = {}
     spans: Dict[Tuple[str, str], Dict[Tuple[str, str], List[str]]] = {}
-    for sid in sources_in(data):
+    found = sources_in(data)
+    gated = _gated(data) if gate is None else bool(gate)
+    seal = joint_state() if gated and any(sid in JOINT for sid in found) else {}
+    for sid in found:
         s, m, cv = read_source(sid, data, raw=True)
         if not _columns_ok(s.columns, SERIES_COLS, SERIES_OPT):
             errors.append(f"{sid}__series.csv: columns {list(s.columns)}")
@@ -1405,6 +1655,8 @@ def validate(data: Path = DATA) -> Dict[str, List[str]]:
             continue
         s = _with_optional(s, SERIES_COLS, SERIES_OPT)
         m = _with_optional(m, METRICS_COLS, METRICS_OPT)
+        if sid in seal:
+            errors += seal_errors(sid, s, m, cv, seal[sid])
         sym_of = dict(zip(s.series_id, s.symbol))
         for i, r in s.iterrows():
             if r.series_id in seen:
@@ -1496,15 +1748,23 @@ def validate(data: Path = DATA) -> Dict[str, List[str]]:
 # so the hues side by side on the chart are always the palette's first slots, adjacent as validated (README;
 # tests/test_compare_page.py re-checks the pairs on the built page). A series' colour follows its group, never its
 # rank or the selection; buy-and-hold is the ink colour.
+# Study 3's round 2 (bot_filters_trend) is drawn in study 3's group (round 2's PREREG 10). Study 4 comes after the
+# groups that already had curves, so it takes the next slot and theirs stay as they were; the ladder, which has no
+# curves, then takes the palette's eighth slot (the dataviz reference palette's red, validated with the other seven).
 GROUPS = (("bots", "The bots' designs"), ("final10", "FINAL10: the final ten and its references"),
           ("tradeiq_rsi", "TradeIQ video 1: RSI replacements"), ("tradeiq_2027", "TradeIQ video 2: 2027 indicators"),
           ("bot_filters", "Entry filters on the bots' designs"), ("balke", "Balke's Four Edge (bot unit rule)"),
+          ("tradeiq_supertrend", "TradeIQ video 3: the Supertrend family"),
           ("earlier", "Earlier studies (ladder)"), ("benchmarks", "Buy and hold"))
 GROUP_SHORT = {"bots": "the bots' designs", "final10": "FINAL10", "tradeiq_rsi": "study 1", "tradeiq_2027": "study 2",
-               "bot_filters": "study 3", "balke": "Balke", "earlier": "the ladder", "benchmarks": "buy-and-hold"}
-PALETTE = {"light": ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"],
-           "dark": ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"]}
+               "bot_filters": "study 3", "balke": "Balke", "tradeiq_supertrend": "study 4", "earlier": "the ladder",
+               "benchmarks": "buy-and-hold"}
+PALETTE = {"light": ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
+           "dark": ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"]}
 FEATURED_ROLES = ("design", "finalist", "champion", "base", "benchmark")
+# a series with one of these tags is featured whatever its role: study 4's best row of each family (its PREREG 7.11;
+# tradeiq3_accounts.FAMILY_BEST_TAG), a 'variant' when it does not qualify, which the main page always draws daily
+FEATURED_TAGS = ("family best",)
 SMALL_SOURCES = ("final10", "balke", "ladder", "benchmarks")
 BUDGET_MB = 11.6                      # the page stays under 12 MB
 
@@ -1521,9 +1781,21 @@ def group_slots(present: Dict[str, bool]) -> Dict[str, Optional[int]]:
 
 
 def _group_of(src: str, role: str) -> str:
+    """A series' colour group: FINAL10's designs are the bots'; a buy-and-hold series ('benchmark'), whichever source
+    wrote it (study 4's 0.01-lot one), is drawn in ink with the benchmarks; study 3's round 2 is study 3's group."""
     if src == "final10":
         return "bots" if role == "design" else "final10"
-    return src if src in ("tradeiq_rsi", "tradeiq_2027", "bot_filters", "balke", "benchmarks") else "earlier"
+    if role == "benchmark":
+        return "benchmarks"
+    if src == "bot_filters_trend":
+        return "bot_filters"
+    return src if src in ("tradeiq_rsi", "tradeiq_2027", "bot_filters", "balke", "tradeiq_supertrend",
+                          "benchmarks") else "earlier"
+
+
+def _tags(tags) -> List[str]:
+    """A series' badges (the contract's ';'-separated tags)."""
+    return [t.strip() for t in str(tags or "").split(";") if t.strip()]
 
 
 def _window_order(windows: Dict[str, Tuple[str, str]]) -> List[str]:
@@ -1588,6 +1860,8 @@ def build_blob(data: Path = DATA, weekly_step: int = 7, featured_extra: Iterable
     "all" on every window (their metrics stay; the size budget's last resorts, reported on the page).
     """
     found = sources_in(data)
+    study_page = _study_page(found)
+    expected = () if study_page else EXPECTED_SOURCES        # a study's own page expects no other source
     S: Dict[str, list] = {k: [] for k in ("id", "sym", "label", "src", "grp", "kind", "fam", "tf", "filt", "role",
                                           "elig", "exam", "notes", "fin", "feat", "rank", "siz", "tags")}
     M: Dict[str, list] = {k: [] for k in ("s", "w", "a", "z", "c", "b", "net", "ret", "cagr", "ddu", "ddp", "pdd",
@@ -1612,7 +1886,8 @@ def build_blob(data: Path = DATA, weekly_step: int = 7, featured_extra: Iterable
             S["fam"].append(r.family), S["tf"].append(r.tf), S["filt"].append(r["filter"]), S["role"].append(r.role)
             S["elig"].append(int(r.eligible)), S["exam"].append(r.exam), S["notes"].append(r.notes[:600])
             S["fin"].append(int(bool(fin)))
-            S["feat"].append(int(r.role in FEATURED_ROLES or sid in SMALL_SOURCES or fin or r.series_id in extra))
+            S["feat"].append(int(r.role in FEATURED_ROLES or sid in SMALL_SOURCES or fin or r.series_id in extra
+                                 or any(t in FEATURED_TAGS for t in _tags(r.tags))))
             S["rank"].append(_final_rank(r.notes) if sid == "final10" else None)
             S["siz"].append(r.sizing or "unit rule")
             S["tags"].append(r.tags)
@@ -1673,7 +1948,7 @@ def build_blob(data: Path = DATA, weekly_step: int = 7, featured_extra: Iterable
     C, dropped = encode_curves(S, curves_raw, worder, weekly_step, drop)
     pending = []
     present = set(found)
-    for sid in EXPECTED_SOURCES:
+    for sid in expected:
         if sid not in present and SOURCES.get(sid, {}).get("pending"):
             pending.append(dict(src=sid, w="", text=SOURCES[sid]["pending"]))
     have_w: Dict[Tuple[str, str], set] = {}
@@ -1691,7 +1966,7 @@ def build_blob(data: Path = DATA, weekly_step: int = 7, featured_extra: Iterable
         if lack:
             missing.append(dict(src=sid, sym=sym, w=lack, later=[w for w in lack if (sid, w) in PENDING_WINDOWS]))
     sources = []
-    for sid in list(EXPECTED_SOURCES) + [x for x in found if x not in EXPECTED_SOURCES]:
+    for sid in list(expected) + [x for x in found if x not in expected]:
         meta = SOURCES.get(sid, {})
         study = meta.get("study")
         if sid in present:
@@ -1703,7 +1978,7 @@ def build_blob(data: Path = DATA, weekly_step: int = 7, featured_extra: Iterable
                     common=w in COMMON, a=win_dates[w][0], z=win_dates[w][1], span=spans.get(w, {}))
                for w in worder]
     return dict(v=2, built=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), S=S, M=M, C=C, files=files,
-                windows=windows, pending=pending, missing=missing, sources=sources,
+                windows=windows, pending=pending, missing=missing, sources=sources, study_page=study_page,
                 groups=[dict(key=k, name=n, short=GROUP_SHORT.get(k, k), slot=slots.get(k)) for k, n in GROUPS],
                 palette=PALETTE, res=dict(weekly_step=weekly_step, drop=drop, dropped=dropped),
                 _raw=dict(curves=curves_raw, worder=worder))
@@ -1785,21 +2060,34 @@ def windows_note(blob: Dict[str, object]) -> str:
     return "every source on this page has it except " + ", ".join(lack)
 
 
-def build(data: Path = DATA, out: Path = PAGE, log=print) -> Dict[str, object]:
-    """Write the page: one self-contained HTML file (Plotly, the data and the code inline; no request leaves it)."""
+def page_head(blob: Dict[str, object]) -> Tuple[str, str]:
+    """(the page's title, which is also its heading; the intro's HTML): the comparison page's (``MAIN_TITLE``,
+    ``MAIN_INTRO`` with ``windows_note``), or, on a study's own page (the blob's ``study_page``), that study's title,
+    intro and windows note from ``STUDY_PAGES``."""
+    sp = STUDY_PAGES.get(blob.get("study_page") or "")
+    if sp is None:
+        return MAIN_TITLE, MAIN_INTRO.replace("__FIVE__", html.escape(windows_note(blob)))
+    return sp["title"], (f"<p>{html.escape(sp['intro'], quote=False)}</p>\n"
+                         f"<p><b>Windows</b> (UTC, end exclusive): {html.escape(sp['windows'], quote=False)}</p>")
+
+
+def build(data: Path = DATA, out: Path = PAGE, log=print, gate: Optional[bool] = None) -> Dict[str, object]:
+    """Write the page: one self-contained HTML file (Plotly, the data and the code inline; no request leaves it). It
+    refuses contract files with errors (``validate``, the joint seal included: ``gate``)."""
     import plotly.offline as po
-    rep = validate(data)
+    rep = validate(data, gate=gate)
     if rep["errors"]:
         raise ValueError("the contract files have errors:\n  " + "\n  ".join(rep["errors"][:30]))
     plotly_js = po.get_plotlyjs()
     tries = []
     blob = build_blob(data, weekly_step=7)
+    title, intro = page_head(blob)
     for step, drop in ((7, ""), (14, ""), (28, ""), (56, ""), (56, "own"), (56, "all")):
         if (step, drop) != (7, ""):
             blob["C"], dropped = encode_curves(blob["S"], blob["_raw"]["curves"], blob["_raw"]["worder"], step, drop)
             blob["res"] = dict(weekly_step=step, drop=drop, dropped=dropped)
-        page = PAGE_HTML.replace("__CSS__", PAGE_CSS).replace("__NOTES__", notes_html(blob)) \
-            .replace("__FIVE__", html.escape(windows_note(blob))) \
+        page = PAGE_HTML.replace("__CSS__", PAGE_CSS).replace("__TITLE__", html.escape(title, quote=False)) \
+            .replace("__INTRO__", intro).replace("__NOTES__", notes_html(blob)) \
             .replace("__APP__", PAGE_JS).replace("__PLOTLY__", plotly_js.replace("</script", "<\\/script")) \
             .replace("__DATA__", _json(pack_blob(blob)))
         mb = len(page.encode("utf-8")) / 1e6
@@ -1944,12 +2232,41 @@ footer { color: var(--ink2); font-size: 12.5px; margin-top: 16px; }
 '''
 
 
+# the comparison page's own title (also its heading) and intro; a study's own page has its own (STUDY_PAGES,
+# page_head). The intro's __FIVE__ is windows_note's sentence on the 5-year window
+MAIN_TITLE = "Every backtest on the bot's $2,000 account: gold and BTC"
+MAIN_INTRO = r'''<ul>
+<li><b>What is compared:</b> the designs the bots run and FINAL10's final ten (with its references); study 1, TradeIQ
+video 1 (750 RSI-rule variants); study 2, TradeIQ video 2 (about 1,460 variants of nine indicators) and study 3 (59
+entry filters on the five bots' designs, about 300 variants; its finalists and bases are shown), with its round 2 (the
+Supertrend family as entry filters; its finalists and bases); study 4, TradeIQ video 3 (the Supertrend family: its
+champions, finalists and each family's best row here, every row on its own page); René Balke's strategies on the bot's
+unit rule; the DCA-ladder study's unit-rule accounts; and buy-and-hold.</li>
+<li><b>The account:</b> one fresh $2,000 account per row and window, nothing withdrawn, with FINAL10's sizing: units =
+floor(balance / 2,500) + 1, at most 10, times 0.01 lot. The exceptions say so: the risk-sized FINAL10 rows (a
+"risk-sized" badge, kept out of the Top 10) and the two buy-and-hold lines. "Per 0.01 lot" switches the scatter and the
+table to the studies' unit results: always 0.01 lot, no account.</li>
+<li><b>Windows</b> (UTC, end exclusive): <b>5y</b> 13 Nov 2021 - 13 Nov 2026, __FIVE__; <b>8y</b> from 13 Nov 2018;
+<b>new</b> 13 Nov 2018 - 1 Jan 2021, FINAL10's only out-of-sample window; <b>1y</b> the last year, in-sample for
+FINAL10. Each study's own windows are under "Study windows", named after the study that owns them, with their real dates
+in the table.</li>
+<li><b>Costs:</b> x1.0 is the broker's own spread from the tick data. x1.5 makes every spread one and a half times as
+wide, as a stress test; studies 1 and 2 have it on their own windows, study 4 on every window of its champions,
+finalists and best rows. No swap and no commission anywhere.</li>
+<li><b>In or out of sample</b> (the Sample column): out-of-sample means no choice of that row read the window:
+FINAL10's new window, study 1's hold-out (and 1y, which lies inside it), study 2's hold-out, Early window and 1y,
+study 3's new window (its sealed T1), round 2's T0 and new (its T1), and study 4's new window, its exams (e1 has the
+span of new; e2; e0) and its forward windows. The bots' designs are in-sample on every window from 2021 on, whichever
+study ran them. Read in-sample numbers as a description, not a forecast.</li>
+</ul>'''
+
+
 PAGE_HTML = r'''<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Every backtest on the bot's $2,000 account: gold and BTC</title>
+<title>__TITLE__</title>
 <style>__CSS__</style>
 <script>
 (function () { var h = (location.hash || "") + "&" + (location.search || "");
@@ -1961,33 +2278,14 @@ PAGE_HTML = r'''<!DOCTYPE html>
 <main>
 <header>
   <div>
-    <h1>Every backtest on the bot's $2,000 account: gold and BTC</h1>
+    <h1>__TITLE__</h1>
     <p class="sub" id="built"></p>
   </div>
   <button class="btn" id="themebtn" type="button" title="Cycle the colour theme: auto, light, dark">Theme: auto</button>
 </header>
 
 <section class="card intro" aria-label="What this page compares">
-<ul>
-<li><b>What is compared:</b> the designs the bots run and FINAL10's final ten (with its references); study 1, TradeIQ
-video 1 (750 RSI-rule variants); study 2, TradeIQ video 2 (about 1,460 variants of nine indicators) and study 3 (59
-entry filters on the five bots' designs, about 300 variants; its finalists and bases are shown); René Balke's
-strategies on the bot's unit rule; the DCA-ladder study's unit-rule accounts; and buy-and-hold.</li>
-<li><b>The account:</b> one fresh $2,000 account per row and window, nothing withdrawn, with FINAL10's sizing: units =
-floor(balance / 2,500) + 1, at most 10, times 0.01 lot. The exceptions say so: the risk-sized FINAL10 rows (a
-"risk-sized" badge, kept out of the Top 10) and the two buy-and-hold lines. "Per 0.01 lot" switches the scatter and the
-table to the studies' unit results: always 0.01 lot, no account.</li>
-<li><b>Windows</b> (UTC, end exclusive): <b>5y</b> 13 Nov 2021 - 13 Nov 2026, __FIVE__; <b>8y</b> from 13 Nov 2018;
-<b>new</b> 13 Nov 2018 - 1 Jan 2021, FINAL10's only out-of-sample window; <b>1y</b> the last year, in-sample for
-FINAL10. Each study's own windows are under "Study windows", named after the study that owns them, with their real dates
-in the table.</li>
-<li><b>Costs:</b> x1.0 is the broker's own spread from the tick data. x1.5 makes every spread one and a half times as
-wide, as a stress test; only studies 1 and 2 have it, on their own windows. No swap and no commission anywhere.</li>
-<li><b>In or out of sample</b> (the Sample column): out-of-sample means no choice of that row read the window:
-FINAL10's new window, study 1's hold-out (and 1y, which lies inside it), study 2's hold-out, Early window and 1y, and
-study 3's new window (its sealed T1). The bots' designs are in-sample on every window from 2021 on, whichever study ran
-them. Read in-sample numbers as a description, not a forecast.</li>
-</ul>
+__INTRO__
 </section>
 
 <div class="bar sticky" role="toolbar" aria-label="Symbol and window" id="mainbar">
@@ -2082,6 +2380,8 @@ var D = JSON.parse(document.getElementById("data").textContent);
   D.M = U;
 })();
 var S = D.S, M = D.M, NS = S.id.length, NM = M.s.length, W = D.windows;
+var CURVED = {};                 // the series with a curve on some window (a buy-and-hold kept per 0.01 lot has none)
+Object.keys(D.C).forEach(function (w) { Object.keys(D.C[w]).forEach(function (si) { CURVED[si] = 1; }); });
 var GI = {}, GORDER = [];
 D.groups.forEach(function (g) { GI[g.key] = g; GORDER.push(g.key); });
 var SRC = {};
@@ -2099,7 +2399,9 @@ var SAMPLE_TEXT = { out: "out-of-sample", "in": "in-sample", mixed: "partly", ""
 var SAMPLE_TIP = {
   bots: "FINAL10 chose the designs with data from 2021 on (Top 1-3 tuned on 2023-2026, V3-lite fixed on 2024 - Nov 2026): only its new window is out-of-sample for them, on whichever study's run",
   final10: "FINAL10's selection read 2021 - Nov 2026: only its new window (Nov 2018 - Dec 2020) is out-of-sample",
-  tradeiq_rsi: "study 1 chose on development + validation (2019 - Jun 2024); its hold-out from 1 Jul 2024 (1y lies inside it) was sealed until its exam" };
+  tradeiq_rsi: "study 1 chose on development + validation (2019 - Jun 2024); its hold-out from 1 Jul 2024 (1y lies inside it) was sealed until its exam",
+  bot_filters: "study 3 chose its filters on Development (2021 - 13 Nov 2026): round 1's new window is its sealed T1; round 2's T0 and new (its T1) are its exam windows; 8y mixes both",
+  tradeiq_supertrend: "study 4 chose on 1 Jan 2021 - 13 Nov 2026 (the video's own span, so in-sample for the video too): its new window, its exams e1 (= new), e2 and e0 and its forward windows are out-of-sample; s4-full and 8y mix both" };
 var FONT = 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
 var NARROW = 1150;               // below this chart width the legend goes under the plot
 var root = document.documentElement;
@@ -2180,7 +2482,7 @@ function defaults(sym) {
   var s = new Set(), cand = [], per = {};
   for (var i = 0; i < NS; i++) {
     if (S.sym[i] !== sym) continue;
-    if (S.role[i] === "design" || S.role[i] === "benchmark") s.add(i);
+    if (S.role[i] === "design" || (S.role[i] === "benchmark" && CURVED[i])) s.add(i);
     else if (S.fin[i]) cand.push(i);
   }
   cand.sort(function (a, b) { return (rankKey(a) - rankKey(b)) || cmpStr(S.label[a], S.label[b]); });
@@ -2303,7 +2605,7 @@ function renderControls() {
   seg($("costseg"), [
     { v: 1, t: "x1.0", disabled: !hasView(st.b, 1), title: "the broker's own spread" },
     { v: 1.5, t: "x1.5", disabled: !hasView(st.b, 1.5),
-      title: hasView(st.b, 1.5) ? "every spread x1.5" : "x1.5 exists only for study 1, per 0.01 lot, on its own windows" }],
+      title: hasView(st.b, 1.5) ? "every spread x1.5" : "no x1.5 rows on this window and basis" }],
     st.c, function (v) { st.c = v; st.page = 0; renderAll(); });
   var unit = st.b === 1;
   seg($("yseg"), [{ v: "net", t: unit ? "Net per 0.01 lot $" : "Net profit $" },
@@ -2520,7 +2822,7 @@ function addSel(i) {
   renderChart(); renderTable();
   toast("Added " + S.label[i]);
 }
-function withBh(s) { for (var i = 0; i < NS; i++) if (S.sym[i] === st.sym && S.role[i] === "benchmark") s.add(i); return s; }
+function withBh(s) { for (var i = 0; i < NS; i++) if (S.sym[i] === st.sym && S.role[i] === "benchmark" && CURVED[i]) s.add(i); return s; }
 function quick(kind) {
   var s = new Set(), wk = W[st.w].key;
   if (kind === "bots") { for (var i = 0; i < NS; i++) if (S.sym[i] === st.sym && S.role[i] === "design") s.add(i); withBh(s); }
@@ -2942,7 +3244,8 @@ def notes_html(blob: Dict[str, object]) -> str:
            "<li><b>Max DD $ is on the same marks as Max DD %</b>, or empty: the studies' own $ figure (multisymbol, "
            "study 1 per 0.01 lot, buy-and-hold); study 1's 5y and 1y accounts, computed here on their M1 marks with "
            "study 1's own account kernel; study 1's daily-marked rebuilds of the bots' accounts. FINAL10, Balke, the "
-           "ladder and study 1's own account rows publish their drawdown in % only, so it is empty there.</li>",
+           "ladder, study 1's own account rows, study 3's two rounds and study 4's accounts publish their drawdown in "
+           "% only, so it is empty there.</li>",
            "<li><b>DD $, daily closes</b> is the page's own figure, for every account with a curve: the largest fall of "
            "the daily curve below its running peak. Daily closes miss the intraday lows." + e(gap_text) + "</li>",
            "<li><b>Growth ÷ DD</b> is CAGR % ÷ max DD %, both the study's own (FINAL10's \"growth per year ÷ "
@@ -2982,7 +3285,8 @@ def notes_html(blob: Dict[str, object]) -> str:
         out.append("</ul>")
     res = blob.get("res", {})
     out.append("<h3>What the page embeds</h3><ul><li>Daily curves for the featured series (the bots' designs, every "
-               "finalist, champion and baseline, buy-and-hold, and every series of FINAL10 and Balke); the other "
+               "finalist, champion and baseline, study 4's best row of each family, buy-and-hold, and every series of "
+               "FINAL10 and Balke); the other "
                f"series' curves every {int(res.get('weekly_step', 7))} days, to keep the page under 12 MB. The ladder "
                "study wrote no curves: its rows are in the table and the scatter only.</li>")
     if res.get("dropped"):

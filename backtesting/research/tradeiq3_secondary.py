@@ -85,7 +85,10 @@ none (``frozen_inputs_check``, as the exam's).
 Outputs (the study folder)
 --------------------------
 ``multiple-testing``: multiple_testing.csv (per symbol: the SPA and Reality Check rows of both universes and both
-                      benchmarks; the deflated Sharpe rows), cumulative_count.csv.
+                      benchmarks; the deflated Sharpe rows), cumulative_count.csv. They are the one computation of
+                      7.9: ``tradeiq3_report`` prints them and checks them against 7.9's settings and the study's own
+                      files, and computes none of it (``MT_SPA``, ``MT_DSR``, ``MT_BEST``, ``CUM_THIS``,
+                      ``CUM_TOTAL`` and ``CUM_BOTH`` are the words it reads them by).
 ``placebo``:   placebo.csv (per champion and window: examinable, runs, real trades, total R14 beside results_run.csv's
                (dv) or the exam's (its windows), the pool, p, the placebo totals' median and 5th / 95th percentiles,
                the note 'void (look-ahead)', when the line was written and the code differences allowed then),
@@ -97,11 +100,11 @@ Outputs (the study folder)
                transfer_verdicts.csv (per champion: the verdict and the note), and results_tr.csv (the transfer rows in
                results_run.csv's layout: window ``tr``, every score at x1.0 and with ``_x2``, ``r_total_noflag`` /
                ``r_total_noflag_x2``, ``params`` holding ``from_id``; one line per row, ``from_id`` and start).
-               ``tradeiq3_report`` reads transfer.csv and transfer_verdicts.csv.
+               ``tradeiq3_report`` reads transfer.csv, transfer_verdicts.csv and placebo.csv (not results_tr.csv).
 ``compare``:   comparisons.csv (per pair: the two rows' net, P/DD, R14 per year and trades in each window, the wins;
                ``against_filter``, the K of a pair against K), comparisons_words.csv (per kind, token, against and
                level: the counts and the words; ``against_filters``, the Ks a group pools), comparisons_unmatched.csv
-               (a row a kind pairs whose counterpart is not in the grid).
+               (a row a kind pairs whose counterpart is not in the grid). ``tradeiq3_report`` reads all three.
 Every command: secondary_info.csv (what it ran with) and SECONDARY.md (the tables RESULTS.md reads; ``md``).
 
 The API at a glance
@@ -148,6 +151,7 @@ __all__ = [
     "SYMBOLS", "TRANSFER_SYMBOLS", "MT_WINDOW", "MT_COST", "SPA_RESAMPLES", "SPA_BLOCK", "SPA_SEED", "UNIVERSES",
     "BENCHMARKS", "PLACEBO_SETS", "PLACEBO_SEED", "PLACEBO_COST", "PLACEBO_EXAMS", "TRANSFER_WINDOW",
     "TRANSFER_COSTS", "GENERALISE_MIN", "COMPARE_WINDOWS", "INFO_WINDOWS", "EXAM_INFO_WINDOWS", "KINDS", "K_AGAINST",
+    "MT_FILE", "CUMULATIVE_FILE", "MT_SPA", "MT_DSR", "MT_BEST", "CUM_THIS", "CUM_TOTAL", "CUM_BOTH", "NOT_COUNTED",
     "READINGS", "LOG_BEFORE", "SecondaryError", "Champion", "ExamRecord", "expected_max_sr", "dsr", "spa_pvalues",
     "weekly_dv", "multiple_testing", "cumulative_count", "hold_bars", "placebo_pool", "placebo_draws", "placebo_lanes",
     "placebo_k", "placebo_p", "placebo_window", "placebo", "exam_record", "transfer_starts", "transfer",
@@ -195,6 +199,11 @@ LEVELS = (("symbol",), ("symbol", "tf"), ("symbol", "script"))   # 7.12: "per sy
 # the files (the study folder)
 MT_FILE = "multiple_testing.csv"
 CUMULATIVE_FILE = "cumulative_count.csv"
+# 7.9's words in those two files (the one computation of 7.9: tradeiq3_report prints and checks them by these words,
+# its test pins them here)
+MT_SPA, MT_DSR = "SPA and Reality Check", "deflated Sharpe"          # multiple_testing.csv's tests
+MT_BEST = "the highest dv weekly Sharpe"                             # the deflated Sharpe's first row (7.9)
+CUM_THIS, CUM_TOTAL, CUM_BOTH = "study 4 (this study)", "total (a lower bound)", "both"    # cumulative_count.csv
 PLACEBO_FILE = "placebo.csv"
 PLACEBO_SETS_FILE = "placebo_sets.csv.gz"
 TRANSFER_EXAMINABLE_FILE = "transfer_examinable.csv"
@@ -762,7 +771,7 @@ def multiple_testing(study_dir: Optional[Path] = None, B_: int = SPA_RESAMPLES, 
                     Dm = (W_all[:, [col[v] for v in ids]] - W_all[:, [col[C.matched_id(v)] for v in ids]]) if ids \
                         else np.zeros((T, 0))
                 bp = spa_pvalues(Dm, B_=B_)
-                rows.append({**base, "test": "SPA and Reality Check", "universe": universe, "benchmark": benchmark,
+                rows.append({**base, "test": MT_SPA, "universe": universe, "benchmark": benchmark,
                              "N": len(ids), "spa_p": bp["spa_p"], "rc_p": bp["rc_p"],
                              "spa_best_vid": ids[bp["spa_best"]] if bp["spa_best"] >= 0 else "",
                              "rc_best_vid": ids[bp["rc_best"]] if bp["rc_best"] >= 0 else "",
@@ -771,11 +780,11 @@ def multiple_testing(study_dir: Optional[Path] = None, B_: int = SPA_RESAMPLES, 
         var = float(np.nanvar(sr, ddof=1)) if N > 1 else np.nan
         var_null = 1.0 / (T - 1) if T > 1 else np.nan
         sr0, sr0_null = _sr0(var, N), _sr0(var_null, N)
-        picks = [("the highest dv weekly Sharpe", str(once.vid.iloc[int(np.argmax(sr))]))] if N else []
+        picks = [(MT_BEST, str(once.vid.iloc[int(np.argmax(sr))]))] if N else []
         picks += _finalists(study_dir, qual, symbol)
         for role, vid in picks:
             x = d.loc[vid]
-            rows.append({**base, "test": "deflated Sharpe", "universe": UNIVERSES[0][0], "role": role, "vid": vid,
+            rows.append({**base, "test": MT_DSR, "universe": UNIVERSES[0][0], "role": role, "vid": vid,
                          "N": int(N), "sr_w_raw": float(x.sr_w_raw), "sharpe_w": float(x.sharpe_w),
                          "skew_w": float(x.skew_w), "kurt_w": float(x.kurt_w), "var_sr_trials": var,
                          "var_sr_null": var_null, "e_max_sr": sr0, "e_max_sr_null": sr0_null,
@@ -893,17 +902,17 @@ def cumulative_count(study_dir: Optional[Path] = None, results_root: Optional[Pa
         q = _read_qualification(study_dir)
         for s in SYMBOLS:
             n, dup = int((g.symbol == s).sum()), int(((q.symbol == s) & ~q.mt_once).sum())
-            rows.append({"study": "study 4 (this study)", "symbol": s, "count": n - dup, "unit": "rows counted once",
+            rows.append({"study": CUM_THIS, "symbol": s, "count": n - dup, "unit": "rows counted once",
                          "rows": n, "duplicates": dup, "source": "tradeiq_supertrend/grid.csv, qualification.csv",
                          "how": "rows per symbol, duplicates counted once (DEVIATIONS 5)", "status": "read"})
     else:
-        rows += [{"study": "study 4 (this study)", "symbol": s, "count": np.nan, "unit": "rows counted once",
+        rows += [{"study": CUM_THIS, "symbol": s, "count": np.nan, "unit": "rows counted once",
                   "source": "tradeiq_supertrend/grid.csv, qualification.csv", "how": "", "status": "missing"}
                  for s in SYMBOLS]
     df = pd.DataFrame(rows)
     best = {}
     if mt is not None and len(mt):
-        b = mt[(mt.test == "deflated Sharpe") & (mt.role == "the highest dv weekly Sharpe")]
+        b = mt[(mt.test == MT_DSR) & (mt.role == MT_BEST)]
         best = {r.symbol: r for r in b.itertuples(index=False)}
     tot = []
     complete_all = True
@@ -912,7 +921,7 @@ def cumulative_count(study_dir: Optional[Path] = None, results_root: Optional[Pa
         complete = bool(g["count"].notna().all())
         complete_all &= complete
         n_cum = int(np.nansum(g["count"].to_numpy(np.float64)))
-        rec = {"study": "total (a lower bound)", "symbol": s, "count": n_cum, "unit": "rows, variants and designs",
+        rec = {"study": CUM_TOTAL, "symbol": s, "count": n_cum, "unit": "rows, variants and designs",
                "source": "", "how": "the counts above summed" + ("" if complete else "; some counts are missing"),
                "status": "read" if complete else "incomplete"}
         if s in best:
@@ -923,9 +932,9 @@ def cumulative_count(study_dir: Optional[Path] = None, results_root: Optional[Pa
                         "dsr_null": _dsr(r.sr_w_raw, T, r.skew_w, r.kurt_w, sr0)})
         tot.append(rec)
     both = sum(int(r["count"]) for r in tot)
-    tot.append({"study": "total (a lower bound)", "symbol": "both", "count": both, "unit": "rows, variants and designs",
+    tot.append({"study": CUM_TOTAL, "symbol": CUM_BOTH, "count": both, "unit": "rows, variants and designs",
                 "source": "", "how": "both symbols", "status": "read" if complete_all else "incomplete"})
-    nc = [{"study": f"backtest_results/{name}/", "symbol": "both", "count": np.nan, "unit": "",
+    nc = [{"study": f"backtest_results/{name}/", "symbol": CUM_BOTH, "count": np.nan, "unit": "",
            "source": f"{name}/", "how": "not counted row by row (7.9): the total is a lower bound",
            "status": "exists" if (root / name).exists() else "absent"} for name in NOT_COUNTED]
     out = pd.concat([df, pd.DataFrame(tot), pd.DataFrame(nc)], ignore_index=True)
@@ -1828,7 +1837,7 @@ def secondary_md(study_dir: Optional[Path] = None) -> str:
          "fail or the reverse (3.1).", ""]
     mt = _read(study_dir, MT_FILE)
     if mt is not None and len(mt):
-        spa = mt[mt.test == "SPA and Reality Check"]
+        spa = mt[mt.test == MT_SPA]
         o += ["## Multiple testing (7.9)", "",
               "On the weekly P/L of the `dv` runs at x1.0; studentised stationary bootstrap, a mean block of 8 weeks, "
               "5,000 resamples, seed 20261128. Duplicates (DEVIATIONS 5) are counted once.", "",
@@ -1837,7 +1846,7 @@ def secondary_md(study_dir: Optional[Path] = None) -> str:
                  [[NAME.get(r.symbol, r.symbol), r.universe, r.benchmark, int(r.rows), int(r.duplicates), int(r.N),
                    int(r.T_weeks), _p(r.spa_p), _p(r.rc_p), f"`{r.spa_best_vid}`" if str(r.spa_best_vid) else "-"]
                   for r in spa.itertuples(index=False)]), ""]
-        ds = mt[mt.test == "deflated Sharpe"]
+        ds = mt[mt.test == MT_DSR]
         o += [md(["Symbol", "Row", "Role", "N", "Weeks", "Raw weekly Sharpe", "Var of the trials", "E[max]", "DSR",
                   "E[max], null variance", "DSR, null variance"],
                  [[NAME.get(r.symbol, r.symbol), f"`{r.vid}`", r.role, int(r.N), int(r.T_weeks), _f(r.sr_w_raw, 4),
@@ -1849,7 +1858,7 @@ def secondary_md(study_dir: Optional[Path] = None) -> str:
               md(["Study", "Symbol", "Count", "Unit", "Source", "Status"],
                  [[r.study, r.symbol, "-" if not _finite(r["count"]) else f"{int(float(r['count'])):,}", r.unit,
                    r.source, r.status] for _, r in cum.iterrows()]), ""]
-        t = cum[(cum.study == "total (a lower bound)") & cum.best_vid.notna() & (cum.best_vid.astype(str) != "")]
+        t = cum[(cum.study == CUM_TOTAL) & cum.best_vid.notna() & (cum.best_vid.astype(str) != "")]
         if len(t):
             o += ["The deflated Sharpe of this study's best row at the cumulative N, with the null variance "
                   "(information):", "",
@@ -1920,7 +1929,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -B -m backtesting.research.tradeiq3")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = {"multiple-testing": sub.add_parser("multiple-testing", help="PREREG 7.9: SPA, Reality Check, deflated Sharpe, "
-                                                                     "the cumulative count -> multiple_testing.csv"),
+                                                                     "the cumulative count -> multiple_testing.csv, "
+                                                                     "cumulative_count.csv"),
          "compare": sub.add_parser("compare", help="PREREG 7.12, 9.1: the pairs, wins and words -> comparisons*.csv"),
          "placebo": sub.add_parser("placebo", help="PREREG 7.10: the placebo entries of every champion (after both "
                                                    "freezes) -> placebo.csv"),

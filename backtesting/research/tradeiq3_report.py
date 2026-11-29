@@ -23,7 +23,9 @@ What PREREG 9.1 asks RESULTS.md to cover, and where it is here
 * the champions and finalists with their exam verdicts and labels (7.4, 7.6): ``tradeiq3_exam``'s exam.csv (and its
   forward re-scores, rescore_<w>.csv), with the exam's own labels (3.5's weaker merge check among e0's, checked
   here), 11 item 9's note beside the words (``notes_of``), the window's length (7.6) and 7.6's demo sentence beside a
-  finalist's adverse forward word; each family's best row (7.11): ``family_best``;
+  finalist's adverse forward word; 3.7's sentence on the required windows the data rule leaves not examinable (data),
+  from DATA.md part 2's data_status.csv (``required_waived``), with a check of the exam's verdicts against it
+  (``waived_of``, ``waiver_checks``); each family's best row (7.11): ``family_best``;
 * buy-and-hold beside every verdict (net, max drawdown, P/DD and the exposure-matched net) and the base rate (7.7):
   exam.csv's buy-and-hold columns, its base_rate.csv; the reading of the passes against the null rate (7.8), void
   champions left out (7.5 item 2): ``null_rate``;
@@ -31,7 +33,9 @@ What PREREG 9.1 asks RESULTS.md to cover, and where it is here
   37; the transfer check (7.10): ``tradeiq3_secondary``'s transfer_verdicts.csv and transfer.csv (``transfer_table``),
   and its placebo.csv, with its notes of a void champion (``placebo_checks``: its matches of run's and the exam's R14);
 * multiple testing with the cumulative count (7.9): ``tradeiq3_secondary``'s multiple_testing.csv and
-  cumulative_count.csv;
+  cumulative_count.csv, the one computation of 7.9 (its ``multiple-testing``). The report computes none of it (no
+  SPA, Reality Check, E[max] or deflated Sharpe): it prints the files and checks them against 7.9's settings and the
+  study's own files (``mt_checks``, ``cumulative_checks``);
 * the comparison with studies 1-3, round 2 and the bots (7.11), from the comparison page's committed data
   (``backtest_results/compare/data/``, contract v2; ``tradeiq3_accounts`` exports this study's rows there) and round
   2's folder: ``compare_table``;
@@ -47,7 +51,11 @@ The files it reads (the study folder; one that does not exist leaves its section
   placebo.csv, transfer.csv and transfer_verdicts.csv (7.10).
 * ``tradeiq3_exam.py`` (after both freezes): exam.csv (the champions and their matched rows per window: word, verdict,
   labels, legs, buy-and-hold, gross of spread, without hole and flagged trades), base_rate.csv, rescore_fwd-1.csv and
-  rescore_fwd-2.csv (exam.csv's layout).
+  rescore_fwd-2.csv (exam.csv's layout). Its every-row results, results_exam.csv (every exam window) and
+  results_<w>.csv (one window each: e1, e2, e0, fwd, and fwd-1 and fwd-2 at their re-scores; its ``window_file``),
+  are files of the sealed windows that the guard names; the report does not read them (the champions' lines are
+  exam.csv's, the base rate base_rate.csv's, 7.12's e1 and e2 counts comparisons*.csv's).
+* ``tradeiq3_data.py`` (DATA.md part 2, after both freezes): data_status.csv's ``required_waived`` (3.7).
 * ``tradeiq3_claims.py`` (after both freezes): claims_words.csv (each claim's word per market, window and trade set),
   claims.csv and claims_e1.csv (the parts on cw and on e1).
 * the comparison page's data: ``<compare>/<source>__series.csv`` and ``__metrics.csv`` of this study
@@ -63,9 +71,10 @@ The guard (PREREG 3.3, 3.4, 3.6)
 --------------------------------
 Before both freezes (``tradeiq3_market.both_frozen``, which reads its STUDY_DIR and ROUND2_DIR, and this folder's own
 FINALISTS.md frozen) nothing about bars outside ``dv`` is read or printed: the report reads run's windows and the files
-computed on them only, shows the comparison page's 5y and 1y windows only, and refuses (``tradeiq3_market.SealedError``)
-when a file of a sealed window (``SEALED_FILES``; comparisons.csv or comparisons_words.csv with e1 or e2 counts; this
-study's own page export with a window outside the open span) exists before both freezes.
+computed on them only, shows the comparison page's 5y and 1y windows only, names no window the data rule waives (3.4:
+only DATA.md prints the data rule's decisions then), and refuses (``tradeiq3_market.SealedError``) when a file of a
+sealed window (``SEALED_FILES``, the exam's every-row results among them; comparisons.csv or comparisons_words.csv
+with e1 or e2 counts; this study's own page export with a window outside the open span) exists before both freezes.
 
 How the plan is read where it is silent: ``READINGS`` below (to be logged in DEVIATIONS.md before the result they could
 move).
@@ -96,8 +105,9 @@ from . import tradeiq3_select as SEL
 __all__ = [
     "REPORT_MD", "READINGS", "CAVEATS", "SEALED_FILES", "ReportError", "Inputs", "read_inputs", "read_qualification",
     "read_text", "sealed_present", "counts_table", "pair_rows", "pairs_table", "words_of", "comparisons_checks",
-    "exam_legs", "exam_word", "notes_of", "champions_exam", "family_best", "null_rate", "claim_word", "claims_checks",
-    "transfer_table", "transfer_checks", "placebo_checks", "compare_table", "results_tables_md", "report", "main",
+    "exam_legs", "exam_word", "notes_of", "champions_exam", "waived_of", "waiver_checks", "family_best", "null_rate",
+    "claim_word", "claims_checks", "transfer_table", "transfer_checks", "placebo_checks", "mt_checks",
+    "cumulative_checks", "compare_table", "results_tables_md", "report", "main",
 ]
 
 GOLD, BTC = S.GOLD, S.BTC
@@ -114,25 +124,35 @@ OUT_FILES = {"counts": "report_counts.csv", "exam": "report_exam.csv", "family_b
              "null_rate": "report_null_rate.csv", "transfer": "report_transfer.csv",
              "compare": "report_compare.csv", "checks": "report_checks.csv"}
 
+# the windows (3.1)
+WORD_WINDOWS = ("d", "v")                              # 7.12: the words read d and v
+PAIR_WINDOWS = ("d", "v", "dv")                        # the report's re-derivation of the pairs (run's windows)
+EXAM_WINDOWS = ("e1", "e2", "e0", "fwd", "fwd-1", "fwd-2")
+DEMO_WINDOWS = tuple(S.RESCORE_WINDOWS)                # 7.6: the forward windows and the demo (fwd-1, fwd-2)
+REQUIRED = {s: tuple(DATA.REQUIRED[s]) for s in SYMBOLS}   # 7.6: the windows a symbol must pass (gold e1, e2; BTC e1)
+
 # the other modules' files, as they write them
 COMPARISONS, COMPARISONS_WORDS, COMPARISONS_UNMATCHED = ("comparisons.csv", "comparisons_words.csv",
                                                          "comparisons_unmatched.csv")       # tradeiq3_secondary
 MT_FILE, CUMULATIVE_FILE = "multiple_testing.csv", "cumulative_count.csv"                 # tradeiq3_secondary
 PLACEBO_FILE, TRANSFER_FILE, TRANSFER_VERDICTS = "placebo.csv", "transfer.csv", "transfer_verdicts.csv"
 EXAM_CSV, BASE_RATE, EXAM_RESULTS = "exam.csv", "base_rate.csv", "results_exam.csv"        # tradeiq3_exam
+EXAM_BH, EXAM_CHECKS = "exam_buy_and_hold.csv", "exam_checks.csv"                          # tradeiq3_exam
+# tradeiq3_exam's every-row results of one exam or re-score window (its window_file), beside results_exam.csv (every
+# exam window): files of the sealed windows that the guard names, and that the report does not read
+EXAM_WINDOW_FILES = {w: f"results_{w}.csv" for w in EXAM_WINDOWS}
+EVERY_ROW_FILES = (EXAM_RESULTS, *EXAM_WINDOW_FILES.values())
 RESCORE_FILES = {w: f"rescore_{w}.csv" for w in S.RESCORE_WINDOWS}                        # tradeiq3_exam
 CLAIMS_CSV, CLAIMS_E1_CSV, CLAIMS_WORDS = "claims.csv", "claims_e1.csv", "claims_words.csv"   # tradeiq3_claims
-SEALED_FILES = (EXAM_CSV, BASE_RATE, EXAM_RESULTS, *RESCORE_FILES.values(), "exam_buy_and_hold.csv",
-                "exam_checks.csv", CLAIMS_CSV, CLAIMS_WORDS, CLAIMS_E1_CSV, PLACEBO_FILE, TRANSFER_FILE,
-                TRANSFER_VERDICTS, "transfer_examinable.csv")
+SEALED_FILES = (EXAM_CSV, BASE_RATE, *EVERY_ROW_FILES, *RESCORE_FILES.values(), EXAM_BH, EXAM_CHECKS, CLAIMS_CSV,
+                CLAIMS_WORDS, CLAIMS_E1_CSV, PLACEBO_FILE, TRANSFER_FILE, TRANSFER_VERDICTS,
+                "transfer_examinable.csv")
+SEALED_READ = tuple(n for n in SEALED_FILES if n not in EVERY_ROW_FILES)   # read after both freezes
 OPEN_FILES = (COMPARISONS, COMPARISONS_WORDS, COMPARISONS_UNMATCHED, MT_FILE, CUMULATIVE_FILE)
 SEALED_PREFIXES = ("e1_", "e2_")                       # 7.12's information counts on e1 and e2 (after both freezes)
-
-# the windows (3.1)
-WORD_WINDOWS = ("d", "v")                              # 7.12: the words read d and v
-PAIR_WINDOWS = ("d", "v", "dv")                        # the report's re-derivation of the pairs (run's windows)
-EXAM_WINDOWS = ("e1", "e2", "e0", "fwd", "fwd-1", "fwd-2")
-DEMO_WINDOWS = tuple(S.RESCORE_WINDOWS)                # 7.6: the forward windows and the demo (fwd-1, fwd-2)
+# DATA.md part 2 (tradeiq3_data): required_waived names the required windows the data rule leaves not examinable
+# (data), waived for every row of the symbol (its reading 15); read after both freezes only (3.4)
+DATA_STATUS = DATA.FILES["status"]
 
 # 7.12's words (study 1's DEVIATIONS 30); for C1 "helps" reads "the EMA does better than the SMA" (7.12 renames that
 # word only)
@@ -148,6 +168,9 @@ FAILS = "fails"
 EXAM_WORDS = (PASSES, REL_ONLY, ABS_ONLY, FAILS)
 VOID = SEL.VOID                                        # 7.5 item 2: "void (look-ahead)"
 PASS_VERDICTS = ("passes the exam", "passes the windows that remain")   # 7.6, 3.7 (as tradeiq3_exam writes them)
+EXAM_PASS, EXAM_REMAIN = PASS_VERDICTS
+EXAM_FAIL = "fails the exam"                           # 7.6 (tradeiq3_exam's)
+EXAM_NONE = "no required window remains (not examinable (data))"   # 3.7: every required window waived (no pass)
 ROLE_MATCHED = "matched row"                           # exam.csv: a matched Supertrend row that is no champion
 CLEAN_TEST_AGAINST = "the only clean test went against it"   # 7.6: a finalist's adverse forward word
 # 3.5 Part 2 ("that is said wherever e0 or T0 is reported"): the exam's own label of every e0 word
@@ -163,6 +186,17 @@ NULL_GOLD_BOTH = 0.05
 
 # 7.10: "generalises" on at least 4 of the 6 markets (4 of 5 where US30m cannot be examined)
 TRANSFER_MIN = 4
+
+# 7.9 as tradeiq3_secondary writes it (multiple_testing.csv, cumulative_count.csv: the one computation of 7.9), the
+# words and settings the report checks the files against; the test pins each to tradeiq3_secondary's
+MT_SPA, MT_DSR = "SPA and Reality Check", "deflated Sharpe"           # multiple_testing.csv's two tests
+MT_UNIVERSES = ("every row run on the symbol", "the selectable rows (information)")        # 7.9's two universes
+MT_BENCHMARKS = ("flat", "the matched Supertrend row (information)")                       # 7.9's two benchmarks
+MT_SETTINGS = (("B", 5000), ("block", 8.0), ("seed", 20261128))      # 7.9: 5,000 resamples, a block of 8, the seed
+MT_BEST = "the highest dv weekly Sharpe"               # 7.9: "the row with the highest dv weekly Sharpe"
+MT_WINDOW = "dv"                                       # 7.9: "the weekly P/L of the dv runs at x1.0"
+CUM_THIS, CUM_TOTAL, CUM_BOTH = "study 4 (this study)", "total (a lower bound)", "both"     # cumulative_count.csv
+NOT_COUNTED = ("improve", "balke", "optimise", "sweeps", "levers", "robustness", "candidates")   # 7.9's list
 
 # 8.1: the claims' words (as tradeiq3_claims writes them)
 HOLDS, CONSISTENT, NOT_HOLD = "holds", "consistent (within noise)", "does not hold"
@@ -207,9 +241,11 @@ COMPARE_METRICS = ("net_usd", "return_pct", "cagr_pct", "max_dd_pct", "p_dd", "t
 READINGS = (
     "the report prints the other modules' words (tradeiq3_exam's exam.csv and base_rate.csv, tradeiq3_claims' "
     "claims_words.csv, tradeiq3_secondary's comparisons_words.csv, transfer_verdicts.csv, placebo.csv, "
-    "multiple_testing.csv and cumulative_count.csv); a word it recomputes is a check, and so are two checks of what "
-    "they wrote (3.5's label on every e0 word; placebo.csv's matches of run's and the exam's R14), each listed in "
-    "report_checks.csv and named at the top of the tables when it differs",
+    "multiple_testing.csv and cumulative_count.csv); a word it recomputes is a check, and so are its checks of what "
+    "they wrote (3.5's label on every e0 word; placebo.csv's matches of run's and the exam's R14; multiple_testing.csv "
+    "and cumulative_count.csv against 7.9's settings and the study's own files; exam.csv's verdicts against "
+    "data_status.csv's waived windows), each listed in report_checks.csv and named at the top of the tables when it "
+    "differs",
     "7.12's check: the report pairs the rows itself (pair_rows: every row of PPST, RMI, PS, PMAX, SMB, VST and AT "
     "against the ST row of the same symbol, timeframe, side, filter, exit and stop, the row with rule ST or ST's one "
     "row with those tokens; the filters against F0; C1's three pairs; the controls RMI-R, AT-R, VS-H, SNP-X and SMB-CH "
@@ -285,9 +321,32 @@ READINGS = (
     "with their parts (claims_words.csv's detail), and the other trade sets as information",
     "the guard: before both freezes no file of a sealed window is read and the report refuses when one exists (the "
     "guard's own refusal, tradeiq3_market.require_both_frozen, and also when the folder read is not the guard's and "
-    "its own FINALISTS.md is not frozen); comparisons.csv and comparisons_words.csv count as sealed when they hold e1 "
-    "or e2 columns; the page's 8y and new windows are shown only after both freezes, and this study's export with "
-    "them refuses the report before (7.11's gate exports them only after both studies' exams)",
+    "its own FINALISTS.md is not frozen); the exam's every-row results (results_exam.csv, and results_<w>.csv per exam "
+    "and re-score window, tradeiq3_exam.window_file) are among those files, and they are not read after both freezes "
+    "either (nothing in the tables needs every row's exam results); comparisons.csv and comparisons_words.csv count as "
+    "sealed when they hold e1 or e2 columns; the page's 8y and new windows are shown only after both freezes, and this "
+    "study's export with them refuses the report before (7.11's gate exports them only after both studies' exams)",
+    "7.9 is tradeiq3_secondary's alone (multiple_testing.csv, cumulative_count.csv: its multiple-testing): the report "
+    "computes none of it (no SPA, Reality Check, E[max] or deflated Sharpe), prints the two files and checks them: per "
+    "symbol, the SPA and Reality Check of both universes against both benchmarks once each, with 7.9's 5,000 "
+    "resamples, mean block of 8 weeks and seed 20261128, and one number of weeks T; each line's rows and duplicates "
+    "qualification.csv's (mt_once False, DEVIATIONS.md entry 5) and its N the universe's rows counted once (against "
+    "Supertrend, the rows that are their own matched row left out: tradeiq3_secondary's reading); the deflated "
+    "Sharpe's lines over every row run on the symbol: the first in grid order of the highest dv sr_w_raw among the "
+    "rows counted once, and the finalists (FINALISTS.md's, else the would-be), each with results_run.csv's dv "
+    "sr_w_raw, skew_w and kurt_w, the variance (ddof 1) of the sr_w_raw of the rows counted once and the null variance "
+    "1 / (T - 1); the cumulative count's totals the sums of their counts (a total with a count missing not marked "
+    "read), this study's count grid.csv's rows less qualification.csv's duplicates, the total of both symbols the two "
+    "totals summed, 7.9's seven folders not counted listed, and each total's best row and T multiple_testing.csv's",
+    "3.7's waived windows: after both freezes the report reads data_status.csv's required_waived (DATA.md part 2; "
+    "tradeiq3_data's reading 15: a required window the data rule leaves not examinable (data) is waived for every row "
+    "of the symbol) and says beside the champions which symbol's champions can at most 'pass the windows that remain' "
+    "(3.7), and, where every required window of a symbol is waived, that none remains to be passed (the exam's 'no "
+    "required window remains (not examinable (data))', no pass); a check holds exam.csv's verdicts to it (a symbol "
+    "with a waived window: 'passes the windows that remain' or 'fails the exam', and with every one waived, 'no "
+    "required window remains ...'; without one: 'passes the exam' or 'fails the exam'; a void champion aside), and "
+    "lists a required_waived that differs between a symbol's rows or names a window the symbol need not pass; before "
+    "both freezes the windows are not named (3.4: only DATA.md prints the data rule's decisions then)",
 )
 
 # The caveats: PREREG's own sentences, word for word ("[...]" marks a part left out: one that names a date before
@@ -505,8 +564,10 @@ def read_inputs(study_dir: Path, modules: Optional[Mapping[str, object]] = None,
     The report's inputs (module docstring). Requires run's grid.csv and results_run.csv (complete for the grid) and
     select's qualification.csv (grid.csv's gold and BTC rows). FINALISTS.md's roles when it is frozen (they must be
     qualification.csv's would-be roles), else the would-be roles. The sealed windows' files only after both freezes
-    (3.6): before them, any such file refuses the report (``SealedError``). ``stale``: the code and versions against
-    run_info.csv's (``tradeiq3.stale_code`` on ``modules``, default the rule modules found).
+    (3.6): before them, any such file refuses the report (``SealedError``); after them those it prints or checks
+    (``SEALED_READ``: not the exam's every-row results) and DATA.md part 2's data_status.csv (3.7's waived windows).
+    ``stale``: the code and versions against run_info.csv's (``tradeiq3.stale_code`` on ``modules``, default the rule
+    modules found).
     """
     study_dir = Path(study_dir)
     for n in (D.GRID_FILE, D.RESULTS_FILE):
@@ -539,7 +600,7 @@ def read_inputs(study_dir: Path, modules: Optional[Mapping[str, object]] = None,
         raise S.SealedError(f"{what}, and this folder's FINALISTS.md is not frozen (PREREG 3.3, 3.6): nothing of "
                             "them is read or printed")
     inp = Inputs(study_dir, grid, res, qual, bh, info, roles, frozen, sealed_open, notes=notes)
-    for n in OPEN_FILES + (SEALED_FILES if sealed_open else ()):
+    for n in OPEN_FILES + (SEALED_READ + (DATA_STATUS,) if sealed_open else ()):
         df = read_text(study_dir / n)
         if len(df):
             inp.files[n] = df
@@ -877,6 +938,62 @@ def champions_exam(inp: Inputs) -> Tuple[pd.DataFrame, List[Dict[str, object]]]:
     return pd.DataFrame(rows, columns=list(EXAM_COLUMNS)), checks
 
 
+def _waived_cells(status: pd.DataFrame, symbol: str) -> pd.Series:
+    return status.required_waived[status.symbol.astype(str) == symbol].astype(str)
+
+
+def waived_of(status: pd.DataFrame) -> Dict[str, Tuple[str, ...]]:
+    """3.7 with tradeiq3_data's reading 15: per symbol (gold, BTC), the required windows (7.6) that the data rule
+    leaves not examinable (data), as data_status.csv's ``required_waived`` names them on the symbol's rows, in 7.6's
+    order. {} when the file (or its column) is not there."""
+    if not len(status) or not {"symbol", "required_waived"} <= set(status.columns):
+        return {}
+    out = {}
+    for s in SYMBOLS:
+        named = set(" ".join(_waived_cells(status, s)).split())
+        out[s] = tuple(w for w in REQUIRED[s] if w in named)
+    return out
+
+
+def _verdicts_allowed(waived: Sequence[str], symbol: str) -> Tuple[str, ...]:
+    """3.7 as tradeiq3_exam.exam_verdict reads it: with every required window waived, none remains to be passed; with
+    one, at most 'passes the windows that remain'; with none, 'passes the exam' or 'fails the exam'."""
+    if not waived:
+        return EXAM_PASS, EXAM_FAIL
+    if set(waived) >= set(REQUIRED[symbol]):
+        return (EXAM_NONE,)
+    return EXAM_REMAIN, EXAM_FAIL
+
+
+def waiver_checks(exam: pd.DataFrame, status: pd.DataFrame) -> List[Dict[str, object]]:
+    """3.7's check of exam.csv's verdicts against data_status.csv's ``required_waived`` (``waived_of``): a champion's
+    verdict is one that its symbol's waived windows allow (``_verdicts_allowed``; a void champion aside, 7.5 item 2);
+    and the file waives a window for every row of the symbol alike (reading 15), a window the symbol must pass."""
+    if not len(status) or not {"symbol", "required_waived"} <= set(status.columns):
+        return []
+    bad = []
+    for s in SYMBOLS:
+        cells = _waived_cells(status, s)
+        if cells.map(lambda x: " ".join(sorted(x.split()))).nunique() > 1:
+            bad.append(f"{s}: {DATA_STATUS}'s required_waived differs between its rows (reading 15: a window is "
+                       "waived for every row of the symbol)")
+        other = sorted(set(" ".join(cells).split()) - set(REQUIRED[s]))
+        if other:
+            bad.append(f"{s}: {', '.join(other)} waived, which {s} need not pass (7.6: {', '.join(REQUIRED[s])})")
+    waived = waived_of(status)
+    if len(exam) and {"vid", "verdict"} <= set(exam.columns):
+        champs = exam[exam["role"].astype(str) != ROLE_MATCHED] if "role" in exam.columns else exam
+        for vid, g in champs.groupby("vid", sort=False):
+            s = _txt(g["symbol"].iloc[0]) if "symbol" in g.columns else ""
+            s = s or _tokens(str(vid)).symbol
+            w = waived.get(s, ())
+            for v in sorted({_txt(x) for x in g["verdict"]} - {"", VOID}):
+                if s in REQUIRED and v not in _verdicts_allowed(w, s):
+                    bad.append(f"{vid}: '{v}', with {s}'s waived required windows {' '.join(w) or 'none'} (3.7)")
+    return [{"check": f"exam.csv's verdicts are 3.7's for the required windows {DATA_STATUS} waives (required_waived)",
+             "result": not bad, "detail": "; ".join(bad[:10])}]
+
+
 def family_best(qual: pd.DataFrame) -> pd.DataFrame:
     """7.11's focus rows: per symbol and family its champion, else its selectable row first in 7.4's order (marked
     'not qualifying'); VST's: the VST information champion, else the VST information row examinable on every required
@@ -1064,6 +1181,182 @@ def placebo_checks(pl: pd.DataFrame) -> List[Dict[str, object]]:
              "result": not bad, "detail": "; ".join(bad[:10])}]
 
 
+# ───────────────────────────── 7.9: the checks of tradeiq3_secondary's multiple testing ─────────────────────────────
+
+MT_NEEDS = ("symbol", "test", "universe", "benchmark", "role", "vid", "rows", "duplicates", "N", "T_weeks")
+CUM_NEEDS = ("study", "symbol", "count", "status")
+
+
+def _same(a, b) -> bool:
+    """Two numbers the same within 1e-9 (relative) or 1e-12, or both missing (a file's text against a frame's)."""
+    x, y = _f(a), _f(b)
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return not math.isfinite(x) and not math.isfinite(y)
+    return math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-12)
+
+
+def _mt_expected(inp: Inputs) -> Dict[str, Dict[str, object]]:
+    """Per symbol, what 7.9's lines hold by the study's own files: qualification.csv's rows and duplicates (mt_once
+    False, DEVIATIONS.md entry 5), N per universe and benchmark (the rows counted once; the selectable ones; against
+    Supertrend, those that are not their own matched row), the finalists (``Inputs.roles``: FINALISTS.md's once frozen,
+    else the would-be), results_run.csv's dv rows, the first in grid order of the highest dv sr_w_raw among the rows
+    counted once, and the variance (ddof 1) of their sr_w_raw."""
+    dv = inp.res[inp.res.window == MT_WINDOW].drop_duplicates("vid").set_index("vid")
+    out: Dict[str, Dict[str, object]] = {}
+    for s in SYMBOLS:
+        q = inp.qual[inp.qual.symbol == s]
+        if not len(q):
+            continue
+        once = [str(v) for v, k in zip(q.vid, q.mt_once) if bool(k)]
+        sel = [str(v) for v, k, st in zip(q.vid, q.mt_once, q.status_7_2) if bool(k) and st == SEL.SELECTABLE]
+        own = lambda ids: sum(C.matched_id(v) != v for v in ids)                  # noqa: E731
+        sr = np.array([_f(dv.at[v, "sr_w_raw"]) if v in dv.index and "sr_w_raw" in dv.columns else math.nan
+                       for v in once], np.float64)
+        out[s] = {"rows": len(q), "duplicates": len(q) - len(once), "once": len(once),
+                  "N": {(MT_UNIVERSES[0], MT_BENCHMARKS[0]): len(once), (MT_UNIVERSES[1], MT_BENCHMARKS[0]): len(sel),
+                        (MT_UNIVERSES[0], MT_BENCHMARKS[1]): own(once), (MT_UNIVERSES[1], MT_BENCHMARKS[1]): own(sel)},
+                  "best": once[int(np.argmax(sr))] if once else "",
+                  "var": float(np.nanvar(sr, ddof=1)) if len(once) > 1 else math.nan,
+                  "finalists": [v for r, v in inp.roles if r == SEL.ROLE_FINALIST and v in set(q.vid)], "dv": dv}
+    return out
+
+
+def _mt_what(r: Mapping[str, object]) -> str:
+    if r.get("test") == MT_SPA:
+        return f"{r.get('symbol')} SPA over {r.get('universe')} against {r.get('benchmark')}"
+    return f"{r.get('symbol')} {r.get('test')} of {r.get('role')}"
+
+
+def mt_checks(inp: Inputs) -> List[Dict[str, object]]:
+    """
+    7.9's checks of tradeiq3_secondary's multiple_testing.csv, which the report reads and does not compute (no SPA,
+    Reality Check, E[max] or deflated Sharpe here): (1) per symbol, the SPA and Reality Check of both universes against
+    both benchmarks, once each, with 7.9's settings (``MT_SETTINGS``) and one T; the deflated Sharpe over every row run
+    on the symbol; (2) every line's rows, duplicates and N as the study's own files count them (``_mt_expected``); (3)
+    the deflated Sharpe's lines: the best row, the finalists, results_run.csv's dv Sharpe, skewness and kurtosis, the
+    trials' variance and the null variance 1 / (T - 1).
+    """
+    mt = inp.get(MT_FILE)
+    if not len(mt):
+        return []
+    lack = [c for c in MT_NEEDS if c not in mt.columns]
+    if lack:
+        return [{"check": f"{MT_FILE} has 7.9's columns", "result": False, "detail": ", ".join(lack)}]
+    tests, counts, ds_bad = [], [], []
+    for s, e in _mt_expected(inp).items():
+        m = mt[mt.symbol == s]
+        if not len(m):
+            tests.append(f"{s}: no line")
+            continue
+        spa, ds = m[m.test == MT_SPA], m[m.test == MT_DSR]
+        tests += [f"{s}: a test '{t}' that 7.9 does not name" for t in sorted(set(m.test) - {MT_SPA, MT_DSR})]
+        for u in MT_UNIVERSES:
+            for b in MT_BENCHMARKS:
+                n = int(((spa.universe == u) & (spa.benchmark == b)).sum())
+                if n != 1:
+                    tests.append(f"{s}: {n} lines of the SPA over {u} against {b}")
+        other = spa[~(spa.universe.isin(MT_UNIVERSES) & spa.benchmark.isin(MT_BENCHMARKS))]
+        tests += [f"{s}: an SPA over {u} against {b}, which 7.9 does not name" for u, b in zip(other.universe,
+                                                                                              other.benchmark)]
+        for k, want in MT_SETTINGS:
+            got = sorted(set(spa[k])) if k in spa.columns else ["(no column)"]
+            if any(_f(x) != float(want) for x in got):
+                tests.append(f"{s}: {k} {', '.join(map(str, got))}, 7.9's {want}")
+        if m["T_weeks"].map(_f).nunique(dropna=False) != 1:
+            tests.append(f"{s}: T_weeks {', '.join(sorted(set(m['T_weeks'])))}: not one number of weeks")
+        if (ds.universe != MT_UNIVERSES[0]).any():
+            tests.append(f"{s}: a deflated Sharpe over another universe than {MT_UNIVERSES[0]} (7.9: N is every row)")
+        for r in m.to_dict("records"):
+            if (_f(r["rows"]), _f(r["duplicates"])) != (e["rows"], e["duplicates"]):
+                counts.append(f"{_mt_what(r)}: rows {r['rows']}, duplicates {r['duplicates']}; qualification.csv's "
+                              f"{e['rows']}, {e['duplicates']}")
+            want_n = e["N"].get((r["universe"], r["benchmark"])) if r["test"] == MT_SPA else e["once"]
+            if want_n is not None and _f(r["N"]) != want_n:
+                counts.append(f"{_mt_what(r)}: N {r['N']}, {want_n} by qualification.csv")
+        best = [str(v) for v in ds.vid[ds.role == MT_BEST]]
+        if e["once"] and best != [e["best"]]:
+            ds_bad.append(f"{s}: the best row {best}, by {D.RESULTS_FILE}'s dv sr_w_raw ['{e['best']}']")
+        fins = [str(v) for v in ds.vid[ds.role != MT_BEST]]
+        if fins != e["finalists"]:
+            ds_bad.append(f"{s}: the finalists' lines {fins}, {'FINALISTS.md' if inp.frozen else 'the would-be'} "
+                          f"{e['finalists']}")
+        dv = e["dv"]
+        for r in ds.to_dict("records"):
+            v = str(r["vid"])
+            if v not in dv.index:
+                ds_bad.append(f"{_mt_what(r)}: {v} has no dv row in {D.RESULTS_FILE}")
+                continue
+            off = [k for k in ("sr_w_raw", "skew_w", "kurt_w")
+                   if not _same(r.get(k), dv.at[v, k] if k in dv.columns else math.nan)]
+            off += [] if _same(r.get("var_sr_trials"), e["var"]) else ["var_sr_trials"]
+            t = _f(r["T_weeks"])
+            off += [] if not t > 1 or _same(r.get("var_sr_null"), 1.0 / (t - 1)) else ["var_sr_null"]
+            if off:
+                ds_bad.append(f"{_mt_what(r)} ({v}): {', '.join(off)}")
+    return [{"check": f"{MT_FILE} holds 7.9's tests per symbol (the SPA and Reality Check of both universes against "
+                      "both benchmarks, once each, 5,000 resamples, a mean block of 8 weeks, seed 20261128, one T)",
+             "result": not tests, "detail": "; ".join(tests[:10])},
+            {"check": f"{MT_FILE}'s rows, duplicates and N are the study's (qualification.csv: every row run on the "
+                      "symbol, a duplicate counted once, DEVIATIONS.md entry 5)",
+             "result": not counts, "detail": "; ".join(counts[:10])},
+            {"check": f"{MT_FILE}'s deflated Sharpe lines are 7.9's (the highest dv weekly Sharpe and the finalists, "
+                      f"{D.RESULTS_FILE}'s dv Sharpe, skewness and kurtosis, the trials' variance, the null variance)",
+             "result": not ds_bad, "detail": "; ".join(ds_bad[:10])}]
+
+
+def cumulative_checks(inp: Inputs) -> List[Dict[str, object]]:
+    """7.9's check of tradeiq3_secondary's cumulative_count.csv: per symbol the total (a lower bound) is its counts
+    summed, and is not marked read when a count is missing; this study's count is grid.csv's rows less
+    qualification.csv's duplicates; the total of both symbols is the two totals; 7.9's searches not counted row by
+    row are listed; and each total's best row, T and Sharpe are multiple_testing.csv's best row's."""
+    cum = inp.get(CUMULATIVE_FILE)
+    if not len(cum):
+        return []
+    lack = [c for c in CUM_NEEDS if c not in cum.columns]
+    if lack:
+        return [{"check": f"{CUMULATIVE_FILE} has 7.9's columns", "result": False, "detail": ", ".join(lack)}]
+    bad: List[str] = []
+    folders = {f"backtest_results/{n}/": n for n in NOT_COUNTED}
+    miss = [n for f, n in folders.items() if f not in set(cum.study)]
+    if miss:
+        bad.append(f"7.9's {', '.join(f'{n}/' for n in miss)} not listed as not counted")
+    body = cum[(cum.study != CUM_TOTAL) & ~cum.study.isin(list(folders))]
+    mt = inp.get(MT_FILE)
+    best = {}
+    if len(mt) and {"test", "role", "symbol", "vid", "T_weeks"} <= set(mt.columns):
+        best = {str(r["symbol"]): r for r in mt[(mt.test == MT_DSR) & (mt.role == MT_BEST)].to_dict("records")}
+    totals = []
+    for s in SYMBOLS:
+        g, t = body[body.symbol == s], cum[(cum.study == CUM_TOTAL) & (cum.symbol == s)]
+        if len(t) != 1:
+            bad.append(f"{s}: {len(t)} total lines")
+            continue
+        t = t.iloc[0]
+        xs = [_f(x) for x in g["count"]]
+        want = math.fsum(x for x in xs if math.isfinite(x))
+        totals.append(_f(t["count"]))
+        if _f(t["count"]) != want:
+            bad.append(f"{s}: the total {t['count']}, its counts summed {want:,.0f}")
+        if not all(math.isfinite(x) for x in xs) and str(t["status"]) == "read":
+            bad.append(f"{s}: a count is missing and the total is marked read (7.9: a lower bound)")
+        n = int((inp.grid.symbol == s).sum()) - int((~inp.qual.mt_once[inp.qual.symbol == s].astype(bool)).sum())
+        mine = [_f(x) for x in g["count"][g.study == CUM_THIS]]
+        if mine != [float(n)]:
+            bad.append(f"{s}: this study's count {mine}, grid.csv's rows counted once {n}")
+        if s in best:
+            b = best[s]
+            if _txt(t.get("best_vid")) != str(b["vid"]) or not _same(t.get("T_weeks"), b["T_weeks"]) or \
+                    not _same(t.get("sr_w_raw"), b.get("sr_w_raw")):
+                bad.append(f"{s}: the total's best row {_txt(t.get('best_vid')) or '-'} (T {_int(t.get('T_weeks'))}), "
+                           f"{MT_FILE}'s {b['vid']} (T {_int(b['T_weeks'])})")
+    both = [_f(x) for x in cum["count"][(cum.study == CUM_TOTAL) & (cum.symbol == CUM_BOTH)]]
+    if both != [math.fsum(totals)]:
+        bad.append(f"the total of both symbols {both}, the symbols' totals summed {math.fsum(totals):,.0f}")
+    return [{"check": f"{CUMULATIVE_FILE}'s totals are its counts summed (7.9: a lower bound), this study's count is "
+                      f"grid.csv's rows counted once, 7.9's searches not counted are listed, and the best row is "
+                      f"{MT_FILE}'s", "result": not bad, "detail": "; ".join(bad[:10])}]
+
+
 # ───────────────────────────── 7.11, 9.1: the comparison with studies 1-3, round 2, the bots ────────────────────────
 
 def _read_source(compare_dir: Path, sid: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
@@ -1243,6 +1536,38 @@ def _comparisons_md(inp: Inputs) -> List[str]:
     return out
 
 
+WAIVER_RULE = "a required window that is not examinable (data) cannot be passed"     # 3.7, word for word
+REMAIN_WORDS = "pass the windows that remain"                                         # 3.7, word for word
+
+
+def _waived_md(inp: Inputs) -> List[str]:
+    """3.7's sentence beside the champions ("the champions of that symbol can at most 'pass the windows that remain',
+    and RESULTS.md says so"): after both freezes, the required windows data_status.csv waives, per symbol; before
+    them only where they will be named (3.4)."""
+    lead = f"**The data rule's waived windows (3.7: {WAIVER_RULE}):**"
+    if not inp.sealed_open:
+        return [f"{lead} DATA.md part 2 names them (`{DATA_STATUS}`'s required_waived); these tables name them after "
+                "both freezes (3.4: before them only DATA.md prints the data rule's decisions).", ""]
+    st = inp.get(DATA_STATUS)
+    if not len(st) or "required_waived" not in st.columns:
+        return [f"{lead} not read: DATA.md part 2's `{DATA_STATUS}` with its required_waived column is not in the "
+                "study folder.", ""]
+    waived = waived_of(st)
+    parts = []
+    for s in SYMBOLS:
+        w = waived.get(s, ())
+        if w and set(w) >= set(REQUIRED[s]):
+            parts.append(f"{NAME[s]}: {' and '.join(w)}, every window it must pass, so none remains to be passed and "
+                         f"its champions' verdict is at most \"{EXAM_NONE}\", which is no pass")
+        elif w:
+            parts.append(f"{NAME[s]}: {' and '.join(w)}, so the champions of {NAME[s]} can at most \"{REMAIN_WORDS}\"")
+    if not parts:
+        need = "; ".join(f"{NAME[s]} {' and '.join(REQUIRED[s])}" for s in SYMBOLS)
+        return [f"{lead} none. The data rule keeps every required window ({need}; `{DATA_STATUS}`'s required_waived "
+                f"is empty), so no champion is held to \"{REMAIN_WORDS}\".", ""]
+    return [f"{lead} " + "; ".join(parts) + f" (`{DATA_STATUS}`'s required_waived).", ""]
+
+
 def _exam_md(ex: pd.DataFrame, inp: Inputs) -> List[str]:
     out = ["## The champions and the finalists, with their exam words (7.4, 7.6)", "",
            "The exam can catch a gross failure. It cannot rank the six, nor tell 0.1R from 0.3R (7.8).", ""]
@@ -1260,6 +1585,7 @@ def _exam_md(ex: pd.DataFrame, inp: Inputs) -> List[str]:
             "with them, never a finalist (1.4 question 5):", "",
             _md(["Symbol", "#", "Role", "Family", "Row", "dv P/DD", "d P/DD", "d net", "v net", "dv net",
                  "dv R / trade", "dv R / year", "dv R14 / year"], rows), ""]
+    out += _waived_md(inp)
     if not len(ex):
         return out + _not_yet(f"the exam runs after both freezes, 3.6, 9.2 step 12: tradeiq3_exam's {EXAM_CSV}")
     rows = []
@@ -1428,7 +1754,11 @@ def _transfer_md(inp: Inputs, tt: pd.DataFrame) -> List[str]:
 
 def _mt_md(inp: Inputs) -> List[str]:
     out = ["## Multiple testing (7.9) and the cumulative count", ""]
-    mt = inp.get(MT_FILE)
+    mt, cum = inp.get(MT_FILE), inp.get(CUMULATIVE_FILE)
+    if len(mt) or len(cum):
+        out += [f"As tradeiq3_secondary's `multiple-testing` computed them (`{MT_FILE}`, `{CUMULATIVE_FILE}`): the "
+                "report computes none of 7.9 and checks both files against 7.9's settings and the study's own files "
+                "(the checks section).", ""]
     if len(mt):
         rows = [[NAME.get(r.get("symbol"), r.get("symbol")), r.get("test", ""), r.get("universe", ""),
                  r.get("benchmark", ""), r.get("role", ""), _code(r.get("vid")), _int(r.get("N")),
@@ -1443,7 +1773,6 @@ def _mt_md(inp: Inputs) -> List[str]:
                      "Seed", "SPA p", "Reality Check p", "DSR", "DSR (null variance)"], rows), ""]
     else:
         out += _not_yet(f"tradeiq3_secondary's `multiple-testing` writes {MT_FILE}")
-    cum = inp.get(CUMULATIVE_FILE)
     if len(cum):
         rows = [[r.get("study", ""), NAME.get(r.get("symbol"), r.get("symbol")), _int(r.get("count")),
                  r.get("unit", ""), r.get("source", ""), r.get("how", ""), r.get("status", ""),
@@ -1455,6 +1784,8 @@ def _mt_md(inp: Inputs) -> List[str]:
                 "study's best row at that N with the null variance, for information:", "",
                 _md(["Study", "Symbol", "Count", "Unit", "Source", "How", "Status", "Best row", "DSR (null variance)"],
                     rows), ""]
+    elif len(mt):
+        out += _not_yet(f"tradeiq3_secondary's `multiple-testing` writes {CUMULATIVE_FILE}")
     return out
 
 
@@ -1521,7 +1852,7 @@ def results_tables_md(inp: Inputs, t: Mapping[str, pd.DataFrame], checks: Sequen
           f"tradeiq3_secondary's `{COMPARISONS}`, `{COMPARISONS_WORDS}`, `{COMPARISONS_UNMATCHED}`, `{MT_FILE}`, "
           f"`{CUMULATIVE_FILE}`, `{PLACEBO_FILE}`, `{TRANSFER_FILE}`, `{TRANSFER_VERDICTS}`; tradeiq3_exam's "
           f"`{EXAM_CSV}`, `{BASE_RATE}`, `rescore_<w>.csv`; tradeiq3_claims' `{CLAIMS_WORDS}`, `{CLAIMS_CSV}`, "
-          f"`{CLAIMS_E1_CSV}`; the "
+          f"`{CLAIMS_E1_CSV}`; DATA.md part 2's `{DATA_STATUS}` (after both freezes); the "
           "comparison page's data.", ""]
     return "\n".join(_numbered(o))
 
@@ -1546,7 +1877,9 @@ def report(study_dir: Optional[Path] = None, compare_dir: Optional[Path] = None,
     t["transfer"] = transfer_table(inp.get(TRANSFER_FILE))
     t["compare"], missing = compare_table(compare_dir, inp.sealed_open)
     parts = pd.concat([inp.get(CLAIMS_CSV), inp.get(CLAIMS_E1_CSV)], ignore_index=True)   # cw's parts, e1's
-    checks = (comparisons_checks(inp) + exam_checks + claims_checks(parts, inp.get(CLAIMS_WORDS))
+    checks = (comparisons_checks(inp) + mt_checks(inp) + cumulative_checks(inp) + exam_checks
+              + waiver_checks(inp.get(EXAM_CSV), inp.get(DATA_STATUS))
+              + claims_checks(parts, inp.get(CLAIMS_WORDS))
               + transfer_checks(t["transfer"], inp.get(TRANSFER_VERDICTS)) + placebo_checks(inp.get(PLACEBO_FILE)))
     t["checks"] = pd.DataFrame(checks, columns=["check", "result", "detail"])
     for k, name in OUT_FILES.items():

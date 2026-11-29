@@ -2037,3 +2037,1233 @@ observations, which move nothing, are logged here:
   and the re-derivation both read it so. Counting only the quarters with a position open would let two gold PPST LO
   E200 rows (XT2, XT3) qualify, and the XT3 row would replace gold's PPST champion; the finalists would not change.
   This is a sensitivity of the reading, not a difference, and the plan's wording governs.
+
+## 10. The post-freeze modules (exam, accounts, claims, secondary, report) and their wiring, before the exam
+
+Written on 29 Nov 2026 at about 17:40 IST, after both freezes (round 2's at 13:09 IST, b0aa0f1; this study's at 16:41
+IST, 67c6df4) and before `exam`. The study folder holds no file of the exam, the accounts, the claims, the comparisons
+of 7.12, multiple testing (7.9), the transfer or the placebo, and no page export of this study exists. Round 2's exam is
+under way; its `exam_verdict.csv` does not exist yet.
+
+**What it covers.** The five modules that run after `select` (9.2 steps 12-14) were each built from their plan sections,
+checked against the plan by a second agent and fixed by a third, with stub-study tests on synthetic markets, and
+committed in 36fe579 (13:51 IST), before `run` began (15:23 IST, entry 8). The builders', checkers' and fixers' final
+reports are kept in the session's scratch folder (`study4/build/part4_report.json`, keys `build:<module>`,
+`check:<module>` and `fix:<module>`). An integration then handed their commands over in the driver, registered study 4
+and round 2 on the comparison page and amended the report. Its edits are in the working tree, not committed:
+`tradeiq3.py`, `tradeiq3_report.py`, `tradeiq3_secondary.py`, `compare_page.py`, `backtest_results/compare/README.md`
+and four test files (`tests/test_tradeiq3.py`, `test_tradeiq3_report.py`, `test_tradeiq3_secondary.py` and
+`test_compare_page.py`). Its wiring step left this file unwritten (its brief named a task for it that its text did not
+hold); this entry is that task.
+
+**How it is laid out.** The readings are the modules' `READINGS` as they stand in the working tree: the exam's 24, the
+accounts' 19, the claims' 34, the secondary's 34 and the report's 17. Each is logged once, under the module's own
+number, in plain words and with what it can move; then every fix that the module's check led to, the integration's
+decisions, the findings left open, what the agents displayed, and the tests. None changes a rule, filter, window,
+threshold or row of section 6.
+
+**When they were fixed.** Every reading was in code at 36fe579, before `run`, except the report's 16 and 17 and its
+amended 1 and 15, which were written after `run` had ended and before any file they print or check exists (the `run`,
+`select` and `DATA.md` files they also read, such as reading 17's `data_status.csv`, existed already). The secondary's
+readings are unchanged since (the integration made its 7.9 words constants and reworded its docstring). Its `LOG_BEFORE`
+puts its readings 1-18 (7.9, 7.12 and 7.5 item 3) before `run`, and 7.12 fixes its pairs "before any result"; they are
+logged here only after `run`, `select`, the re-derivation and the freeze (item 190).
+
+**Bars before 2021.** No item states a value, count or date of a real bar before 2021-01-01, or how the data rule
+decides a window before 2021: `DATA.md` prints that. What the agents displayed of `DATA.md`'s files is named by kind
+only (item 200).
+
+**The exam (`tradeiq3_exam.py`; the commands `exam`, `exam-md` and `rescore`): its readings 1-24.**
+
+1. **Reading 1, the folder and the selection.** The exam writes only into the folder the guard reads
+   (`tradeiq3_market.STUDY_DIR`). It refuses before both freezes (`require_both_frozen`, 3.6), and when FINALISTS.md's
+   champions are not the selection that the frozen files give now (`tradeiq3_select.selection`). Can move: nothing;
+   whether the exam runs.
+
+2. **Reading 2, 7.5 item 3's other inputs.** They are the files FINALISTS.md records by sha256, the data served to
+   2026-11-13 against `run_info.csv` (`tradeiq3.data_check`, gold and BTC) and the store's spans (`store_span_changes`).
+   As with the result code and the versions (FINALISTS.md's blob and env lines), a difference is refused unless
+   `--allow-code-change`, and then recorded in `exam_info.csv` and `EXAM.md`. An exam of record is never overwritten by
+   other code (study 2's rule), this module's own blob included. Can move: nothing; whether the exam runs and what it
+   records (item 191).
+
+3. **Reading 3, the rows examined.** FINALISTS.md's champions, finalists and VST information champion, and the matched
+   Supertrend row of each (ST|tf|side|F0|X0|S2, a grid row). A matched row that is no champion has the role "matched
+   row" in `exam.csv` and the word of its absolute leg alone, being its own matched row. Can move: which lines
+   `exam.csv` holds; no verdict.
+
+4. **Reading 4, the runs.** An exam window's runs are `DATA.md`'s (`data_runs.csv`: the kept runs, and whether the
+   window is examinable (data)). `fwd` is one run from 2026-11-13 to the data end, since the data rule covers `e1`,
+   `e2`, `e0`, `fwd-1`, `fwd-2` and `tr` (3.1). Where `DATA.md` leaves a window out for a symbol, or makes it not
+   examinable (data), every row gets the word "not examinable (data)" there. Can move: the scores and words of a window
+   that the data rule splits or shuts.
+
+5. **Reading 5, examinability.** On `e1`, `e2` and `e0` it is `DATA.md` part 2's (`data_rows.csv`). On `fwd`, which no
+   `DATA.md` table holds, it is the row's examinability on `v` (the warm-up rule, its matched row, the data rule), then
+   3.5 Part 3 on `fwd`'s span (from W bars before 2026-11-13 to the data end: a counted zero-volume run of a series the
+   row reads, by `tradeiq3_data.counted_runs`, makes it "not examinable (data)"); and for BTC's rows that read the
+   Binance volume, 2.3's kline check (`binance_check3`) must pass. Can move: which rows have a word on `fwd`
+   (information).
+
+6. **Reading 6, the rows scored.** An examinable row on each examinable window only; a row not examinable there has the
+   word and no score. C7's rows (FS, FR, XM2) are not scored on `e1` and `e2`, where 6.10 gives them no word, and are
+   left out of those windows' base rate; they are scored on `e0` and the forward windows. Can move: nothing beyond 3.5
+   and 6.10.
+
+7. **Reading 7, the base rate's windows.** "Every exam window" is `e1`, `e2` (gold), `e0` and `fwd`: 9.2 step 12 lists
+   `fwd` among the exam's windows, and 6.10 gives C7's rows their words on the forward windows. `fwd`'s words are
+   information. Each re-score also gives every row's words on its window (`--no-base-rate` leaves that out). The builder
+   changed this reading while building, from `e1`, `e2` and `e0` only. Can move: the base rate's lines on `fwd`
+   (information).
+
+8. **Reading 8, a window's scores.** `scores_runs3` of its runs (one run gives `scores3` of it exactly); each run's own
+   `scores3` is kept for the cut recheck; `x2_same` compares the x2.0 runs with the x1.0 runs of the same spans. Can
+   move: the scores of a window of several runs (entry 4, item 28).
+
+9. **Reading 9, the cut markets of 7.5 item 2.** Slices of the market loaded to the data end
+   (`tradeiq3_rules_common.cut_market`: the M1 bars before the cut and, for BTC, the klines of the hours that end by
+   it), cut at the end of each run of `e1`, `e2` and `e0`. Each run's scores there must have the text of its scores on
+   the full market, in every column and at every cost (x0 too for the champions). `fwd` is not cut: it ends at the data
+   end. Can move: whether a row is void (look-ahead).
+
+10. **Reading 10, the recheck on the data to the data end.** `d`, `v` and `dv` again by `run_variant3` at the three
+    costs on the exam's market, compared as text with `results_run.csv` in every column (the driver's own rows,
+    `tradeiq3._row_of`): the champions' always, every row's unless `--no-recheck`. Can move: whether a row is void
+    (look-ahead).
+
+11. **Reading 11, void (look-ahead).** A champion whose recheck fails, or whose matched row's does, is void: its words
+    stay in `exam.csv` and its verdict is "void (look-ahead)". Every `exam.csv` line of a void champion, and of a row
+    whose own recheck failed (a matched row's included), has `lookahead_ok` False. In the base rate a row is void when
+    its own recheck fails or its matched Supertrend row's does (its relative leg reads that row); it gets the word "void
+    (look-ahead)" and is left out of the shares. The exam writes every file, then stops with `LookAheadError`, naming
+    the failed rows and the champions they void. Items 25, 26 and 31 made this reading. Can move: verdicts and the base
+    rate's shares, wherever a recheck fails.
+
+12. **Reading 12, the legs (7.6).** The absolute leg: net above 0 and a P/DD (net / max drawdown) of at least 0.5 at
+    x1.0, a P/DD that is not finite (no drawdown) failing. The relative leg: R14 per year at least the matched row's on
+    the same runs, a missing R14 per year (no trades) read as 0. A row that is its own matched row has no relative leg.
+    Can move: the exam's and the base rate's words where 7.6 is silent (no drawdown, no trades).
+
+13. **Reading 13, the exam verdict.** "Passes the exam" needs "passes" on every required window (gold `e1` and `e2`, BTC
+    `e1`); "fails the exam" when a required window with a word does not pass; "passes the windows that remain" when the
+    data rule leaves a required window not examinable (data) and every other required window passes; and "no required
+    window remains (not examinable (data))", which is no pass, when it leaves every required window so (BTC's `e1`, or
+    both of gold's). 3.7 says that such a window "cannot be passed"; `tradeiq3_data`'s reading 15 (entry 7, item 32)
+    waives it for every row's selectability, not for the exam. Gold's `e2` uses both legs (1.4 question 10: no other
+    rule was logged before `run`). Item 28 added the last verdict. This corrects entry 7, item 32, which describes
+    `tradeiq3_exam.exam_verdict` as reading a waived required window "passes the windows that remain": since fix 4 (item
+    28) it does so only while another required window remains. Can move: the verdict of a symbol whose required windows
+    the data rule shuts, and so which finalists a demo can be proposed for.
+
+14. **Reading 14, the labels (7.6).** "Not a clean test" on `e1` for every 4H row of the ST family, every 4H row that
+    trades ST's signal (the COMBO rows ST with AG-PMAX, with HF200 and with XM2: 7.6's "rows whose signal or filter was
+    scored there before", 11 item 1, as `tradeiq3_rules_combo.not_clean_e1` reads it, its reading 10; item 30), every 1H
+    row with STH and the AG-ST rows. "Matched row not clean" on `e1` for every other 4H row. "Soft leak (idea)" on `e1`
+    for BTC's rows with F1, F2-4H, F2-1D, E200-4H, E200-1D or STH, and gold's LO rows. "Thin" for a pass with fewer
+    trades than the qualification minimum (30, 15 on 1D) x the years scored / `dv`'s years; the years scored are the
+    kept runs' total, so a window that the data rule shortens has a lower minimum than the plan's figure for the whole
+    window. "Short window" beside `e0` and every forward window (the plan names `e0` and `fwd-1`; `fwd` and `fwd-2` are
+    shorter than a year too). "The weaker merge check (7 days)" beside every `e0` word (3.5 Part 2). Labels are written
+    on lines without a word too (C7's on `e1`). Can move: labels only; no word or verdict.
+
+15. **Reading 15, the data (3.7, 7.6; information).** The trades whose holding spans a hole longer than an hour (entry
+    before its end, exit after its start; `holes.csv`, and on `fwd` the holes that `tradeiq3_data.holes` finds after
+    2026-11-13), or that hold a flagged bar (`flagged_bars`), are left out by running the row again with only the other
+    trades' entries, at x1.0; the kept trades must be the same trades, which is checked. The word without them uses the
+    matched row's figures without its own such trades. Can move: those words (information).
+
+16. **Reading 16, buy-and-hold beside every verdict (7.7).** 0.01 lot over the same runs (`buy_and_hold_runs3`) at every
+    cost; the exposure-matched buy-and-hold is the row's time in the market x buy-and-hold's net; "edge over
+    buy-and-hold" is a pass whose P/DD is strictly above buy-and-hold's. Can move: those columns and that sentence.
+
+17. **Reading 17, the base rate's sets (7.7).** Every gold and BTC row with a word on the window (examinable, not void;
+    C7's rows on `e0` and the forward windows only (the module's text says "C7 on e0 only"; its `C7_WINDOWS` and
+    readings 6 and 7 include the forward windows)); the selectable, VST information and not-eligible rows (sensitivities
+    included) by `DATA.md`'s status of 7.2; the qualifiers, champions and finalists by `qualification.csv`, the
+    champions with the VST information champion (7.6: "Every champion, the VST information champion included, takes the
+    exam"; 7.8 counts it), as `EXAM.md` and the report count them (item 27); gold also over "e1 and e2" (the rows with a
+    word on both); buy-and-hold by its absolute leg on the window's runs. The test of the selection sets the selectable
+    qualifiers against the selectable rows that do not qualify: both sides are held to the selectable rows, and
+    `base_rate.csv` also holds the line of all qualifiers. Can move: the base rate's shares and the test of the
+    selection.
+
+18. **Reading 18, the spread diagnostic of the sealed windows (2.4).** `spread_diagnostic3` on 4H over each of `e1`,
+    `e2` and `e0`, printed with the exam. Can move: nothing.
+
+19. **Reading 19, 7.8 is reported, not tested.** The plan's tables; each champion's trades and the standard error of its
+    R14 per trade (sample standard deviation / sqrt(trades)); the passes per window against 0.25 x the champions
+    examined, and gold's passes of both windows against 0.05 x gold's champions, void champions left out. Can move:
+    `EXAM.md`'s power lines only.
+
+20. **Reading 20, when a re-score runs (3.1).** `fwd-1` or `fwd-2` only after its date (its end, UTC); with a
+    `DEVIATIONS.md` heading (a line that begins with "#") that names the window, since 3.1 logs each re-score before it
+    runs; with `DATA.md`'s runs and examinability of the window (parts 1 and 2 again with `--end`, 2.4); and on a market
+    served at least to the window's end. This entry's heading names no forward window. Can move: when a re-score can
+    run.
+
+21. **Reading 21, 2.3's kline check at a re-score.** BTC's rows that read the Binance volume are re-scored only when
+    `binance_check3` passes and every BTC 1H bar from 2026-11-26 to the window's end has Binance volume above 0;
+    otherwise they are "not re-scored", and that is logged. On the exam's `fwd` the same check makes them "not
+    examinable (data)" (reading 5); the builder's report said that `fwd` was not gated, and the check corrected the
+    report, not the code. Can move: which BTC rows are re-scored.
+
+22. **Reading 22, what a re-score examines.** The champions and their matched rows (their words, buy-and-hold, gross and
+    clean words), then every row's words on the window (C7's included, 6.10), with the cut recheck at the window's end
+    and the `d`, `v` and `dv` recheck on its data end, as in the exam (`--no-recheck`: the champions' only). Can move:
+    the re-scores' files.
+
+23. **Reading 23, a re-score's inputs.** `DATA.md`'s files (`data_*.csv`, `holes.csv`) are not compared by sha256,
+    because 2.4 rewrites them with the window's counts; the selection they give must still be FINALISTS.md's, and every
+    other input that FINALISTS.md records must be unchanged. Can move: nothing; whether a re-score runs.
+
+24. **Reading 24, a re-score's moved data end (new after the check, item 29).** 2.1 pins each data end in the shim
+    (`DATA_END`, `LAST_TICK`), and the forward re-scores move them by a logged entry. At a re-score the shim still
+    counts as FINALISTS.md's when its text outside those two top-level assignments is the frozen blob's, line for line
+    and comments included, and its code is the same but for the instants of the two dicts (keys and order unchanged,
+    every value a date). The frozen text is read from this repository's git objects (`git cat-file`, read-only, hashed
+    again against the id). The entries moved are written in the re-score's info, checks and `RESCORE_<w>.md`. Any other
+    difference, or a frozen blob that git does not hold, is other code (refused unless `--allow-code-change`). The exam
+    and the base rate never take a moved data end, since `fwd` ends there. FINALISTS.md's shim blob (64f358f) is in git.
+    Can move: whether a re-score runs without `--allow-code-change`, and how it names its code.
+
+**The exam: the fixes after its check.** The check reported 16 findings (6 should-fix, 10 notes); the fixer answered the
+six with fixes 1-6 and made one more. The exam's tests went from 188 to 192 passed with the static scan, and each of the
+six fixes, undone in memory, failed its own test.
+
+25. **Fix 1, the base rate voided too few rows.** A row, a champion among them, whose matched row's recheck failed kept
+    its word in `results_exam.csv` and counted in `base_rate.csv`'s shares, though `exam.csv` voided the champion. The
+    void now spreads to every gold and BTC row whose matched row failed, at the exam and at every re-score (reading 11).
+    A test plants a peeking ST 4H LS row on the synthetic stub: every row it matches is void on every exam window, and
+    the champions' and finalists' lines count none of them. Can move: the base rate's shares, if a matched row's recheck
+    fails.
+
+26. **Fix 2, `lookahead_ok` on a matched row's lines.** `exam.csv` said True on the lines of a matched row whose own
+    recheck failed; it now says False, the words staying (reading 11). The report, the accounts and the secondary read
+    that column. Can move: that column and what reads it.
+
+27. **Fix 3, the VST information champion among the base rate's champions.** It was left out of the set, against 7.6,
+    7.8 and `EXAM.md`'s own count; it is in now, under the same set name (reading 17). Can move: the champions' line of
+    the base rate.
+
+28. **Fix 4, no required window left.** With every required window not examinable (data) the verdict was "passes the
+    windows that remain", which the report reads as a pass (its `PASS_VERDICTS`; the accounts' `EXAM_PAGE` gives it an
+    empty exam column); it is now "no required window remains (not examinable (data))" (`EXAM_NONE`, reading 13). Can
+    move: such a symbol's verdicts (none passes).
+
+29. **Fix 5, a real re-score needed `--allow-code-change`.** Moving `DATA_END` edits the shim, a result file, so a
+    re-score was refused as other code, or labelled "Not FINALISTS.md's" when allowed. Reading 24 now takes that move
+    alone as FINALISTS.md's code. Its limit: a frozen shim blob that git does not hold would again need
+    `--allow-code-change`, with the reason given (item 198 for the other modules). Can move: whether a re-score needs
+    `--allow-code-change`, and how `RESCORE_<w>.md` names its code.
+
+30. **Fix 6, the COMBO rows on ST's 4H signal.** They had only "matched row not clean" on `e1`; `labels_of` now reads
+    the row's signal, so they are "not a clean test" (reading 14). Can move: those rows' `e1` labels; no word.
+
+31. **Fix 7, the stop message and two citations.** `LookAheadError` names the rows whose rechecks failed and the
+    champions they void (it had said that the void champions themselves changed); two docstrings now cite reading 11 for
+    the void rule (the readings count from 1). Can move: nothing.
+
+**The accounts and the export (`tradeiq3_accounts.py`; the commands `accounts` and `export`): its readings 1-19.**
+
+32. **Reading 1, the focus rows (7.11).** FINALISTS.md's roles (finalist, champion, VST information champion), which
+    must be those that `qualification.csv` gives (`tradeiq3_select.roles_of`), and each family's best row: its champion;
+    else the first in 7.4's order (P/DD over `dv`, then over `d`, then the id) of its rows that are selectable, not a
+    duplicate and not "not ranked", marked "not qualifying". VST's best row is its VST information champion; else the
+    first of the VST information rows that are examinable on every required window, not a duplicate and not "not ranked"
+    (VST's own and the two COMBO rows that trade VST's signal with HF200), marked so too. A family with no such row has
+    none. Duplicates are passed over so that a row whose id sorts first, such as ST-PINE, cannot stand in for the row it
+    copies. Can move: which rows get the focus accounts and the main page.
+
+33. **Reading 2, the windows (7.11).** A focus row gets `full`, `e1`, `e2` (gold), `e0` where `data_rows.csv` makes it
+    examinable (3.5's word, the matched row's warm-up included), `fwd`, `fwd-1` and `fwd-2` once the symbol's data end
+    reaches their ends, and `8y`, `5y`, `new` and `1y`, each at x1.0, x1.5 and x2.0. Every other gold and BTC row gets
+    `5y` and `1y` at x1.0, and `8y` and `new` at x1.0 once both studies' exams have run, whatever its word on `e1`; a
+    row not examinable on `e1` says so in its row notes. The claim markets get none. Can move: which accounts exist.
+
+34. **Reading 3, the spans.** The shim's windows (3.1). A window that the data rule governs (`e1`, `e2`, `e0`, `fwd-1`,
+    `fwd-2`) runs over the one run that `data_runs.csv` keeps, and has no account when it keeps none or is not
+    examinable (data). A window that the data rule splits into several runs is refused, because an account over runs
+    needs the balance carried from one run to the next, which the shim does not offer and the plan does not write.
+    `full`, `8y`, `new`, `5y`, `1y` and `fwd` are one continuous run each; `e1` and `new` (one span) are both computed
+    and exported. Can move: an exam window's account (item 194 on a split window).
+
+35. **Reading 4, the account basis (4.7).** The shim's `account_curve3` on the row's run over the span; max DD % on its
+    M1 marks; max DD in $ and P/DD empty, because the shim gives no $ drawdown on the same marks and the page puts a $
+    figure only on the marks of the % (it adds its own drawdown at daily closes). Trades are the positions the account
+    opened; the win rate is the unit's when the account opened every position and was not wiped (the units scale a
+    position's P/L, never its sign), else empty; the profit factor is empty (the units weight it); the weekly Sharpe
+    (weeks from Saturday 00:00 UTC) and the quarters are on the account's midnight marks, as in study 2's
+    `account_rows`; CAGR is over the span's calendar days / 365.25. Can move: those columns.
+
+36. **Reading 5, the unit basis.** `scores3` (4.6) of the same run, per 0.01 lot: net, max DD and P/DD on M1 marks,
+    trades, win rate, profit factor, weekly Sharpe, positive quarters and the worst quarter (`quarter_pnl3`). Can move:
+    nothing.
+
+37. **Reading 6, the curves.** The account at x1.0 only, by study 2's `day_marks`: an opening row at $2,000 dated the
+    day before the window, then each UTC day with an M1 bar at its last mark; a wiped account's curve ends on the day it
+    was wiped. The focus rows' curves are also kept in study 1's daily layout in the study folder. Can move: nothing.
+
+38. **Reading 7, buy-and-hold (7.7, 7.11).** 0.01 lot over each focus row's span at its costs (`buy_and_hold3`, with the
+    exposure-matched net from the row's time in the market) in `accounts.csv` and `accounts_beside.csv`, and on the
+    pages as a benchmark series of this source on the unit basis: on the main page only on the windows that the page's
+    own benchmarks do not have (not `5y`, `8y`, `new` or `1y`), on the study page on every window. Can move: nothing.
+
+39. **Reading 8, beside them (7.11).** The comparison page's published runs of studies 1-3's finalists and of the bots'
+    designs (FINAL10's designs and round 1's bases) whose symbol, start and end equal a focus window's span:
+    `accounts_beside.csv`. Can move: nothing.
+
+40. **Reading 9, the page's windows.** The plan's names, except `full`, exported as `s4-full`, because on the page
+    `full` is studies 1 and 2's span; the sample column is 7.11's, with `cw-a` and `cw-b` "in" (inside `cw`). Can move:
+    nothing.
+
+41. **Reading 10, the costs on the page.** x1.0 and x1.5, the two the contract admits; x2.0 is in `accounts.csv` only
+    (information). Can move: nothing.
+
+42. **Reading 11, the pre-2021 gate (7.11, 3.6).** Both studies' exams have run when this study's `EXAM.md` and round
+    2's `exam_verdict.csv` (written by its `verdict` command after its exam) exist in the folders the guard reads, or
+    round 2 is validly abandoned. Until then no metrics row or curve of a window that starts before 2021-01-01 is
+    written to either page, and every other row's `8y` and `new` are not computed. The accounts run only after both
+    freezes and this study's exam (9.2 step 12). Can move: when those windows appear (a later run, item 191).
+
+43. **Reading 12, the study page.** Every gold and BTC row, with its accounts and its unit metrics on every window it
+    was scored on: `results_run.csv`'s `d`, `v`, `dv`, `cw`, `cw-a` and `cw-b` at x1.0 and x1.5 (the worst quarter from
+    `quarters_run.csv`); the exam's `results_exam.csv` (`e1`, `e2`, `e0`, `fwd`), its lines without scores left out, and
+    so are its lines with the word "void (look-ahead)" (their count logged; item 56); no worst quarter, which the exam
+    does not write; each kept line's notes give its window's note and "exam word: <word>"; and the re-scores'
+    `rescore_<w>_results.csv` once they exist, read the same way. A key held twice keeps the account run's, then the
+    exam's. Can move: what the study page shows.
+
+44. **Reading 13, the page check and the budget (9.1).** `compare_page.validate` runs through the page's own command
+    line in a subprocess, because the static scan closes `compare_page` to study 4 code; that command reads CSV files
+    only. The budget (on by default from the command line; `--no-budget` skips it): each page is built by
+    `compare_page`'s own `build` in a temporary folder, the main page with the other sources' files, and refused when it
+    exceeds `BUDGET_MB` after the page's own thinning. The study page is refused too when its build fits only by leaving
+    curves out (its log's "K left out" with K above 0, or a log that does not say), because 7.11 and 9.1 show every
+    row's curve there; thinning to every N days keeps each curve and is allowed (item 55). The main page may thin or
+    leave out non-featured curves, as for every source, a warning counting them; this study's focus rows are featured
+    there by their tag (item 177). Neither page's files are replaced until both pass. Can move: nothing; whether an
+    export is written.
+
+45. **Reading 14, a row with a pre-2021 window.** For 7.11's gate this is a metrics row, and its curve, of a window that
+    starts before 2021-01-01; the series and its other windows are exported. Every account and metrics row of `e0` says
+    that its merge check is the weaker one (3.5) and that `e0` is information-weighted; `fwd`, `fwd-1` and `fwd-2` say
+    what they are (3.1). Can move: nothing.
+
+46. **Reading 15, the series (9.1).** Kind "rule"; role finalist, champion (the VST information champion too, tagged
+    "VST information"), qualified (a ranked or VST-ranked qualifier) or variant. Every best row of 7.11 is tagged
+    "family best" (the report's tag), the "not qualifying" ones as well, and its notes say "best row of <families>" (the
+    report finds the best rows by those words). `eligible` is 1 for a ranked or VST-ranked qualifier. `exam` comes from
+    `exam.csv`'s verdict: "pass" for "passes the exam"; "fail" for "fails the exam" and "void (look-ahead)"; empty for
+    "passes the windows that remain" (3.7: a required window that is not examinable cannot be passed), for the exam's
+    "no required window remains" (by the map's default) and for rows without a verdict. The words per window are in the
+    notes, and every metrics row of a void champion opens its notes with "void (look-ahead): a recheck of 7.5 item 2
+    failed" (item 56). Can move: the pages' labels.
+
+47. **Reading 16, the code and the versions (7.5 item 3).** Other result code than FINALISTS.md's blob lines, or other
+    versions than its env lines (Python, numpy, pandas, numba; a version it does not record counts as other), refuse
+    unless `allow_code_change`, and are then logged and recorded in `accounts_info.csv` (item 51). This module's own
+    blob is in every part's stamp, so a change of it computes the accounts again. The markets are `load3`'s to the data
+    end, one symbol at a time, at most 2 workers (9.2). Can move: nothing; whether the accounts run.
+
+48. **Reading 17, the inputs (7.5 item 3).** Other inputs than FINALISTS.md's sha256 lines refuse unless
+    `allow_code_change` (then recorded as `input_changes`), as the exam refuses them. Can move: nothing; whether the
+    accounts run (item 191).
+
+49. **Reading 18, the data served (7.5 item 3).** Before any account, gold's and BTC's markets are loaded again to
+    2026-11-13 as `run` loaded them and compared with `run_info.csv`'s data identity (`tradeiq3.data_check`, by column
+    name only), as the exam does; a difference refuses unless `allow_code_change` (then recorded as `data_changes`). The
+    store's spans are not compared: the accounts load to the data end, which a forward re-score's refresh of the store
+    moves by design, and the exam's re-score skips that check too. `export` loads nothing and makes no such check (item
+    52). `data_check` uses `holes.csv`'s holes that start before 2026-11-13, so a re-score's new holes do not move it.
+    Can move: nothing; whether the accounts run.
+
+50. **Reading 19, a forward re-score's accounts (3.1, 2.4).** Once gold's or BTC's data end reaches the end of `fwd-1`
+    or `fwd-2`, `DATA.md` parts 1 and 2 have been run again and have rewritten the files that FINALISTS.md records by
+    sha256 (`data_*.csv`, `holes.csv`), so those are not compared; instead the selection they give with `run`'s files
+    must be FINALISTS.md's roles (`AccountsError` otherwise, never waived), every other recorded input must be unchanged
+    (as in the exam's reading 23), and `accounts_info.csv` records the re-score (item 53). Can move: nothing; whether
+    those accounts run.
+
+**The accounts: the fixes after its check.** The check reported 12 findings (3 must-fix, 5 should-fix, 4 notes); fixes
+1-8 answer the first eight. The accounts' 34 tests pass, and the static scan's 168.
+
+51. **Fix 1, other versions only warned.** They now refuse unless allowed, and a version that FINALISTS.md does not
+    record counts as other (reading 16). Can move: nothing; whether the accounts run.
+
+52. **Fix 2, the data served was never compared.** `accounts` now runs `data_check` against `run_info.csv` before
+    computing (reading 18). Can move: nothing; whether the accounts run.
+
+53. **Fix 3, the re-scores' accounts could never run.** At a re-score `DATA.md`'s rewritten files failed FINALISTS.md's
+    sha256 check, which nothing waived; they are skipped there now, and the selection is checked instead (reading 19).
+    Can move: whether `fwd-1` and `fwd-2` get accounts.
+
+54. **Fix 4, an account before both freezes.** `account_of`, the per-row computation and `account_rows3` call
+    `require_both_frozen` first, so no account of any run, `d` included, exists before both freezes (3.3, 7.11). Can
+    move: nothing.
+
+55. **Fix 5, the budget passed by dropping curves.** The study page's build is refused when it leaves a curve out, and
+    the main page's dropped curves are counted in a warning (reading 13). Can move: whether the study page is written.
+
+56. **Fix 6, void lines on the study page.** The exam's and the re-scores' lines with the word "void (look-ahead)" are
+    left out of the study page, and a void champion's rows are marked on both pages (readings 12 and 15). Can move: what
+    the pages show of a void row.
+
+57. **Fix 7, the names that other modules own.** A test pins what the accounts read to its owner: `EXAM.md`, `exam.csv`,
+    `results_exam.csv` and the re-scores' files to the exam's `FILES`; the exam column's map to the exam's verdict
+    words; `exam_verdict.csv` to round 2's `bot_filters2.py` source (read, never imported); and the "best row of" note
+    to the report's. Can move: nothing (tests).
+
+58. **Fix 8, 4.7's unit rule.** A test replays two stub accounts, one that reaches 10 units and one at 2 to 9 units,
+    from $2,000 with min(floor(balance / 2,500) + 1, 10) units in exit order, and matches their final balances within
+    1e-6, where a step of 2,000 with a cap of 5 does not. Can move: nothing (tests).
+
+**The claims (`tradeiq3_claims.py`; the command `claims`): its readings 1-34.** The builder's readings 1-29 are the
+module's 1-26 and 32-34; its fixer rewrote 9 and 26 and added 27-31. The check asked that readings 1, 6, 7 and 19 be
+logged as departures from the letter of 8.1 and 3.7, not only as readings; they are marked so.
+
+59. **Reading 1, one market-year figure (8.1; a departure in the last digit).** Ours is the count on the window / the
+    window's years: its calendar days / 365.25, the results' `years` column, 5.8316 on `cw`, where 8.1 divides by 5.832;
+    `r_per_year` is computed the same way (4.6). Can move: those figures in their fourth digit.
+
+60. **Reading 2, the statistics in R (8.1, 4.4).** Over the trades with a finite R; trade counts (per market-year, week
+    and month; trades / ST's trades) over every trade. On the S2 rows the claims read, every trade has a finite R. Can
+    move: nothing on these rows.
+
+61. **Reading 3, percentages.** The video's percentages are shares in [0, 1] (30% = 0.30). Can move: nothing.
+
+62. **Reading 4, class F's boundary (8.1).** 1 for every PF and every ratio of two positive quantities (of R per trade,
+    of R per year or of trade counts, and claim 14's median ratio); 0 for amounts of R (R per trade, R per year, the
+    mean winner); 0.5 for the shares that claims 7 and 37 name; none for the other shares and rates, counts, the losing
+    streak and its span. "On the same side" is strict: a figure exactly on the boundary is on neither side. Can move: F
+    words at a boundary.
+
+63. **Reading 5, the bootstrap (8.1).** Per row, `rng.integers(0, n, size=(2000, n))` with
+    `default_rng([20261129, crc32(row id), crc32(window)])`. A row's x1.0, x2.0 and fixed-trade copies on one window
+    share that seed, so copies of equal length draw the same positions (paired); copies of unequal length (a trade more
+    or fewer at x2.0, which 4.3 expects) draw unrelated positions, so the interval of a removed share widens from paired
+    to independent (item 195). A part of several rows draws each row on its own and combines them draw by draw; pooled
+    parts concatenate them. A draw whose figure does not exist (a denominator not above 0) is left out of the
+    percentiles and counted; the percentiles are numpy's linear rule, infinite figures kept in order. Can move: every F
+    interval, and so the word "consistent (within noise)".
+
+64. **Reading 6, count intervals (a departure from 8.1, which bootstraps a ratio of two rows).** A count's interval is
+    the exact Poisson (Garwood) 95% interval of the count, divided as the figure is; a ratio of two counts (trades /
+    ST's trades, claims 23, 43 and 50) takes the exact conditional interval, Clopper-Pearson of k1 / (k1 + k2) turned
+    into k1 / k2, because a bootstrap of the trades keeps their number and would give an interval of no width. Can move:
+    those intervals, and "consistent (within noise)" there.
+
+65. **Reading 7, claim 62's losing streak (a departure from 8.1).** The bootstrap draws the trades in drawn order (8.1's
+    i.i.d. model), the point figure in exit order. Its span in years has no interval, since a resampled sequence has no
+    times, so that part is "holds" or "does not hold" only. Can move: claim 62's span part.
+
+66. **Reading 8, a year's R** (claims 11, 20, 31, 45 and 62) is the R of the trades that exit in that year, tested only
+    where the whole calendar year lies inside the window (`cw`: 2022, 2024 and 2025; none of those years lies inside
+    `e1`, so those parts cannot be tested there); Z pro-rates the row's R per year on the window by the year's days /
+    365.25. Can move: those parts.
+
+67. **Reading 9, "all six", "most" and "more than half" (rewritten after the check, item 95).** "All six" (claims 15, 16
+    with its two pooled parts, 17, 19 (a) and 22 (b)) is one part per test, holding at 6 of 6; "most" (claims 20, 21 and
+    68) is 4 of 6; "more than half" (claims 66 and 67) is of their pairs. In each, a script or pair whose part cannot be
+    tested counts as not holding, and their number is reported (8.1, class M). Claim 19 (b)'s "the five other than VST"
+    is one part of 5 of 5; claim 18's "the five other than VST" and "the five other than PS" are one part per script, as
+    8.2 names each. Can move: those M words.
+
+68. **Reading 10, claim 21's overlap.** Two trades overlap when their holding intervals [entry fill, exit fill] overlap
+    strictly for at least half of the shorter one; sides are not compared; a script with fewer than five trades uses all
+    of them. Can move: claim 21.
+
+69. **Reading 11, "the highest" and "the lowest of the six"** (claims 36, 39 and 52) are strict against each of the
+    other five. Can move: those parts, on a tie.
+
+70. **Reading 12, claim 13's order.** Spearman's rank correlation (average ranks) of the six R per trade with the
+    video's order PPST < RMI < PS < PMAX < SMB < VST; it needs all six. Can move: claim 13.
+
+71. **Reading 13, claim 14.** Each ratio is R per year of the script / R per year of ST on one market and cost; the
+    fixed-trade figure is the median of the six fixed-trade ratios. Can move: claim 14.
+
+72. **Reading 14, claim 16's pooled information.** Per script, the trades on gold and BTC together at least 37, and R
+    above 0 on each market: two information parts, 6 of 6 each. Can move: nothing graded.
+
+73. **Reading 15, claims 18 and 64's pooled FX.** The trades of EURUSDm, GBPUSDm and USDJPYm together (R needs no
+    conversion, 2.1). Can move: those information parts.
+
+74. **Reading 16, claim 40.** "Nearly all" is a share of total R, so it needs total R above 0 (8.1); its Z part needs
+    R(longs) above 0; the longest streak is reported as information. Can move: claim 40.
+
+75. **Reading 17, claims 25, 39, 41 and 59.** The video's market counts cannot be tested (8.5); R above 0 on gold and on
+    BTC is reported beside them as information. Can move: nothing graded.
+
+76. **Reading 18, claims 33, 66 and 67.** Claims 33 and 66 are graded by the modules' own pure graders
+    (`tradeiq3_rules_rmi.claim33_part`, `tradeiq3_rules_combo.claim66_grade`) on the PFs of `run`'s rows, the runs their
+    executing extras would repeat, so they are also computed on the trade sets. Claim 67's 32 pairs are built from 8.2's
+    tokens (4H, F0, LS and LO; X0 against XT2 and XT3 for ST and the six, and against SNP-M and SMB-X1), R14 per year
+    from the trades. Can move: those claims.
+
+77. **Reading 19, the other extras (a departure from 3.7).** Claims 12, 26, 27, 42, 48, 49, 55, 56, 57 and 58 are called
+    once per market of 8.2's Markets column, the evidence holding that market only (claim 12 also on USDJPYm for its
+    part (d), claim 49 on USDJPYm, claims 57 and 58 on BTC, claim 42 on gold), on `cw` and, after the `e1` runs, on
+    `e1`. Their parts are not computed again on the trade sets, because they execute their own runs, so these verdicts
+    are not shown without the trades that hold a flagged bar or span a hole, as 3.7 asks of every verdict of a window
+    that holds one. Can move: nothing graded; those verdicts are shown on all trades only.
+
+78. **Reading 20, the fixed-trade x2 figure (4.3).** V(s) of ST and the six is executed again at x1.0 by its rule
+    module's `build` and the shim's `run_exec3`, its trades checked against `run`'s trades file (times, sides, reasons,
+    P/L and R), then the shim's `fixed_x2_trades`. Its figure and `run`'s x2.0 `x2_same` are shown beside every part
+    that reads x2.0 (claims 7, 14, 16, 23, 28, 36, 37, 43 and 50); the verdicts use the x2.0 run. Can move: nothing
+    graded.
+
+79. **Reading 21, the claims on `e1` (8.1; information).** The claim rows (V, K, V1H and VLO of ST and the six, and the
+    rows that claims 33, 66 and 67 read) are run on `e1` at x1.0, x1.5 and x2.0 by their modules through the shim, on
+    the data rule's runs (`data_runs.csv`, which must name them, reading 28; the module's text of reading 21 still says
+    "one run where it names none", which `runs_of` now does only in a test folder without the file) with `scores_runs3`,
+    and written in `run`'s formats. `e1` has no halves, so the parts that read `cw-a` and `cw-b` cannot be tested there;
+    the extras run on `e1` only where it is one continuous run. Can move: the `e1` words (information).
+
+80. **Reading 22, flagged bars and holes (3.7, 6.11).** A trade holds a flagged bar when a flagged M1 bar of the market
+    opens inside [its entry M1 bar, its exit M1 bar], an exit at the window's end counting from the M1 bar before its
+    exit time; a trade is across a hole when it enters before the hole's end and exits after its start (`holes.csv`,
+    holes longer than an hour); both rules give the shim's `flagged_trades` and `hole_trades`. Every part is computed
+    again without such trades on the markets that have one (information), and the trades that hold a flagged bar are
+    listed. Can move: those information sets.
+
+81. **Reading 23, a claim's word (8.1).** Over its parts that count. On gold and BTC the information parts beside graded
+    ones do not count (claim 33's 1H and 1D parts, claim 58's tick volume, the R > 0 of claims 25, 39, 41 and 59, claim
+    40's streak, claim 16's pooled checks); claim 53 has no verdict; on the claim markets and on `e1` every word is
+    information; a part "not computed" makes the word "not computed". On `e1` every part counts, those of claims 33 and
+    58 included, so their `e1` words are not formed as their `cw` words are (item 195). Can move: those words.
+
+82. **Reading 24, the guard and the code.** The claims refuse before both freezes, although `cw` lies inside the open
+    span (3.4: "The claim verdicts (section 8): not computed" before both freezes); they refuse other result code or
+    versions than `run_info.csv`'s unless `allow_code_change` (the differences then go into `CLAIMS.md`), and they read
+    only files that FINALISTS.md records with a matching sha256, a difference refused with no waiver (item 191). Can
+    move: nothing; whether the claims run.
+
+83. **Reading 25, claims 7 and 37.** The share removed is 1 - total R(x2.0) / total R(x1.0) on the window. Can move:
+    those claims.
+
+84. **Reading 26, 3.5 on the claims (rewritten after the check, item 95).** A claim row that `data_rows.csv` marks not
+    examinable on a window (warm-up, data, or its matched row's warm-up) is not read there, nor its `x2_same` or
+    fixed-trade copy; on `e1` it is not run (`DATA.md` part 2 decides which; not repeated here). In the M parts of
+    claims 15, 16 (its three parts and two pooled ones), 17, 19, 20, 21, 22 (b), 66, 67 and 68 such a script or pair
+    cannot be tested and counts as not holding, the reason in the note; claim 21 also leaves its trades out of the other
+    scripts' best trades; claim 22 (a)'s median, which needs all six, and claim 33's part of that timeframe cannot be
+    tested, the row named. An information market's part (claims 18, 24, 30, 39, 52 and 64; the FX pool counts as one
+    market) is graded on its own (item 93). Any other graded part that reads such a row makes its claim graded again one
+    market at a time (a pass per graded market and one with none, which keeps the information markets): on the row's own
+    market the claim cannot be tested; a row of another market, or a row or an extra missing in that pass, makes the
+    pass "not computed" on its market, which stops the claims unless `--partial`. A window that the data rule makes not
+    examinable (data) cannot be tested on that market. Claim 66's pair with a row that cannot be read reaches the combo
+    module's grader as a NaN PF, which it counts as not holding; claim 16's halves part reads `cw-a`'s and `cw-b`'s own
+    examinability. Can move: which claim parts can be tested, wherever `DATA.md` marks a claim row not examinable.
+
+85. **Reading 27, claim 20 (new).** The year 2025 must lie inside the window first (on `e1` the part cannot be tested,
+    for the window); inside it the scripts are counted by class M, so with every script not examinable it is 0 of 6,
+    "does not hold", the reasons given. Can move: claim 20.
+
+86. **Reading 28, `DATA.md`'s files on the claims (new after the check, item 97).** `data_rows.csv` always, and
+    `data_runs.csv` with `e1`, are read and sha256-checked wherever FINALISTS.md records them or they exist; on the
+    study folder both are required (`DataOrderError`), as `holes.csv` is for `run`. A claim row with no line in
+    `data_rows.csv` on a window it is read on, or a market with no `e1` line in `data_runs.csv`, stops the claims. Only
+    a test folder without the files reads every row as examinable and `e1` as one run. Can move: nothing; whether the
+    claims run.
+
+87. **Reading 29, the R tables per market (new after the check, item 99).** 7.11's "R-based tables per market" and
+    6.11's "each table is also shown without them" are the claim rows' own tables (`market_tables`, `claims_tables.csv`,
+    `CLAIMS.md`): V and K of ST and the six on every market, V1H and VLO on gold and BTC, on `cw`, `cw-a`, `cw-b` and,
+    after both freezes, `e1`, in R (trades, win rate, PF, R per trade, R per year, R per year at x2.0 with the
+    fixed-trade figure and `x2_same`, and the trades that hold a flagged bar or span a hole), on all trades and again
+    without those trades for the markets that have one; `CLAIMS.md` shows only the lines that change, the CSV every
+    line. The fixed-trade figure exists only for the video rows of gold and BTC (on `cw` and `e1`), and the flagged and
+    hole counts are the row's x1.0 trades. Can move: what `CLAIMS.md` shows; nothing graded.
+
+88. **Reading 30, information words in `CLAIMS.md` (new after the check, item 98).** A word that is information in the
+    graded Gold and BTC columns is marked "(information)" (claim 62 on BTC, 8.2; the information column of
+    `claims_words.csv`); `e1`'s columns are information throughout. Can move: the table's wording.
+
+89. **Reading 31, `claims.csv`'s columns (new after the check, item 94).** `boundary` is an F part's boundary of 8.1 (1,
+    0 or 0.5; empty for none and for the other classes); `figures` records each sample a part read (row id, window,
+    cost) and each script's figure of an M part; a D part's `ours` is its left side, both sides being in `figures`. Can
+    move: nothing.
+
+90. **Reading 32, class D.** A D part compares numbers, an infinite PF as a number; a figure that does not exist makes
+    it "cannot be tested here"; claim 10's median of three PFs needs all three. Can move: D parts with a missing figure.
+
+91. **Reading 33, class B.** A stated range is closed (claims 10, 17 and 28); "above", "more than" and "less than" are
+    strict (claims 14, 17, 29, 43, 50, 51 and 56); ">=" is as written (claims 22 and 40). Can move: B parts exactly on a
+    bound.
+
+92. **Reading 34, the markets.** Loaded to 2026-11-13 (`run`'s end, 3.3) for `cw` and `e1` alike, one at a time, and
+    released after their pass. A claim market without rows on the window (USTECm has no `e1`, 6.11) gives "cannot be
+    tested here" parts; a market whose `e1` the data rule makes not examinable (data) gets one such part per claim whose
+    Markets column names it, and its extras are not called. Can move: nothing beyond 6.11 and 3.7.
+
+**The claims: the fixes after its check.** The check reported 16 findings (1 must-fix, 6 should-fix, 9 notes); fixes 1-7
+answer the first seven, and fix 8 tidies. 43 claims tests pass (33 before), and all 49 mutations (the check's 26 and 23
+of the new code) are caught.
+
+93. **Fix 1, an information market's row wiped out gold's and BTC's parts.** A claim-market row not examinable on `cw`
+    made the market-by-market grading raise again inside the information branches, so every gold and BTC part of claims
+    18, 24, 30, 39, 52 and 64 became one "cannot be tested". Each information market's part is now graded on its own,
+    and the error names its row, so only that row's market loses its part (reading 26). Can move: those claims' gold and
+    BTC parts, wherever a claim-market row is not examinable on `cw`.
+
+94. **Fix 2, the tests could not see a wrong bound, figure, window or year.** 22 of the check's 26 mutations had passed
+    the 21 unit tests (the two re-run against all 33 tests passed those too). New: the `boundary` column and the samples
+    in `figures` (reading 31), a test that types in 8.2 for every part (class, the video's figure, boundary, rows,
+    windows and costs), value tests of the halves and of the years, and tests on both sides of every B and M bound. All
+    26 are caught now. Can move: nothing (tests, and two columns).
+
+95. **Fix 3, M parts read their rows unguarded.** One script not examinable made the whole of claims 16, 21, 22 (b) and
+    67 (and the same in 66 and 33) "cannot be tested" on that market, against 8.1's class M; each script or pair is now
+    read through the guard and counts as not holding, with its reason, and claim 20 checks its year first (readings 9,
+    26 and 27). Can move: those words, wherever a script is not examinable.
+
+96. **Fix 4, a missing row in the market-by-market grading escaped.** It raised through `claims_table` even with
+    `--partial`; it is now a "not computed" part on its market, and without `--partial` the claims stop, as in the first
+    pass. Can move: nothing; whether the claims stop.
+
+97. **Fix 5, `DATA.md`'s files were skipped when absent.** Without `data_rows.csv` or `data_runs.csv` the claims read
+    every row as examinable and `e1` as one run; they now refuse on the study folder, and wherever FINALISTS.md records
+    the file (reading 28). Can move: nothing; whether the claims run.
+
+98. **Fix 6, information words unmarked in `CLAIMS.md`** (reading 30). The report's tally still counts them (item 197).
+    Can move: the table's wording.
+
+99. **Fix 7, no R table per market** (reading 29); the claim markets' K rows and halves were shown nowhere before. Can
+    move: what `CLAIMS.md` shows.
+
+100. **Fix 8, tidying.** Claim 18's FX part names and claim 47's D text are the same in every branch; claim 64's
+     missing-market parts carry their figure; claim 19 (b) records only the five other than VST; unused helpers are
+     gone; the docstring says what the module reads and writes. Can move: nothing.
+
+**The secondary checks (`tradeiq3_secondary.py`; the commands `compare`, `transfer` and `placebo`, and
+`multiple-testing` and `md`, which are not handed over): its readings 1-34.** Its `LOG_BEFORE` groups readings 1-18
+(7.9, 7.12 and 7.5 item 3) before `run` and 19-34 (7.10) before `transfer` and `placebo`.
+
+101. **Reading 1, 7.9's rows.** A symbol's rows are `qualification.csv`'s gold or BTC rows; "counted once" is its
+     `mt_once` (entry 5: a duplicate is left out of every SPA, Reality Check and deflated Sharpe, N and the variance
+     included); the selectable rows are its `status_7_2` "selectable" (`DATA.md` part 2's). Can move: 7.9's N and its
+     universes.
+
+102. **Reading 2, 7.9's weekly P/L.** `weekly_run.csv.gz`'s pnl at x1.0 on `dv`, pivoted by week start
+     (`tradeiq.weekly_matrix`); the raw weekly Sharpe, skewness and kurtosis (Pearson) are `results_run.csv`'s
+     `sr_w_raw`, `skew_w` and `kurt_w` on `dv` at x1.0, checked against the weekly file (rtol 1e-9, as study 1's); T is
+     the number of weeks. Can move: every 7.9 figure.
+
+103. **Reading 3, SPA and the Reality Check.** `tradeiq.bootstrap_pvalues(D, 5000, 8.0, 20261128)`; a column with no
+     spread (a row without a trade, a row equal to its matched row) is dropped by the bootstrap and counted in
+     `n_in_bootstrap`; with fewer than 3 weeks, or no column with a spread, the p-values are NaN. Can move: the
+     p-values.
+
+104. **Reading 4, against Supertrend.** Every row of the universe that is not its own matched row (ST|tf|side|F0|X0|S2)
+     is compared with that row's weekly P/L, whatever the matched row's status. Can move: those p-values and their N.
+
+105. **Reading 5, the deflated Sharpe's rows.** "The row with the highest `dv` weekly Sharpe" is the first in grid order
+     of the highest raw weekly Sharpe among the rows counted once; the finalists are FINALISTS.md's once it is frozen
+     (as now), else the would-be finalists, labelled so; the deflated Sharpe needs N >= 2. Can move: which rows 7.9
+     deflates.
+
+106. **Reading 6, silver's formulas.** `silver.dsr` and `silver.expected_max_sr` (with `_phi`, `_phinv` and `EULER`) are
+     transcribed verbatim, because the static scan closes silver to study 4 code (importing it registers XAGUSDm in the
+     engine's symbol table); a test compares the syntax trees with silver's source. Can move: nothing.
+
+107. **Reading 7, the cumulative count (7.9).** Each count is read from its study's own files: study 1's
+     `multiple_testing.csv` N per symbol; study 2's N of all variants run; study 3's N per design (`xau_*` to gold,
+     `btc_*` to BTC), summed per symbol; FINAL10's pool size in `selection.json`; the ladder's N on the line of Var[SR]
+     of its `SEARCH_<symbol>.md`; this study's `grid.csv` rows per symbol with the duplicates counted once; round 2's
+     `dev_*.csv` variants (single, pair or exit; the bases and the identity filter are not variants). The totals, per
+     symbol and over both, are lower bounds; `improve/`, `balke/`, `optimise/`, `sweeps/`, `levers/`, `robustness/` and
+     `candidates/` are listed as not counted; the deflated Sharpe at that N uses the null variance 1 / (T - 1) and each
+     symbol's best row of 7.9. Can move: the cumulative N and its deflated Sharpe (information).
+
+108. **Reading 8, 7.12's pairs.** Of gold and BTC rows only (the claim markets have no `d` or `v`), whatever their
+     status; a pair is two rows of one symbol, timeframe and side; each kind gives its first row and its counterpart; a
+     counterpart missing from the grid is listed in `comparisons_unmatched.csv`. Can move: which pairs are counted.
+
+109. **Reading 9, each script against Supertrend (7.12, 9.1).** Every row of PPST, RMI, PS, PMAX, SMB, VST and AT
+     against the ST row of the same symbol, timeframe, side, filter, exit and stop: the one with ST's main rule, else
+     ST's one row with those tokens (ST-SAR for S0). A row without one (XAX, XCOL, XPX, XP, a K filter that ST does not
+     run) is unmatched. PPST's and PMAX's pairs carry 7.12's questions (pivots, the EMA cross), the others 9.1's. Can
+     move: those words.
+
+110. **Reading 10, the filters against F0.** Every non-COMBO row with a filter (the video's, STH, ADX20 and D50
+     cross-applied, the C1 grid, O50, VOL, ADX20GE, D50B, D50C) against its row with F0; COMBO rows are paired as
+     combinations. Can move: those words.
+
+111. **Reading 11, the exits.** XT2, XT3, XBE and XTL against the X0 row of the same filter and stop (not XAX, XCOL, XPX
+     or SMB-X3, which 7.12 does not list); SNP-M and SMB-X1 against their script's F0 x X0 x S2 row. Can move: those
+     words.
+
+112. **Reading 12, the two-trend-line test.** Claim 66's set (the AG rows and the base set's 4H STH rows; HF200 is not
+     among them) with 7.12's wins and words, against the signal script's F0 row and against its E200, ADX20 and D50 rows
+     of the same side ("one filter, never two trend lines" holds where the two-trend-line row does not help). Its words
+     are per token; no pooled word is formed (item 196). Can move: those words.
+
+113. **Reading 13, "against K" is one comparison (item 135).** Each AG or HF200 row against its row with K, the script's
+     video filter, is one comparison whatever that K is (E200 for ST, PPST, PS, VST and AT; ADX20 for RMI and SMB; D50
+     for PMAX): its pairs have `against` "K", so the words per symbol and per timeframe pool every script's K pairs (one
+     word "HF200 against K", as the report labels it); the K itself is the pair's `against_filter`, and
+     `comparisons_words.csv` lists the Ks a group pools. An HF200 row whose K is E200 is paired against its E200 row
+     both as its K and as C3's other 200-bar average. Can move: the AG and HF200 words per symbol and timeframe.
+
+114. **Reading 14, a combination's question** names no script: a group's question is its first pair's, and the words per
+     symbol and per timeframe pool the scripts. Can move: nothing.
+
+115. **Reading 15, the wins and the words.** A win needs both rows' window rows at x1.0 (net, P/DD); "more than half" is
+     `tradeiq._most`, so a score with no countable pair is "at most half"; the summary's R14 per year is the median over
+     each side's pairs; C1's negative word is "the EMA does not do better than the SMA", which the report's reading 3
+     disputes (item 192). Can move: the words; C1's second word.
+
+116. **Reading 16, the `e1` and `e2` counts (information; item 139).** They read `results_exam.csv` after both freezes
+     only, and keep the pairs whose two rows are examinable there (its `examinable` column, else `data_rows.csv`), not
+     void there (`lookahead_ok` False, else the word "void (look-ahead)", leaves a row out, as the base rate does) and
+     scored; C7's rows are left out there (6.10). Can move: those counts.
+
+117. **Reading 17, the code and the versions of placebo and transfer (7.5 item 3; item 138).** As in the exam: other
+     result code or versions than FINALISTS.md's blob and env lines are refused unless `allow_code_change`, a version
+     FINALISTS.md does not record counting as other; when allowed, both are recorded in `secondary_info.csv` and on each
+     placebo line. The code is hashed again after each symbol (placebo) or market (transfer) and just before the files
+     are written, so a file edited while the command runs stops it and nothing is written. Can move: nothing; whether
+     they run.
+
+118. **Reading 18, the inputs (7.5 item 3).** Every command that reads `run`'s or `select`'s files once FINALISTS.md
+     exists checks the ones FINALISTS.md records by sha256 (grid, results, weekly, quarters, buy-and-hold,
+     `run_info.csv`, the run windows' trades, qualification, champions), and refuses a FINALISTS.md that records no
+     sha256; `DATA.md`'s files are not compared, since part 1 grows for `tr` and for the re-scores. A difference is
+     refused even with `allow_code_change`, where the exam would allow and record it. Can move: nothing; whether the
+     command runs.
+
+119. **Reading 19, the placebo's rows and windows (7.10).** "Every champion" is every FINALISTS.md role (finalist,
+     champion, VST information champion), as in 7.6 and in the transfer; the windows are `dv` and the exams of 3.1 that
+     the symbol has (`e1`, gold's `e2`, `e0`) where `data_rows.csv` makes the row examinable; `fwd` gets none before its
+     re-scores; `fwd-1` and `fwd-2` only when named at their re-scores. Can move: which placebo lines exist.
+
+120. **Reading 20, the placebo's real trades.** The champion's Exec (its rule module's build on `load3`'s market to the
+     data end) run by the shim on the window's runs (`data_runs.csv`; `dv` is one run) at x1.0, pooled in time order.
+     Their total R14 is set beside `results_run.csv`'s on `dv` (`matches_run`), and beside the exam's own total on `e1`,
+     `e2` and `e0` (`exam.csv`) and on `fwd-1` and `fwd-2` (`rescore_<w>.csv`; `matches_exam`), within 1e-9 x max(1,
+     |the other total|); a difference is reported, not refused (item 139). Can move: nothing; a check beside the
+     placebo.
+
+121. **Reading 21, the pool and the draws.** The bars at which the row could have entered are, per run, those that close
+     after the run's start and fill before its end with ATR(14) above 0 (the harness's candidates, 4.2 step 3; the row's
+     filter is not applied, and the placebo keeps the real trade's side). The draws are
+     `rng.integers(0, len(pool), size=(1000, n_real))` of `default_rng([20261128, crc32(row id), crc32(window)])`: row k
+     is set k, column j the placebo of real trade j; a drawn bar keeps its run. Can move: the placebo's p.
+
+122. **Reading 22, the holding.** Study 2's `hold_bars`: from the decision bar to the bar that holds the real trade's
+     last exposed M1 bar, at least 1; the placebo exits at the close of bar b + hold (none when that bar is not in the
+     data), `close_gap` False. Can move: the placebo's p.
+
+123. **Reading 23, the stop.** S2: a stop at 2 x ATR(14) of the drawn bar; S0: no stop, with a risk of 2 x ATR(14)
+     there; SP: the real trade's risk / ATR(14) at its decision bar, times ATR(14) of the drawn bar; any other stop is
+     refused (no SA row is selectable); targets, break-even, trailing lines and step stops are not mirrored. Can move:
+     the placebo's p.
+
+124. **Reading 24, executed alone, overlaps allowed.** Placebo trades that cannot overlap share an Exec (study 2's
+     lanes), each lane run by `run_exec3` over its run, every trade taken (checked); totals are `math.fsum` of the
+     finite R14, for the real trades and each set alike; p = (1 + k) / (sets + 1), k the sets whose total is at or above
+     the real total, ties counted (7.10's ">="). Can move: the placebo's p.
+
+125. **Reading 25, the placebo after the exam.** It refuses without `exam.csv`, and for `fwd-1` or `fwd-2` without that
+     re-score's `rescore_<w>.csv`; a champion the exam made void is computed all the same, and its lines get the note
+     "void (look-ahead)" (item 139). Can move: nothing; notes.
+
+126. **Reading 26, the placebo's files are merged (item 137).** A call replaces the lines of the (row, window) pairs it
+     computes and keeps the others, in FINALISTS.md's order of rows and the windows' order (`dv`, `e1`, `e2`, `e0`,
+     `fwd-1`, `fwd-2`); each line records when it was written and the code and version differences allowed then;
+     `secondary_info.csv` names the windows of each call. Can move: nothing; the lines of record are kept.
+
+127. **Reading 27, the transfer's rows (7.10).** FINALISTS.md's every role on gold and BTC, moved by
+     `tradeiq3_rules_common.transfer_variant` (status "transfer information", `from_id` in its params) with its matched
+     Supertrend row, built by their rule modules on the transfer market loaded by `load3` to its data end. Can move: the
+     transfer's rows.
+
+128. **Reading 28, `tr`'s data rule (item 142).** The runs and deficient quarters of `tr` are `DATA.md` part 1's for the
+     transfer market (`data_quarters.csv` and `data_runs.csv`, both required; part 1 runs for the six after both
+     freezes, before this check). The window's deficient quarters must be exactly `data_quarters.csv`'s, and
+     `kept_runs3` and `examinable_data3` on them from 2021-01-01 must give `data_runs.csv`'s runs and examinability
+     (`DataOrderError` otherwise); a later start keeps the window's deficient quarters. Can move: the transfer's spans.
+
+129. **Reading 29, the warm-up start.** The warm-up fits at a quarter start when every series that the row and its
+     matched row read is examinable at the first run's start (`tradeiq3_data.series_checks`, `DATA.md` part 2's code: W,
+     both merge offsets where 182 days fits, zero volume); only the warm-up moves the start (2021-01-01, then each
+     quarter start to 2026-10-01), and the data rule then decides from that start. These merge checks are not printed
+     into `DATA.md`: they live in `transfer_examinable.csv` (per row, market and start, the examinability and, where it
+     fails, why), the second of the two places that entry 7's N10 (items 65 and 69) named. Can move: each market's
+     start, and where `tr`'s merge checks are printed.
+
+130. **Reading 30, "generalises" (7.10).** At least 4 markets with the row's own total R above 0 at x1.0 and at x2.0
+     among the markets examined: 4 of 6, or 4 of 5 when one cannot be examined (US30m, the plan's case); fewer than 4
+     examined cannot generalise; the same count without the trades that hold a flagged bar is information; the matched
+     row's verdict is not counted. Can move: the transfer verdicts.
+
+131. **Reading 31, the transfer's labels.** A trade holds a flagged bar when a flagged M1 bar lies in [its entry bar,
+     its exit bar]. "Not a clean test" marks the silver row of an ST-family champion (ST, ST-SAR, ST-PINE), as 7.10
+     writes, not that of a COMBO, STH or AG-ST row that also reads ST (item 196). R is in R, the net in the market's
+     quote currency. Can move: the labels.
+
+132. **Reading 32, the transfer after the exam.** It runs only once `EXAM.md` and `exam.csv` exist; a void champion is
+     transferred all the same, with the note "void (look-ahead)" on its champion lines and its verdict (item 139). Can
+     move: nothing; notes.
+
+133. **Reading 33, `results_tr.csv` (item 136).** One line per transferred row and start of its `tr`, in
+     `results_run.csv`'s layout (window `tr`, the scores at x1.0 and x2.0, R without the trades that hold a flagged
+     bar), keyed by id, `from_id` and start: gold's and BTC's rows can share an id on a transfer market, and a matched
+     row that two champions share is run from each champion's start, so it has a line per start (one where the starts
+     coincide). The report reads `transfer.csv` and `transfer_verdicts.csv`, not this file. Can move: nothing that the
+     report reads.
+
+134. **Reading 34, exception messages (3.4).** Placebo and transfer load the store's markets only after both freezes,
+     when 3.4 no longer limits what may be printed about bars outside `dv`, so their exceptions keep their messages
+     (`tradeiq3.withheld` serves what runs on the store's markets before both freezes); `multiple-testing` and `compare`
+     load no market. Can move: nothing.
+
+**The secondary: the fixes after its check.** The check reported 12 findings (1 must-fix, 7 should-fix, 4 notes); fixes
+1-8 answer the first eight. Its 50 tests pass, and the static scan's 168; all 34 mutations of the fixes are caught.
+
+135. **Fix 1, "HF200 against K" split by the script's K.** Its per-symbol and per-timeframe words fell into three
+     groups, so 7.12's one word was never formed (reading 13). On the real grid (its rows only, no market data) the
+     HF200 K pairs now pool to 16 per symbol, and this module and the report's `pair_rows` give the same 3,085 pairs,
+     none on one side only. Can move: the AG and HF200 words.
+
+136. **Fix 2, `results_tr.csv` lost a matched row's later start** (reading 33). Can move: that file.
+
+137. **Fix 3, the placebo overwrote its files of record** (reading 26): a partial run, or a re-score's
+     `--windows fwd-1`, deleted the other windows' lines. Can move: nothing; they are kept.
+
+138. **Fix 4, 7.5 item 3 in placebo and transfer.** Other versions only warned and unrecorded ones were not compared,
+     the code snapshot was never checked again, and a FINALISTS.md without sha256 lines passed (readings 17 and 18). Can
+     move: nothing; whether they run.
+
+139. **Fix 5, void rows and the exam's totals.** The `e1` and `e2` counts kept rows that the exam voids, placebo and
+     transfer did not mark void champions, and the placebo's real totals were compared with `run`'s only (readings 16,
+     20, 25 and 32). Can move: the `e1` and `e2` counts (information) and the notes.
+
+140. **Fix 6, when the readings are logged.** `LOG_BEFORE` now puts 7.9's, 7.12's and 7.5 item 3's readings (1-18)
+     before `run`, and 7.10's (19-34) before `transfer` and `placebo`, and a test checks each reading's group; the first
+     group is logged late (item 190). Can move: nothing.
+
+141. **Fix 7, the tests.** The placebo on `e0`, `e1`, `e2` and `fwd-1` is refused in four freeze states and opens only
+     once both freezes match; the pairs of the controls, the exits, C1's 1H extras, C7's rows and the scripts' plans are
+     tested, and those lists are pinned to 7.12's; the ties of p have a test; the study folder's refusals of the set
+     count, the markets and the resamples come before anything else. Can move: nothing (tests).
+
+142. **Fix 8, `tr`'s deficient quarters were read with `missing_ok`**, so a missing `data_quarters.csv` silently dropped
+     3.7's data rule (reading 28). Can move: whether the transfer runs.
+
+**The report (`tradeiq3_report.py`; the command `report`): its readings 1-17.** Readings 16 and 17, and the amendments
+of 1 and 15, are the integration's.
+
+143. **Reading 1, printing and checking (amended).** The report prints the other modules' words: the exam's `exam.csv`
+     and `base_rate.csv`, the claims' `claims_words.csv`, the secondary's `comparisons_words.csv`,
+     `transfer_verdicts.csv`, `placebo.csv`, `multiple_testing.csv` and `cumulative_count.csv`. A word it works out
+     again is a check, and so are its checks of what they wrote: 3.5's label on every `e0` word; `placebo.csv`'s matches
+     of `run`'s and the exam's R14; `multiple_testing.csv` and `cumulative_count.csv` against 7.9's settings and the
+     study's own files (new); and `exam.csv`'s verdicts against `data_status.csv`'s waived windows (new). Each is listed
+     in `report_checks.csv` and named at the top of the tables when it differs. Can move: the tables' banner; no word.
+
+144. **Reading 2, 7.12's check.** The report pairs the rows itself (`pair_rows`: each script against Supertrend, the
+     filters against F0, C1's three pairs, the controls RMI-R, AT-R, VS-H, SNP-X and SMB-CH against their main rule, the
+     exits and SNP-M and SMB-X1, the two-trend-line rows, the AG and HF200 rows against F0 and K (HF200 also against
+     E200), XAT and XM2 against X0, FS and FR against F0, and LO against LS: on the real grid the secondary's 3,085
+     pairs, item 135) and counts the wins on `d` and `v` at x1.0 from `results_run.csv`; the pairs only one side has,
+     and the wins that differ, are listed. Can move: the banner.
+
+145. **Reading 3, 7.12's words.** Each line of `comparisons_words.csv` is checked against 7.12's rule on its own `d` and
+     `v` counts. 7.12 renames only C1's first word ("the EMA does better than the SMA"), so C1's other two words are
+     held to "does not help" and "mixed", and another wording of them is listed as a difference (item 192). Can move:
+     the banner.
+
+146. **Reading 4, the exam's words.** `exam.csv`'s (and `rescore_<w>.csv`'s) for the champions, the finalists and the
+     VST information champion, checked by 7.6's legs on the line's own numbers, as the exam's reading 12 reads them. Can
+     move: the banner.
+
+147. **Reading 5, beside the words.** The exam's labels as `exam.csv` writes them; among `e0`'s, 3.5's "the weaker merge
+     check (7 days)", which the report checks on every examinable `e0` line and does not add again (item 162). 11 item
+     9's note on the lines of SMB-X1, SMB-X3 and every row trading PS's signal. On every line the window's length (the
+     total of its runs, 7.6) and buy-and-hold's net, max drawdown and P/DD (7.7; item 163). 7.6's sentence "the only
+     clean test went against it" beside the verdict of a finalist whose `fwd-1` or `fwd-2` word is "fails" or "beats
+     Supertrend, but loses" and whose verdict is a pass ("passes the exam" or "passes the windows that remain"): the
+     finalists a demo can be proposed for; which one is `RESULTS.md`'s recommendation, not the tables'. Can move: those
+     notes and that sentence.
+
+148. **Reading 6, the champions before the exam.** `qualification.csv`'s would-be roles (`roles_of`), and FINALISTS.md's
+     once it is frozen; they must be the same. Can move: nothing.
+
+149. **Reading 7, the banner of moved inputs (7.5 item 3; item 161).** FINALISTS.md's sha256 lines against the files
+     now, `DATA.md`'s files (`data_*.csv`, `holes.csv`) left out, as the secondary and the exam's re-scores leave them
+     out: 2.4 runs part 1 again for `tr` after both freezes and before the transfer, and parts 1 and 2 at each re-score,
+     and 9.2 step 12 puts the transfer before the report. `qualification.csv` is still compared, and FINALISTS.md's
+     roles must be its `roles_of`. Can move: the banner.
+
+150. **Reading 8, each family's best row (7.11),** as the accounts' reading 1. Can move: the table of the best rows.
+
+151. **Reading 9, the null rate (7.8; item 160).** Per symbol and exam window, the champions with a word there in
+     `exam.csv` (the VST information champion included, as 7.8 counts it) and their passes, with 1/4 of them expected
+     with no edge; gold's `e1` and `e2` together against 1/20; the thin passes; beside them `base_rate.csv`'s pass
+     shares of the selectable qualifiers and non-qualifiers (where 7.7 sets "the share of qualifiers that pass" against
+     "the share of selectable rows that do not qualify and pass", and 7.8 speaks of the "comparison of qualifiers with
+     non-qualifying selectable rows", the exam's sets, which hold both sides to the selectable rows). The re-scores are
+     not counted. A void champion is left out of the champions and their passes, and counted beside them
+     (`void_left_out`). Can move: the null-rate table.
+
+152. **Reading 10, the claims' check.** `claims.csv`'s parts that count (`in_word`) by 8.1's rule
+     (`tradeiq3_claims.claim_word`: a part not computed makes the word "not computed"; none counted, "information (no
+     verdict)") against `claims_words.csv`'s word per claim, market, window and trade set. Can move: the banner.
+
+153. **Reading 11, the transfer's check (item 164).** Per champion, the markets where `transfer.csv`'s champion row has
+     R above 0 at x1.0 and at x2.0, at least 4 for "generalises", against `transfer_verdicts.csv`; each market's R
+     without the trades that hold a flagged bar, at x1.0 and at x2.0; a void champion's note printed beside its verdict,
+     its markets and its placebo lines. Can move: the banner and those notes.
+
+154. **Reading 12, the placebo.** `placebo.csv`'s lines as the secondary writes them, with the word of a window the row
+     is not examinable on, its note, and `matches_run` and `matches_exam`; a line where either is False is listed by a
+     check (item 164). Can move: the banner.
+
+155. **Reading 13, the comparison (7.11, 9.1).** The page's account rows at x1.0 on `8y`, `5y`, `new` and `1y` (`5y` and
+     `1y` only before both freezes) of this study's finalists, champions and best rows, studies 1-3's finalists (study
+     3's bases too), round 2's finalists and bases, FINAL10's designs and buy-and-hold; a source not exported yet is
+     named; round 2's state (frozen, validly abandoned, or not yet) is read from its folder. Can move: the comparison
+     table.
+
+156. **Reading 14, the order.** The 7.12 kinds in 9.1's order (each script against Supertrend, the filters against F0,
+     E200 against F1, the controls, volume on breakouts, the exits and the scripts' own plans, the two-trend-line test,
+     the combinations, long only), each per symbol, then per timeframe, then per script; 9.1 does not name every kind,
+     so the merged order is itself a reading. Then the claims per market and window on all trades, those that hold in
+     part with their parts, and the other trade sets as information. Can move: nothing; the order.
+
+157. **Reading 15, the guard (amended).** Before both freezes no file of a sealed window is read, and the report refuses
+     when one exists (the guard's own refusal, and also when the folder read is not the guard's and its own FINALISTS.md
+     is not frozen). The exam's every-row results (`results_exam.csv`, and `results_<w>.csv` per exam and re-score
+     window) are among those files (new), and they are not read after both freezes either: the champions' lines are
+     `exam.csv`'s, the base rate `base_rate.csv`'s, 7.12's `e1` and `e2` counts `comparisons*.csv`'s. `comparisons.csv`
+     and `comparisons_words.csv` count as sealed when they hold `e1` or `e2` columns. The page's `8y` and `new` are
+     shown only after both freezes, and this study's export holding them refuses the report before. Can move: nothing;
+     whether the report runs.
+
+158. **Reading 16, 7.9 is the secondary's alone (new).** The report computes no SPA, Reality Check, E[max] or deflated
+     Sharpe: it prints `multiple_testing.csv` and `cumulative_count.csv` and checks them. Per symbol: the SPA and
+     Reality Check of both universes against both benchmarks once each, with 7.9's 5,000 resamples, mean block of 8
+     weeks and seed 20261128, and one number of weeks T; each line's rows and duplicates `qualification.csv`'s, and its
+     N the universe's rows counted once (against Supertrend, without the rows that are their own matched row: the
+     secondary's reading 4); the deflated Sharpe's lines for the best `dv` row and the finalists, with
+     `results_run.csv`'s `dv` Sharpe, skew and kurtosis, the ddof-1 variance of the rows counted once and the null
+     variance 1 / (T - 1). The cumulative count: each total the sum of its counts (a total with a count missing not
+     marked read), this study's count `grid.csv`'s rows less the duplicates, the total of both symbols the two totals
+     summed, 7.9's seven folders listed as not counted, and each total's best row and T `multiple_testing.csv`'s. Can
+     move: the banner; no 7.9 figure.
+
+159. **Reading 17, 3.7's waived windows (new).** After both freezes the report reads `data_status.csv`'s
+     `required_waived` (`DATA.md` part 2; entry 7, item 32) and says beside the champions which symbol's champions can
+     at most "pass the windows that remain", and, where every required window of a symbol is waived, that none remains
+     to be passed (the exam's "no required window remains (not examinable (data))", no pass). A check holds `exam.csv`'s
+     verdicts to it (with a waived window, "passes the windows that remain" or "fails the exam"; with every one waived,
+     only "no required window remains ..."; without one, "passes the exam" or "fails the exam"; a void champion aside),
+     and lists a `required_waived` that differs between a symbol's rows or names a window the symbol need not pass.
+     Before both freezes no waived window is named (3.4: only `DATA.md` prints the data rule's decisions until then).
+     This answers entry 7's N11 (items 65 and 70). Can move: that sentence and the banner; no verdict.
+
+**The report: the fixes after its check.** The check reported 13 findings (2 must-fix, 6 should-fix, 5 notes); fixes 1-8
+answer the first eight. Its tests pass (42, and 1 expected failure, item 192); all 25 mutations of the fixes, and all 37
+of the integration's amendments, are caught.
+
+160. **Fix 1, void champions in the null rate** (reading 9): it counted a void champion and its passes, unlike `EXAM.md`
+     and `base_rate.csv`. Can move: the null-rate table.
+
+161. **Fix 2, a false "inputs moved" banner** (reading 7): by the plan's own order of work, part 1 for `tr` changes
+     `DATA.md`'s files before `report`. Can move: the banner.
+
+162. **Fix 3, the merge sentence twice on `e0`** (reading 5): the exam already writes it among its labels. Can move: the
+     notes.
+
+163. **Fix 4, buy-and-hold's max drawdown and the window's length** were missing beside the verdicts (7.7, 7.6); they
+     are columns of the exam table and of `report_exam.csv` now. Can move: those columns.
+
+164. **Fix 5, the transfer's and the placebo's notes and checks** (readings 11 and 12): the void note, R at x2.0 without
+     the flagged-bar trades, `matches_run` and `matches_exam`, and a check that lists a False one. Can move: those
+     columns and the banner.
+
+165. **Fix 6, the caveats** (9.1: "the soft leaks and unclean windows, 11"). The plan's sentences of 3.2, 11 item 2, 11
+     item 3 and 11 item 12 (two) are added, word for word (a part left out marked "[...]") and naming no date before
+     2021, and 4.3's two sentences on costs beside claims 7 and 37 (`COST_CLAIMS_NOTE`); 11 item 4 and one sentence of
+     11 item 2 are left out because they name dates before 2021 (one constant serves before and after both freezes, so
+     the tables omit them after the freezes too; `RESULTS.md` can carry them). Can move: the caveats printed.
+
+166. **Fix 7, C1's words, the report's side.** The report keeps the plan's words; a test pins them and is an expected
+     failure while the secondary's second word differs (item 192). Can move: nothing until that is settled.
+
+167. **Fix 8, the tests.** A third stub transfer champion with exactly 3 positive markets; page rows at x1.5 and on the
+     unit basis that the comparison must leave out; and a refusal for each export window (`5y` and `1y` with one of
+     `new`, `8y`, `e1`, `fwd` or `full`). Can move: nothing (tests).
+
+**The integration: the driver's hand-over (`tradeiq3.py`, `tests/test_tradeiq3.py`).**
+
+168. **The ten commands.** `compare`, `exam`, `exam-md`, `accounts`, `export`, `claims`, `transfer`, `placebo`, `report`
+     and `rescore` are in `HANDOVER`, each handed to its module's `main` with its own name first (lead True), as
+     `select` and `freeze` are; `handover`'s docstring says so. The secondary's builder also listed `multiple-testing`
+     and `secondary-md`; they are not handed over, since the integration's brief named the ten and neither refuses
+     before the freezes (both can run any time after `select`), and the driver's docstring says how to run them directly
+     (`python -B -m backtesting.research.tradeiq3_secondary multiple-testing|md`). The clash of names that the builders
+     warned of is gone: the report has only `report`, which its test pins. Can move: nothing; which commands the driver
+     hands over.
+
+169. **Their order in the docstring.** 9.2 step 12's (exam, accounts, claims, transfer, placebo, report), with `compare`
+     first (it can run after `select`), `exam-md` after `exam`, `export` after `accounts`, and `rescore` last (step 14).
+     The docstring adds that `transfer` needs `DATA.md` part 1 of the six transfer markets first, after both freezes
+     (item 191), and that the commands that load markets go through the memory lock, one symbol at a time, never beside
+     round 2's BTC runs (3.6). Can move: nothing.
+
+170. **What "refuses before both freezes" means for `compare` and `report`.** Both legitimately read `run`'s windows
+     before the freezes, so what they refuse is a sealed window's file: the test plants `results_exam.csv` in the stub
+     study folder, and also hands `compare` an `--exam-results` file outside it. The other eight call the guard
+     (`require_both_frozen`) before they read anything. Can move: nothing (tests).
+
+171. **The freeze states of the test.** Nothing frozen; round 2 frozen; and study 4 frozen with round 2 not, where
+     `select`'s own `FINALISTS.draft.md` is frozen as FINALISTS.md with a matching sha256, so that its sha256 lines
+     match the folder, `compare`'s and the report's input checks pass, and the refusal comes from the guard. Mutations
+     show that the last two states each catch a guard that checks one freeze only. Can move: nothing (tests).
+
+172. **Each command reaches its own function.** The refusal test pins each module's refusal prefix ("exam:", "exam-md:",
+     "accounts:", "export:", "claims:", "transfer:", "placebo:", "report:", "rescore fwd-1:" and "the comparisons on e1
+     and e2:"), exit code 2 and the guard's `SealedError` naming the FINALISTS.md that is missing, and checks that
+     nothing is written anywhere. Can move: nothing (tests).
+
+173. **The docstring's options.** Its ARGS block lists only real options, the test-only `--rules`, `--boot` and
+     `--draws` being described in prose. The test checks one way: every listed option exists in the module's parser, so
+     a module may add options without breaking the driver's test. Can move: nothing.
+
+174. **The driver's recorded blob.** The driver is an information file of the code identity (`INFO_FILES`: recorded, not
+     required). `run_info.csv`'s blob of `tradeiq3.py` and FINALISTS.md's info-blob line are both 7897eed, the wired
+     file as it stands in the working tree; HEAD's is bbd5960. The wiring's last save was at 15:36:04 IST, as `run`'s
+     USDJPYm part ended: its USTECm part (from 15:36:34 IST), `select` and `freeze` ran with the wired file, and
+     `run_info.csv`, written once at 15:37:41 IST, records it; 2e65fdb committed `run`'s files but not the driver. The
+     two blobs differ in the docstring, `HANDOVER` and `handover`'s docstring only, so no row's code moved: a row's run
+     code is 7.5 item 3's list, which leaves the driver out. 7897eed is not in git until the file is committed as it
+     stands, and it has not been edited since the wiring. Every other blob id that `run_info.csv` (its 37 blob columns)
+     and FINALISTS.md (its 39 blob and info-blob lines) record is in git and matches the working tree (checked for this
+     entry). Can move: nothing.
+
+**The integration: the comparison page (`compare_page.py`, `backtest_results/compare/README.md`,
+`tests/test_compare_page.py`).**
+
+175. **Colours.** Round 2 (`bot_filters_trend`) is drawn in study 3's colour group (its PREREG 10). Study 4
+     (`tradeiq_supertrend`) is placed after Balke in `GROUPS`, so it takes the next slot, slot 7 of 8, and every group
+     that already had curves keeps its colour; the chart's hues stay the palette's first slots, contiguous and validated
+     as adjacent pairs. The ladder, which has no curves, gets the new eighth slot, the dataviz reference palette's slot
+     8 (red), not an invented hue; in dark mode it equals the page's colour of a failed exam, which the README says. Can
+     move: the page's colours; no number.
+
+176. **Buy-and-hold in ink.** A series with the role "benchmark", whichever source writes it, is in the benchmarks group
+     (ink); in practice this is study 4's 0.01-lot buy-and-hold. Can move: its colour.
+
+177. **The page budget.** A series tagged "family best" is featured (`FEATURED_TAGS`), so every focus row of study 4 on
+     the main page is drawn daily and never thinned or dropped. Measured on the committed page's own data (its
+     non-featured curves are kept every 28 days, so a 56-day sampling can be derived exactly), with synthetic study 4
+     and round 2 files of the real shapes: 18 focus rows (the most there can be: one best row per family and symbol) and
+     round 2's 14 series add about 1.0 MB, and the main page fits at 11.04 MB once its non-featured curves go to every
+     56 days (10.60 MB today, at every 28 days), or 11.07 MB with the forward re-scores; 40 focus rows would need the
+     page's last resort (11.17 MB with no non-featured curve). Can move: the sampling of the other sources' non-featured
+     curves on the main page; no number.
+
+178. **The joint seal on the page.** It holds for both sources, as both studies' plans seal them jointly. Before both
+     freezes a source's rows are errors when they lie outside [2021-01-01, 2026-11-13): a metrics row that starts before
+     that span or ends after it, a curve with a day outside it (its opening row, dated the day before its window,
+     aside), and any exam word in its series. A source's seal opens when its own FINALISTS.md is frozen with a matching
+     sha256, it has no `ABANDONED.md` of its own, and the other study is frozen or validly abandoned. Rows and curves
+     that start before 2021 also wait for both exams (study 4's `EXAM.md` and round 2's marker, item 179, or the other's
+     valid abandonment); for round 2 too, per its PREREG 10 ("before this round's freeze and exam, and before study 4's
+     freeze and exam"). `validate` reports each breach, so `build` refuses such a page. Can move: when those rows can
+     appear on the page; no number.
+
+179. **Round 2's exam marker.** It is `exam_verdict.csv`, the file `tradeiq3_accounts.ROUND2_EXAM` reads. Round 2's own
+     export checks both freezes and study 4's `EXAM.md`, but not its own marker, which only its `verdict` command
+     writes, for every base at once; round 2's order (`verdict` before `export`: its `DEVIATIONS.md` entry 2, item 39,
+     and `bot_filters2.py`'s usage list) satisfies it. If round 2 ever exported before `verdict`, the page would refuse
+     its `8y`, `new` and `t0` rows, naming the missing file and the command that writes it, and the export would write
+     nothing. Can move: whether round 2's pre-2021 rows can be exported; no number.
+
+180. **What the gate binds.** Only folders inside `backtest_results/`: the page's data, a study's page folder, and the
+     folders that the exports stage inside them. A test's stub folder, or the accounts' budget build in a temporary
+     folder elsewhere, is not gated: its stub studies have gates of their own, and nobody is shown those pages. This
+     keeps the stub-export tests of `tradeiq3_accounts` and `bot_filters2` valid; `validate(gate=True)` forces the gate
+     anywhere. Can move: nothing.
+
+181. **The pending windows.** `PENDING_WINDOWS` lists only windows that each export always carries once both exams have
+     run: study 4's `s4-full`, `8y` and `new` (continuous runs) and round 2's `8y` and `new`. Study 4's `e1`, `e2` and
+     `e0` are left out because the data rule can withhold them, and round 2's `t0` because it is dropped when the data
+     rule keeps no T0 period. Can move: the page's "pending" notes.
+
+182. **The window keys.** `WINDOW_META` registers study 4's windows under the keys the accounts export (`s4-full`, `d`,
+     `v`, `dv`, `cw`, `cw-a`, `cw-b`, `e1`, `e2`, `e0`, `fwd`, `fwd-1`, `fwd-2`) and round 2's `t0`, `t1` and `t2`, as
+     the integration's brief asked; round 2's export carries `t0` only besides the common windows (its `new` is its T1).
+     Can move: nothing; labels.
+
+183. **Reading the freezes.** The page imports no study 4 or round 2 code: it reads the freezes and abandonments by
+     mirroring the two guards, with the same expressions and hash rule, which a test pins against `tradeiq3_market` and
+     `bot_filters2`. Can move: nothing.
+
+184. **Benchmarks without curves.** The chart's default selection and its buy-and-hold quick-add skip benchmark series
+     that have no curve on any window, as study 4's 0.01-lot line has none (per 0.01 lot only). Can move: the chart's
+     default lines.
+
+185. **Study 4's own page.** A data folder that holds the files of one source of `STUDY_PAGES` alone is that study's
+     page (study 4's `page_data`, its PREREG 9.1): `build` gives it the study's title (also its heading), intro and
+     windows note, and lists no other source as pending or absent. The windows note is a third key, `windows`, beside
+     the title and the intro that the brief named; on a study page it is a second paragraph of the intro card, in place
+     of the main page's sentence on the 5-year window. The intro was checked against `tradeiq3_accounts.page_tables`,
+     its readings and PREREG 7.11 and 9.1. Can move: nothing; the study page's words.
+
+186. **The README's rows of studies 2 and 3.** The brief asked to keep `tradeiq_2027` and `bot_filters` as pending; they
+     are not any more (both are in `compare/data`, exported in 520ae27 and 67b90f8, and on the committed page, ea99f91),
+     so their rows now describe the exports from the files themselves: study 2's 1,517 rows on `5y` and `1y` and gold's
+     765 also on `8y` and `new`, at x1.0, and 32 rows on its full and holdout windows and gold's 16 on its early window,
+     at x1.0 and x1.5, max DD % on M1 marks; study 3's 5 bases and 7 finalists on `8y`, `5y`, `new` and `1y` at x1.0,
+     per second, `1y` on raw ticks, the Turtle on M1 bars. The new paragraph on study 4 and round 2 follows the whole
+     paragraph on studies 2 and 3, before the contract. Can move: nothing; the README's words.
+
+187. **Round 2's order in writing.** The brief asked to write `verdict` before `export` "in round 2's run order", but
+     every place that order is written is closed to agents (round 2's `DEVIATIONS.md` entry 2, item 39, the usage list
+     of the frozen `bot_filters2.py`, its PREREG 11 step 7), and that item and the usage list already put `verdict`
+     first. So the order is written in the README and in the page's error message (item 179). `verdict` is the only
+     writer of `exam_verdict.csv` and covers every base, so the README says to run it after round 2's exam (every
+     base's). Can move: nothing.
+
+188. **The driver and the study folder left alone.** The page work did not edit `tradeiq3.py`: its brief said to commit
+     before any other edit, which it could not do, so it read that as protecting the driver's recorded blob (item 174).
+     Before editing anything it checked that no other recorded blob was at risk; none of the files it edited is
+     recorded. It edited three of the eight files that had passed together, so that set now holds its edits and
+     `README.md`, and all were tested together again (item 201). Its mutation probe made a directory, or made and
+     removed a file, only when the study folder was a test's folder outside the repository;
+     `backtest_results/tradeiq_supertrend/run_parts` was listed before and after and is unchanged. Can move: nothing.
+
+**The integration: the report's overlap and the logging of the secondary's readings.**
+
+189. **The overlap with the secondary, as it stood.** The builders' reports were partly stale: the committed report no
+     longer computed 7.9, and its `main` had only `report`, so there was no clash over a `multiple-testing` command.
+     What remained was that the report did not check the 7.9 files, that its guard named only `results_exam.csv` of the
+     exam's every-row results, and that it loaded `results_exam.csv` without using it; readings 1, 15 and 16 answer
+     them. The secondary's 7.9 words became constants (`MT_SPA`, `MT_DSR`, `MT_BEST`, `CUM_THIS`, `CUM_TOTAL`,
+     `CUM_BOTH`), which the report's test pins, with no change of behaviour. Can move: nothing.
+
+190. **The secondary's readings 1-18 are logged late.** `LOG_BEFORE` puts them before `run`, and `run` began at 15:23
+     IST without them in this file; they are logged here, as the secondary's readings 1-18 above. Their text and code
+     were committed in 36fe579 (13:51 IST), before `run`; their text has not changed since, and their code only by item
+     189's constants, with no change of behaviour. They bear on `multiple_testing.csv`, `cumulative_count.csv` and
+     `comparisons*.csv`, none of which exists, and neither `run` nor `select` reads them. This is a deviation from the
+     order that `LOG_BEFORE` sets (7.12's "fixed before any result" is met in code, not in this file). Can move: nothing
+     that exists.
+
+**Findings left open, with what each can move.**
+
+191. **`DATA.md` part 1 for the transfer markets against FINALISTS.md's sha256** (the secondary's check, finding 12; not
+     changed in the exam, the accounts or the claims). 2.4 runs part 1 for the six transfer markets after both freezes
+     and before `transfer`; it replaces their rows in `data_runs.csv` and `holes.csv` and keeps the others, so the
+     sha256 of both files changes, and FINALISTS.md records both. Then the exam (outside a re-score) and the accounts
+     and export (outside a re-score) refuse unless `--allow-code-change`, recording the difference, and the claims
+     refuse it with no waiver (`ClaimInputsError`); the secondary's and the report's checks leave `DATA.md`'s files out.
+     So part 1 for the transfer markets comes after `exam`, `accounts` (with its export) and `claims`, as in 9.2 step
+     12. A later `accounts` or `export` (for example once round 2's `exam_verdict.csv` exists, for every row's `8y` and
+     `new`, the accounts' reading 11) then needs `--allow-code-change`, recorded as `input_changes`, and a later
+     `claims` is refused. Can move: whether those commands run, and what their info files record; no result.
+
+192. **C1's second word** (the report's check, finding 7; not settled). The secondary writes "the EMA does not do better
+     than the SMA" (its reading 15); 7.12 renames only "helps", so the report holds the word to "does not help" (its
+     reading 3) and lists every such line as a difference, and the tables would open with "check(s) differ" over a
+     wording; the report's test of it is an expected failure until one side changes. Neither module was changed: the
+     choice is the plan owner's, before `compare` writes its words. Can move: the wording of C1's lines and the report's
+     banner; no count, and no word of another kind.
+
+193. **The exam's notes, left as the module has them** (its check, findings 7-12 and 15). `EXAM.md` sets the selectable
+     qualifiers against the selectable non-qualifiers and does not print 7.7's line of all qualifiers beside it
+     (`base_rate.csv` holds both). 7.8's Monte Carlo table (`MC_PASS`) is defined but not printed, and `EXAM.md`'s
+     per-window table has no column of years (`exam.csv` has one). The null share of 1/4 is printed for `e0` and `fwd`
+     too, where 7.8's Monte Carlo (of `e1` and `e2`) gives no rate; the report does the same (its finding 9). `fwd`'s
+     zero-volume span starts W bars before 2026-11-13 rather than `DATA.md`'s max(W, F), which moves nothing expected
+     for the series that read volume. Only the exam's own blob is in its exam-of-record guard, not the data module's or
+     select's (FINALISTS.md records both as info-blobs). A duplicate (entry 5) and the row it copies count as two rows
+     in the base rate, and their trades on the exam windows can differ. The tests have no LO champion, no stub row whose
+     R differs from R14, and only part of 7.8's tables, and do not assert "short window" on `fwd-2` or that "soft leak
+     (idea)" stays off `e2`; `PRE_2021_TEXT` and the `json` import are unused in them. Can move: `EXAM.md`'s
+     presentation, the expected passes printed for `e0` and `fwd` (information) and, by the duplicates, the base rate's
+     shares.
+
+194. **The accounts' notes, left as the module has them** (its check, findings 9-11). A window that the data rule splits
+     into several runs is refused (reading 3), and the refusal comes while the plan of accounts is built, so one split
+     window stops every account and export, `5y` and `1y` included, until an entry defines an account over runs; whether
+     `DATA.md` splits an exam window is in its `data_runs.csv` (not repeated here). BTC's forward accounts are computed
+     without 2.3's kline check, which the exam's re-score applies ("not re-scored"). The note of a row not examinable on
+     `e1` says "whose start ... shares", which is wrong for "(data)", whose run lies inside `e1`. Where a required
+     window is waived, a champion has no `e1` account while `full`, `8y` and `new` still run over the same span. The
+     claim-market rows are not on the study page, which admits gold and BTC only; their tables are in `CLAIMS.md`. Can
+     move: whether any account runs if a window is split; BTC's forward accounts; row notes.
+
+195. **The claims' notes, left as the module has them** (its check, findings 8-13). On `e1` every part counts toward a
+     claim's word (reading 23); with unequal trade counts the x1.0 and x2.0 draws are not paired (reading 5); claim 32's
+     halves part is "cannot be tested" when one half's PF is 0 and the other's above 0, where the check read "does not
+     hold"; claim 19 (b) is one part of 5 of 5 where claim 18 reads the same phrase as one part per script (reading 9);
+     there is no `claims_info.csv` with the full blob ids, the versions and the inputs, nothing stops a later run with
+     other code from writing over the claims of record, and `--no-e1` leaves older `e1` files beside new `cw` files; the
+     extras' parts are not shown without the flagged-bar or hole trades, nor do their notes count such trades (reading
+     19). The pure helpers `claims_table` and `Evidence3` carry no guard of their own; only `claims` calls
+     `require_both_frozen` (the check's finding 16; it moves nothing after both freezes). Can move: claims 19 (b) and
+     32, claims 33 and 58 on `e1`, the intervals of claims 7 and 37, and the record of the claims run.
+
+196. **The secondary's notes, left as the module has them** (its check, findings 9-11). The two-trend-line words are per
+     token, with no pooled word for 1.3's question 2 (reading 12); "not a clean test" on silver marks only ST-family
+     champions (reading 31); a reader error of the cumulative count (`SecondaryError`) is not caught and stops
+     `multiple-testing` after the SPA with nothing written; `generalises` reads its flags with `bool`. Can move: the
+     two-trend-line words, the silver label, and whether `multiple-testing` writes its files.
+
+197. **The report's notes, left as the module has them** (its check, findings 9-11, and the claims' check, finding 6).
+     The null rate is printed for `e0` and `fwd` (as the exam's). Before both freezes the comparison's exam column shows
+     studies 1-3's exam verdicts (11 item 3 discloses them), and after them this study's void champion shows the page's
+     "fail". `against_bh` is the report's own computation, not a check of `exam.csv`'s `edge_over_bh`. A validly
+     abandoned round 2 would still be listed as not exported. `STUDY.md` (9.1) is neither written nor listed as pending.
+     The claims' tally per market counts information words (claim 62 on BTC) among gold's and BTC's graded words. Can
+     move: the tables' presentation; no word.
+
+198. **A moved data end in the accounts and the secondary** (the exam's fixer, its open item 6). The exam's reading 24
+     takes a re-score's moved `DATA_END` and `LAST_TICK` as FINALISTS.md's code; the accounts and the secondary run
+     their own code checks, so after the move their runs see the shim as other code and need `--allow-code-change`,
+     which they record. Can move: nothing; how those runs are recorded.
+
+199. **The builders' notes that are stale or settled.** The secondary's builder's note on US30m's expected bars of 3.7
+     was settled by entry 7, item 33 (`LATE_REFERENCE`). The exam's every-row files are named in the report's guard
+     (reading 15). The accounts' exam column maps the exam's "no required window remains" verdict to empty by the map's
+     default, with no key of its own, and the accounts' readings cite the exam's reading 10 for the void rule, which is
+     now its reading 11. The claims' builder's optional `code_facts()` for PPST, SMB and VST were not added, so
+     `CLAIMS.md`'s table of 8.4 gives their statements from the plan, marked as confirmed by the porting notes rather
+     than by a module check. Can move: nothing.
+
+**What the agents displayed, and the tests.**
+
+200. **What the module agents displayed, by kind (3.4; 11, item 9).** All of it before both freezes, from files that
+     `DATA.md` itself prints. The exam's builder displayed the header and first lines of `holes.csv` and of
+     `data_runs.csv`; its checker the header lines and the set of window names. The accounts' builder displayed rows of
+     `data_quarters.csv` and `data_runs.csv`, to see whether the data rule splits an exam window. Only the exam's
+     builder's report, and its checker's finding 14 quoting it, also say in which month the two holes it displayed lie
+     (a month before 2021, as `DATA.md` part 1 prints it); nothing else of it was copied into a file or a report, and
+     none of it is repeated here. The reports also name dates that the plan prints (data starts, window edges), and one
+     checker's estimate, from the plan's data start of a claim market, of how far its merge check reaches before `cw`.
+     Every test and probe ran on synthetic markets in temporary folders; the budget measurements read the comparison
+     page's committed contract files, and one secondary test reads the earlier studies' committed count files (counts
+     only). Can move: nothing.
+
+201. **The tests at the time of writing.** Synthetic only, one suite at a time (the integration's runs; logs in the
+     session's scratch folder, `study4/integrate/check/` and `study4/integrate/fixcheck/`): the driver's 41 passed, the
+     report's 42 and 1 expected failure (item 192), the secondary's 50, the accounts' 34, the exam's 24, the claims' 43,
+     the static scan's 168 and the study graphs' 29. The comparison page's files changed while the integration's last
+     run of its tests was under way, so its tests were run again for this entry on the files as they stand
+     (`compare_page.py` 67d44fe, its test 8a63993, `README.md` 8134742): 36 passed, the 2 that read the store
+     deselected. Can move: nothing.
+
+**What it changes.** Nothing in the plan: no rule, filter, window, threshold or row of section 6 changes. The readings
+say how the post-freeze modules carry out 3.5-3.7, 4.3, 4.7, 7.5-7.12, 8 and 9.1 where the plan is silent; the
+departures from its letter are the claims' readings 1, 6, 7 and 19 (items 59, 64, 65 and 77), the late logging of the
+secondary's readings 1-18 (item 190), the null rate printed for `e0` and `fwd` (items 193 and 197), and, if the
+secondary's wording is kept, C1's second word (item 192). The integration hands the commands over, registers the two
+sources on the page and amends the report. None of it is a profit, a loss, a trade list or a score, and no result that
+an item can move exists yet. Can move: as each item says.
+
+(Checked and corrected before the exam, 29 Nov 2026.)

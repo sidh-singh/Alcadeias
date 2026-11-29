@@ -22,16 +22,21 @@ temporary folders. Nothing here is a study 4 result and no market is loaded:
   (the guard's STUDY_DIR and ROUND2_DIR point at them, so ``both_frozen`` opens);
 * where the sibling modules import, their own pure functions (``pairs_of``, ``compare_pairs``, ``words_table``,
   ``claim_words``) write those files on the stub, so that the report reads their real output; every exam line's labels
-  are ``tradeiq3_exam.labels_of``'s (3.5's weaker merge check on e0 among them).
+  are ``tradeiq3_exam.labels_of``'s (3.5's weaker merge check on e0 among them); ``tradeiq3_secondary``'s own
+  ``multiple_testing`` and ``cumulative_count`` run on the stub with a seeded weekly file that the stub's dv Sharpe,
+  skewness and kurtosis are made from.
 
 What is checked: the counts; 7.12's pairing and words (the report's own, and its checks of comparisons.csv and
 comparisons_words.csv); 7.6's legs and words (the check of exam.csv's), the labels, notes, years and the demo sentence,
-and the check of e0's merge label; 7.7's buy-and-hold beside every verdict and the base rate, 7.8's null rate with the
-void champions left out; 8.1's claim words, their check and 4.3's sentence; 7.10's tables with their notes, their
-check and the placebo's; 7.9's tables; each family's best row (7.11); the comparison page's contract and table (x1.0
-account rows only); the banner of moved inputs (DATA.md's files aside); the guard (nothing sealed read or printed
-before both freezes, no date before 2021 in the tables then, any one sealed window of this study's export refused);
-the command line; the static scan of PREREG 3.3 on this module and this test.
+and the check of e0's merge label; 3.7's waived required windows (data_status.csv's required_waived) said beside the
+champions after both freezes only, and the check of the exam's verdicts against them; 7.7's buy-and-hold beside every
+verdict and the base rate, 7.8's null rate with the void champions left out; 8.1's claim words, their check and 4.3's
+sentence; 7.10's tables with their notes, their check and the placebo's; 7.9's tables and their checks (the report
+computes none of 7.9: it checks tradeiq3_secondary's two files against 7.9's settings and the study's own files);
+each family's best row (7.11); the comparison page's contract and table (x1.0 account rows only); the banner of moved
+inputs (DATA.md's files aside); the guard (nothing sealed read or printed before both freezes, no date before 2021 in
+the tables then, any one sealed window of this study's export refused, the exam's every-row results named by the
+exam's own file names and never read); the command line; the static scan of PREREG 3.3 on this module and this test.
 """
 
 from __future__ import annotations
@@ -83,6 +88,7 @@ QUALIFY = {
 G_PMAX, G_COMBO, G_PPST, G_ST, G_VST, G_PMAX1H, B_RMI, B_SMB = QUALIFY
 G_ST_LO = "XAUUSDm|4H|ST|ST|LO|F0|X0|S2"
 B_ST = "BTCUSDm|4H|ST|ST|LS|F0|X0|S2"
+PINE = "XAUUSDm|4H|ST|ST-PINE|LS|F0|X0|S2"            # a duplicate of G_ST (DEVIATIONS.md entry 5): counted once
 ROLES = [("finalist", G_PMAX), ("champion", G_COMBO), ("finalist", G_PPST), ("finalist", G_ST),
          ("vst-information-champion", G_VST), ("finalist", B_RMI), ("finalist", B_SMB)]
 # the exam's lines the test designs: (vid, window) -> (net, P/DD, R14 per year, trades, the word as the exam wrote it)
@@ -550,17 +556,79 @@ def write_secondary_open(f, grid: pd.DataFrame, e_columns: bool = False) -> None
     D.write_csv(pd.DataFrame([{"kind": "each script against Supertrend", "token": "RMI", "against": "ST",
                                "vid": "XAUUSDm|4H|RMI|RMI|LS|O50|X0|S2", "wanted": "XAUUSDm|4H|ST|ST|LS|O50|X0|S2"}]),
                 f.study / R.COMPARISONS_UNMATCHED)
-    D.write_csv(pd.DataFrame([{"symbol": GOLD, "test": "SPA and Reality Check", "universe": "every row run on the "
-                               "symbol", "benchmark": "flat", "role": "", "vid": "", "N": 589, "T_weeks": 306,
-                               "spa_p": 0.41, "rc_p": 0.52},
-                              {"symbol": GOLD, "test": "deflated Sharpe", "universe": "every row run on the symbol",
-                               "benchmark": "", "role": "the highest dv weekly Sharpe", "vid": G_PPST, "N": 589,
-                               "T_weeks": 306, "dsr": 0.61, "dsr_null": 0.97}]), f.study / R.MT_FILE)
-    D.write_csv(pd.DataFrame([{"study": "study 1", "symbol": GOLD, "count": 336, "unit": "rows",
-                               "source": "tradeiq_rsi/multiple_testing.csv", "how": "N", "status": "read"},
-                              {"study": "total (a lower bound)", "symbol": "both", "count": 6000,
-                               "unit": "rows, variants and designs", "source": "", "how": "both symbols",
-                               "status": "read", "best_vid": G_PPST, "dsr_null": 0.55}]), f.study / R.CUMULATIVE_FILE)
+    mt = mt_frame(f)
+    D.write_csv(mt, f.study / R.MT_FILE)
+    D.write_csv(cumulative_frame(f, mt), f.study / R.CUMULATIVE_FILE)
+
+
+MT_WEEKS = 306                             # the stub's number of dv weeks (multiple_testing.csv's T)
+
+
+def mt_frame(f) -> pd.DataFrame:
+    """multiple_testing.csv in tradeiq3_secondary's layout as its ``multiple-testing`` writes it on the stub: per symbol
+    the SPA and Reality Check of both universes against both benchmarks with 7.9's settings, and the deflated Sharpe of
+    the highest dv weekly Sharpe and of each finalist, their N, rows and duplicates counted here from the stub's
+    qualification.csv (a duplicate counted once; against Supertrend the rows that are their own matched row left out)
+    and results_run.csv's dv Sharpe, skewness and kurtosis; the p-values, E[max] and DSRs are made up (the report
+    checks no statistic, it computes none)."""
+    q = R.read_qualification(f.study)
+    res = D.read_results(f.study)
+    dv = res[res.window == "dv"].set_index("vid")
+    lines = []
+    for s in S.SYMBOLS:
+        g = q[q.symbol == s]
+        once = list(g.vid[g.mt_once])
+        sel = list(g.vid[g.mt_once & (g.status_7_2 == "selectable")])
+        base = {"symbol": s, "rows": len(g), "duplicates": len(g) - len(once), "T_weeks": MT_WEEKS, "B": 5000,
+                "block": 8.0, "seed": 20261128}
+        for universe, ids in zip(R.MT_UNIVERSES, (once, sel)):
+            for bench in R.MT_BENCHMARKS:
+                n = len(ids) if bench == R.MT_BENCHMARKS[0] else len([v for v in ids if C.matched_id(v) != v])
+                lines.append({**base, "test": R.MT_SPA, "universe": universe, "benchmark": bench, "role": "",
+                              "vid": "", "N": n, "spa_p": 0.41, "spa_best_vid": ids[0], "rc_p": 0.52,
+                              "rc_best_vid": ids[0], "n_in_bootstrap": n})
+        sr = dv.loc[once, "sr_w_raw"].to_numpy(np.float64)
+        fins = [v for r, v in ROLES if r == "finalist" and v in set(g.vid)]
+        picks = [(R.MT_BEST, once[int(np.argmax(sr))])] + [(f"would-be finalist {j}", v) for j, v in enumerate(fins, 1)]
+        for role, v in picks:
+            lines.append({**base, "test": R.MT_DSR, "universe": R.MT_UNIVERSES[0], "benchmark": "", "role": role,
+                          "vid": v, "N": len(once), "sr_w_raw": dv.at[v, "sr_w_raw"], "sharpe_w": dv.at[v, "sharpe_w"],
+                          "skew_w": dv.at[v, "skew_w"], "kurt_w": dv.at[v, "kurt_w"],
+                          "var_sr_trials": float(np.var(sr, ddof=1)), "var_sr_null": 1.0 / (MT_WEEKS - 1),
+                          "e_max_sr": 0.2, "e_max_sr_null": 0.15, "dsr": 0.61, "dsr_null": 0.97})
+    return pd.DataFrame(lines)
+
+
+def cumulative_frame(f, mt: pd.DataFrame) -> pd.DataFrame:
+    """cumulative_count.csv in tradeiq3_secondary's layout: two earlier studies' counts, one source whose files are
+    missing (round 2), this study's rows counted once (grid.csv's rows less qualification.csv's duplicates), the totals
+    (incomplete: a lower bound), the best row of multiple_testing.csv beside each, and 7.9's folders not counted."""
+    q = R.read_qualification(f.study)
+    rows = []
+    for study, unit, counts in (("study 1 (TradeIQ video 1, RSI)", "rows", {GOLD: 336, BTC: 414}),
+                                ("the ladder study", "designs", {GOLD: 1493, BTC: 1168}),
+                                ("round 2 (entry filters, round 2)", "variants", {})):
+        rows += [{"study": study, "symbol": s, "count": counts.get(s, np.nan), "unit": unit, "source": "its files",
+                  "how": "counted", "status": "read" if counts else "missing (FileNotFoundError)"} for s in S.SYMBOLS]
+    for s in S.SYMBOLS:
+        n, dup = int((f.grid.symbol == s).sum()), int((~q.mt_once[q.symbol == s]).sum())
+        rows.append({"study": R.CUM_THIS, "symbol": s, "count": n - dup, "unit": "rows counted once", "rows": n,
+                     "duplicates": dup, "source": "tradeiq_supertrend/grid.csv, qualification.csv", "how": "rows",
+                     "status": "read"})
+    tot = []
+    for s in S.SYMBOLS:
+        b = mt[(mt.symbol == s) & (mt.role == R.MT_BEST)].iloc[0]
+        tot.append({"study": R.CUM_TOTAL, "symbol": s,
+                    "count": int(np.nansum([r["count"] for r in rows if r["symbol"] == s])),
+                    "unit": "rows, variants and designs", "source": "", "how": "the counts above summed",
+                    "status": "incomplete", "best_vid": b.vid, "T_weeks": MT_WEEKS, "sr_w_raw": b.sr_w_raw,
+                    "e_max_sr_null": 0.3, "dsr_null": 0.55})
+    tot.append({"study": R.CUM_TOTAL, "symbol": R.CUM_BOTH, "count": sum(t["count"] for t in tot),
+                "unit": "rows, variants and designs", "source": "", "how": "both symbols", "status": "incomplete"})
+    nc = [{"study": f"backtest_results/{n}/", "symbol": R.CUM_BOTH, "count": np.nan, "unit": "", "source": f"{n}/",
+           "how": "not counted row by row (7.9): the total is a lower bound", "status": "absent"}
+          for n in R.NOT_COUNTED]
+    return pd.DataFrame(rows + tot + nc)
 
 
 # the page's other rows that the comparison of 7.11 leaves out: (cost, basis) -> the net they carry (never shown)
@@ -722,8 +790,9 @@ def test_the_caveats_are_the_plans_own_sentences_and_name_no_date_before_2021():
             piece = piece.strip(" .")
             assert piece and piece in flat, (sec, piece)
     for sentence in (R.EDGE_OVER_BH, R.NO_EDGE_OVER_BH, R.CLEAN_TEST_AGAINST,       # 7.7's and 7.6's words
-                     R.COST_CLAIMS_NOTE.strip(" .")):                               # 4.3's two sentences
+                     R.COST_CLAIMS_NOTE.strip(" ."), R.REMAIN_WORDS, R.MT_BEST):   # 4.3's two sentences; 3.7, 7.9
         assert sentence in flat, sentence
+    assert "A" + R.WAIVER_RULE[1:] in flat                              # 3.7's sentence, beside the champions
     # 9.1: "the caveats (power, 7.8; the soft leaks and unclean windows, 11)", and 3.2's pre-2021 windows
     assert {"7.8", "3.2", "11 item 1", "11 item 2", "11 item 3", "11 item 11", "11 item 12"} <= {s for s, _t in
                                                                                              R.CAVEATS}
@@ -750,10 +819,19 @@ def _sibling(name: str):
 def test_the_file_names_and_words_are_the_sibling_modules():
     ex = _sibling("tradeiq3_exam")
     assert (ex.FILES["exam"], ex.FILES["base"], ex.FILES["results"]) == (R.EXAM_CSV, R.BASE_RATE, R.EXAM_RESULTS)
+    assert (ex.FILES["bh"], ex.FILES["checks"]) == (R.EXAM_BH, R.EXAM_CHECKS)
+    # the exam's every-row results of one window (its window_file) on each exam and re-score window it writes
+    assert set(R.EXAM_WINDOWS) == set(ex.EXAM_WINDOWS[GOLD]) | set(ex.RESCORE_WINDOWS) >= set(ex.EXAM_WINDOWS[BTC])
+    assert {w: ex.window_file(w) for w in R.EXAM_WINDOWS} == R.EXAM_WINDOW_FILES
+    assert set(R.EVERY_ROW_FILES) <= set(R.SEALED_FILES) and not set(R.EVERY_ROW_FILES) & set(R.SEALED_READ)
+    assert {w: ex._rescore_files(w)["rows"] for w in ex.RESCORE_WINDOWS} == R.RESCORE_FILES
     assert (ex.PASSES, ex.BEATS, ex.MAKES, ex.FAILS) == R.EXAM_WORDS and ex.ROLE_MATCHED == R.ROLE_MATCHED
     assert (ex.NULL_WINDOW, ex.NULL_GOLD_BOTH, ex.EXAM_MIN_PDD) == (R.NULL_WINDOW, R.NULL_GOLD_BOTH, R.EXAM_MIN_PDD)
-    assert ex.VOID == R.VOID and set(ex.REQUIRED) == set(S.SYMBOLS)
+    assert ex.VOID == R.VOID and set(ex.REQUIRED) == set(S.SYMBOLS) and ex.REQUIRED == R.REQUIRED
     assert (ex.EXAM_PASS, ex.EXAM_REMAIN) == R.PASS_VERDICTS
+    assert (ex.EXAM_FAIL, ex.EXAM_NONE) == (R.EXAM_FAIL, R.EXAM_NONE) and R.EXAM_NONE not in R.PASS_VERDICTS
+    assert ex.exam_verdict(BTC, {"e1": "not examinable (data)"}) == R.EXAM_NONE                 # 3.7, as the check
+    assert ex.exam_verdict(GOLD, {"e1": "passes", "e2": "not examinable (data)"}) == R.EXAM_REMAIN  # reads them
     assert ex.WEAK_MERGE == R.EXAM_WEAK_MERGE                            # 3.5 Part 2: the exam's own e0 label
     assert set(ex.DATA_FILES) == set(DATA.FILES.values())                # the files a re-score leaves uncompared
     cl = _sibling("tradeiq3_claims")
@@ -772,6 +850,15 @@ def test_the_file_names_and_words_are_the_sibling_modules():
     assert set(sec.KINDS) == set(R.KIND_ORDER)                           # the kinds the tables order by 9.1's list
     assert sec.GENERALISE_MIN == R.TRANSFER_MIN                          # 7.10: 4 of the 6 markets (4 of 5)
     assert set(sec.FROZEN_INPUTS).isdisjoint(DATA.FILES.values())        # secondary compares no DATA.md file either
+    # 7.9: the words and settings of the secondary's two files, which the report reads and checks (it computes none)
+    assert (sec.MT_SPA, sec.MT_DSR, sec.MT_BEST, sec.MT_WINDOW) == (R.MT_SPA, R.MT_DSR, R.MT_BEST, R.MT_WINDOW)
+    assert (sec.CUM_THIS, sec.CUM_TOTAL, sec.CUM_BOTH, sec.NOT_COUNTED) == (R.CUM_THIS, R.CUM_TOTAL, R.CUM_BOTH,
+                                                                            R.NOT_COUNTED)
+    assert tuple(u for u, _sel in sec.UNIVERSES) == R.MT_UNIVERSES and tuple(sec.BENCHMARKS) == R.MT_BENCHMARKS
+    assert dict(R.MT_SETTINGS) == {"B": sec.SPA_RESAMPLES, "block": sec.SPA_BLOCK, "seed": sec.SPA_SEED}
+    assert set(R.MT_NEEDS) <= set(sec.MT_COLUMNS) and set(R.CUM_NEEDS) <= set(sec.CUM_COLUMNS)
+    assert not any(hasattr(R, n) for n in ("multiple_testing", "cumulative_count", "expected_max_sr", "dsr",
+                                           "spa_pvalues", "bootstrap_pvalues"))     # 7.9 is computed there only
     acc = _sibling("tradeiq3_accounts")
     assert acc.SID == R.SID and acc.ALL_WINDOWS == R.OPEN_PAGE_WINDOWS
 
@@ -845,10 +932,130 @@ def test_before_both_freezes_the_comparisons_and_multiple_testing_are_read_and_c
     assert "**3 check(s) differ:**" in md and "**DIFFERS**" in md
     assert "SPA and Reality Check" in md and "0.410" in md and "total (a lower bound)" in md
     assert "Rows of a comparison without a counterpart" in md
+    for start in MT_CHECKS:                                              # 7.9's files, as the secondary writes them
+        assert check_of(t, start)["result"], check_of(t, start)
+    assert "the report computes none of 7.9 and checks both files" in md
+
+
+MT_CHECKS = ("multiple_testing.csv holds 7.9's tests", "multiple_testing.csv's rows, duplicates and N",
+             "multiple_testing.csv's deflated Sharpe lines", "cumulative_count.csv's totals")
+
+
+def test_multiple_testing_and_the_cumulative_count_are_checked_and_never_computed(folders):
+    """7.9 is tradeiq3_secondary's alone: the report reads its two files and checks them against 7.9's settings and
+    the study's own files. Each check lists what this test breaks in them, and nothing else."""
+    write_secondary_open(folders, folders.grid)
+    mt = pd.read_csv(folders.study / R.MT_FILE, dtype=str, keep_default_na=False)
+    at = lambda s, role: mt.index[(mt.symbol == s) & (mt.role == role)][0]          # noqa: E731
+    spa = mt.index[(mt.symbol == GOLD) & (mt.test == R.MT_SPA)]
+    n_st = int(mt.at[spa[1], "N"])
+    mt.loc[spa[0], "B"] = "4000"                                         # not 7.9's 5,000 resamples
+    mt.loc[spa[1], "N"] = str(n_st + 1)                                  # a row too many against Supertrend
+    mt.loc[spa[1], "duplicates"] = "0"                                   # the six ST-PINE duplicates not counted
+    gold_best, btc_best = mt.at[at(GOLD, R.MT_BEST), "vid"], mt.at[at(BTC, R.MT_BEST), "vid"]
+    mt.loc[at(GOLD, R.MT_BEST), "var_sr_trials"] = "0.5"                 # not the rows counted once's variance
+    mt.loc[at(GOLD, "would-be finalist 1"), "sr_w_raw"] = "0.123"        # not results_run.csv's
+    mt.loc[at(BTC, R.MT_BEST), ["skew_w", "universe"]] = ["9.0", R.MT_UNIVERSES[1]]
+    mt.loc[at(BTC, "would-be finalist 2"), "var_sr_null"] = "0.5"        # not 1 / (T - 1)
+    b_spa = mt.loc[mt.index[(mt.symbol == BTC) & (mt.test == R.MT_SPA)][0]].to_dict()
+    extra = [{**b_spa, "test": "bootstrap"}, {**b_spa, "universe": "the eligible rows"}]      # neither 7.9's
+    mt.loc[mt.index[(mt.symbol == BTC) & (mt.test == R.MT_SPA)][0], "T_weeks"] = str(MT_WEEKS - 1)
+    mt = pd.concat([mt.drop([spa[3], at(GOLD, "would-be finalist 2")]), pd.DataFrame(extra)], ignore_index=True)
+    D.write_csv(mt, folders.study / R.MT_FILE)
+    cum = pd.read_csv(folders.study / R.CUMULATIVE_FILE, dtype=str, keep_default_na=False)
+    total = (cum.study == R.CUM_TOTAL) & (cum.symbol == GOLD)
+    cum.loc[total, "count"] = "1"                                        # not its counts summed (nor both's part)
+    cum.loc[(cum.study == R.CUM_TOTAL) & (cum.symbol == BTC), "status"] = "read"     # round 2's count is missing
+    cum.loc[(cum.study == R.CUM_THIS) & (cum.symbol == BTC), "count"] = "5"      # (so its total is not its sum)
+    cum.loc[total, "best_vid"] = PINE                                    # a duplicate: never the best row
+    cum = cum[cum.study != "backtest_results/sweeps/"]
+    D.write_csv(cum, folders.study / R.CUMULATIVE_FILE)
+    t = run_report(folders)
+    q = R.read_qualification(folders.study)
+    g = q[q.symbol == GOLD]
+    tests = check_of(t, MT_CHECKS[0])
+    assert not tests["result"] and tests["detail"].split("; ") == [
+        f"{GOLD}: 0 lines of the SPA over the selectable rows (information) against the matched Supertrend row "
+        "(information)", f"{GOLD}: B 4000, 5000, 7.9's 5000", f"{BTC}: a test 'bootstrap' that 7.9 does not name",
+        f"{BTC}: an SPA over the eligible rows against flat, which 7.9 does not name",
+        f"{BTC}: T_weeks {MT_WEEKS - 1}, {MT_WEEKS}: not one number of weeks",
+        f"{BTC}: a deflated Sharpe over another universe than every row run on the symbol (7.9: N is every row)"]
+    counts = check_of(t, MT_CHECKS[1])
+    what = f"{GOLD} SPA over every row run on the symbol against the matched Supertrend row (information)"
+    assert not counts["result"] and counts["detail"] == (
+        f"{what}: rows {len(g)}, duplicates 0; qualification.csv's {len(g)}, 6; {what}: N {n_st + 1}, {n_st} by "
+        "qualification.csv")
+    ds = check_of(t, MT_CHECKS[2])
+    assert not ds["result"] and ds["detail"].split("; ") == [
+        f"{GOLD}: the finalists' lines ['{G_PMAX}', '{G_ST}'], the would-be ['{G_PMAX}', '{G_PPST}', '{G_ST}']",
+        f"{GOLD} deflated Sharpe of {R.MT_BEST} ({gold_best}): var_sr_trials",
+        f"{GOLD} deflated Sharpe of would-be finalist 1 ({G_PMAX}): sr_w_raw",
+        f"{BTC} deflated Sharpe of {R.MT_BEST} ({btc_best}): skew_w",
+        f"{BTC} deflated Sharpe of would-be finalist 2 ({B_SMB}): var_sr_null"]
+    cu = check_of(t, MT_CHECKS[3])["detail"].split("; ")
+    n_btc = int((folders.grid.symbol == BTC).sum()) - int((~q.mt_once[q.symbol == BTC]).sum())   # its 6 ST-PINE
+    assert not check_of(t, MT_CHECKS[3])["result"] and len(cu) == 7, cu
+    assert cu[0] == "7.9's sweeps/ not listed as not counted"
+    assert cu[1].startswith(f"{GOLD}: the total 1, its counts summed ")
+    assert cu[2].startswith(f"{GOLD}: the total's best row {PINE} (T {MT_WEEKS}), multiple_testing.csv's ")
+    assert cu[3].startswith(f"{BTC}: the total ") and "its counts summed" in cu[3]
+    assert cu[4] == f"{BTC}: a count is missing and the total is marked read (7.9: a lower bound)"
+    assert cu[5] == f"{BTC}: this study's count [5.0], grid.csv's rows counted once {n_btc}"
+    assert cu[6].startswith("the total of both symbols ")
+    assert "**7 check(s) differ:**" in tables(folders)                  # 7.12's 3 (the stub's) and 7.9's 4
+
+
+def weekly_stub(f, weeks: int = 30) -> None:
+    """weekly_run.csv.gz (seeded dv weekly P/L at x1.0 for every gold and BTC row) and results_run.csv's dv sr_w_raw,
+    sharpe_w, skew_w and kurt_w made from it, as study 1's metrics compute them (ddof 1; Pearson's kurtosis)."""
+    q = R.read_qualification(f.study)
+    rng = np.random.default_rng(20261130)
+    start = S.s_of("2021-01-02")
+    days = [str(S.utc(start + 7 * 86400 * k)) for k in range(weeks)]
+    pnl = {v: np.round(rng.normal(0.3, 2.0, weeks), 6) for v in q.vid}
+    D.write_csv(pd.DataFrame([{"vid": v, "window": "dv", "week_start": w, "pnl": x, "pnl_x15": x - 0.1,
+                               "pnl_x2": x - 0.2} for v, xs in pnl.items() for w, x in zip(days, xs)]),
+                f.study / D.WEEKLY_FILE)
+    res = pd.read_csv(f.study / D.RESULTS_FILE, dtype=str, keep_default_na=False)
+    for i in res.index[(res.window == "dv") & res.vid.isin(set(pnl))]:
+        x = pnl[res.at[i, "vid"]]
+        sr = float(np.mean(x) / np.std(x, ddof=1))
+        s = pd.Series(x)
+        res.loc[i, ["sr_w_raw", "sharpe_w", "skew_w", "kurt_w"]] = [repr(sr), repr(sr * math.sqrt(52.0)),
+                                                                     repr(float(s.skew())), repr(float(s.kurt() + 3))]
+    res.to_csv(f.study / D.RESULTS_FILE, index=False)
+
+
+def test_the_checks_agree_with_the_secondary_modules_own_multiple_testing(folders, tmp_path):
+    """tradeiq3_secondary's own multiple_testing (7.9's 5,000 resamples) and cumulative_count on the stub: the report's
+    four checks agree with what it wrote; with other resamples (a test's 50) the settings check lists them, and only
+    it."""
+    sec = _sibling("tradeiq3_secondary")
+    weekly_stub(folders)
+    root = tmp_path / "results"
+    (root / "tradeiq_rsi").mkdir(parents=True)
+    pd.DataFrame({"symbol": [GOLD, BTC], "N": [336, 414]}).to_csv(root / "tradeiq_rsi" / "multiple_testing.csv",
+                                                                  index=False)
+    (root / "improve").mkdir()
+    for b_ in (sec.SPA_RESAMPLES, 50):
+        mt = sec.multiple_testing(folders.study, B_=b_, log=quiet)
+        D.write_csv(mt, folders.study / R.MT_FILE)
+        D.write_csv(sec.cumulative_count(folders.study, root, mt), folders.study / R.CUMULATIVE_FILE)
+        t = run_report(folders)
+        for start in MT_CHECKS[1:]:
+            assert check_of(t, start)["result"], check_of(t, start)
+        c = check_of(t, MT_CHECKS[0])
+        assert c["result"] == (b_ == 5000), c
+        if b_ != 5000:
+            assert c["detail"] == f"{GOLD}: B 50, 7.9's 5000; {BTC}: B 50, 7.9's 5000"
+    md = tables(folders)
+    assert R.MT_BEST in md and "the selectable rows (information)" in md and R.CUM_TOTAL in md
 
 
 def test_before_both_freezes_a_sealed_file_refuses_the_report(folders):
-    for name in ("exam.csv", "base_rate.csv", "claims_words.csv", "transfer.csv", "placebo.csv", "rescore_fwd-1.csv"):
+    for name in ("exam.csv", "base_rate.csv", "claims_words.csv", "transfer.csv", "placebo.csv", "rescore_fwd-1.csv",
+                 "results_exam.csv", "results_e1.csv", "results_e2.csv", "results_e0.csv", "results_fwd.csv",
+                 "results_fwd-1.csv", "results_fwd-2.csv"):                # the exam's every-row results too
         (folders.study / name).write_text("vid,window\n", encoding="utf-8")
         with pytest.raises(S.SealedError, match="sealed"):
             run_report(folders)
@@ -875,6 +1082,21 @@ def test_before_both_freezes_this_studys_export_with_any_sealed_window_refuses_t
     write_compare(folders.compare, sealed=True, sid_windows=("5y", "1y"))
     t = run_report(folders)
     assert set(t["compare"].window) == {"5y", "1y"} and R.SID in set(t["compare"].source)
+
+
+def test_after_both_freezes_the_exams_every_row_results_are_not_read(folders):
+    """results_exam.csv and results_<w>.csv (tradeiq3_exam's every-row results, its window_file) are files of the
+    sealed windows: named by the guard, and not read after both freezes either (the tables print exam.csv's champion
+    lines and base_rate.csv's shares). Files that could not be parsed change nothing."""
+    write_sealed(folders)
+    before = run_report(folders)
+    for name in R.EVERY_ROW_FILES:
+        (folders.study / name).write_bytes(b'"\x00 not a csv,\n"unclosed')
+    inp = R.read_inputs(folders.study, modules={})
+    assert inp.sealed_open and not set(inp.files) & set(R.EVERY_ROW_FILES)
+    assert R.DATA_STATUS in inp.files and R.EXAM_CSV in inp.files
+    after = run_report(folders)
+    assert after["checks"].equals(before["checks"]) and after["exam"].equals(before["exam"])
 
 
 def test_a_frozen_study_without_round_2s_freeze_stays_sealed(folders):
@@ -957,6 +1179,108 @@ def test_an_e0_word_without_the_weaker_merge_check_is_listed(folders):
     c = check_of(t, "every examinable e0 line's labels")
     assert not c["result"] and c["detail"] == f"{G_PPST} (exam.csv)"
     assert "**7 check(s) differ:**" in tables(folders)
+
+
+WAIVED_LEAD = ("**The data rule's waived windows (3.7: a required window that is not examinable (data) cannot be "
+               "passed):**")
+
+
+def write_waived(f, windows) -> None:
+    """DATA.md part 2's data_rows.csv and data_status.csv as tradeiq3_data writes them when the data rule leaves
+    ``windows`` ({symbol: windows}) not examinable (data) (window_data_fail True; its row_status then lists them in
+    required_waived on every row of the symbol, reading 15), from the stub's own rows."""
+    rows = data_rows(f.grid)
+    hit = np.array([w in windows.get(s, ()) for s, w in zip(rows.symbol, rows.window)], bool)
+    rows["window_data_fail"] = [str(x) for x in hit]
+    rows.loc[hit, ["examinable", "reason", "word"]] = ["False", "data", "not examinable (data)"]
+    rows.to_csv(f.study / DATA.FILES["rows"], index=False)
+    DATA.row_status(rows).astype(object).where(lambda x: pd.notna(x), "").astype(str).to_csv(
+        f.study / DATA.FILES["status"], index=False)
+
+
+def set_verdicts(f, verdicts) -> None:
+    ex = pd.read_csv(f.study / R.EXAM_CSV, dtype=str, keep_default_na=False)
+    for vid, v in verdicts.items():
+        ex.loc[ex.vid == vid, "verdict"] = v
+    D.write_csv(ex, f.study / R.EXAM_CSV)
+
+
+def test_after_both_freezes_no_waived_window_is_said_so_and_the_verdicts_agree(folders):
+    """3.7 on the stub: the data rule keeps every required window (data_status.csv's required_waived is empty), the
+    tables say so, and the exam's verdicts (passes and fails) agree."""
+    write_sealed(folders)
+    t = run_report(folders)
+    md = tables(folders)
+    assert f"{WAIVED_LEAD} none. The data rule keeps every required window (Gold (XAUUSDm) e1 and e2; BTC (BTCUSDm) " \
+           "e1; `data_status.csv`'s required_waived is empty), so no champion is held to \"pass the windows that " \
+           "remain\"." in md
+    assert check_of(t, "exam.csv's verdicts are 3.7's")["result"]
+
+
+def test_after_both_freezes_the_waived_windows_are_said_and_the_exams_verdicts_held_to_them(folders):
+    """3.7: "A required window that is not examinable (data) cannot be passed: the champions of that symbol can at most
+    'pass the windows that remain', and RESULTS.md says so". Gold's e2 waived: its champions can at most pass the
+    windows that remain; BTC's e1, its only required window: none remains (tradeiq3_exam.exam_verdict's
+    'no required window remains (not examinable (data))'). The check lists a verdict the waiver does not allow."""
+    write_sealed(folders)
+    write_waived(folders, {GOLD: ("e2",), BTC: ("e1",)})
+    t = run_report(folders)
+    md = tables(folders)
+    gold = f"{R.NAME[GOLD]}: e2, so the champions of {R.NAME[GOLD]} can at most \"pass the windows that remain\""
+    btc = (f"{R.NAME[BTC]}: e1, every window it must pass, so none remains to be passed and its champions' verdict is "
+           f"at most \"{R.EXAM_NONE}\", which is no pass")
+    assert f"{WAIVED_LEAD} {gold}; {btc} (`data_status.csv`'s required_waived)." in md
+    c = check_of(t, "exam.csv's verdicts are 3.7's")
+    assert not c["result"] and c["detail"] == "; ".join([
+        f"{G_PMAX}: 'passes the exam', with {GOLD}'s waived required windows e2 (3.7)",
+        f"{G_PPST}: 'passes the exam', with {GOLD}'s waived required windows e2 (3.7)",
+        f"{B_RMI}: 'passes the exam', with {BTC}'s waived required windows e1 (3.7)"])   # B_SMB is void: aside
+    set_verdicts(folders, {G_PMAX: R.EXAM_REMAIN, G_PPST: R.EXAM_REMAIN, B_RMI: R.EXAM_NONE})
+    t = run_report(folders)
+    assert check_of(t, "exam.csv's verdicts are 3.7's")["result"]
+    verdict = {(r.vid, r.window): r.verdict for r in t["exam"].itertuples(index=False)}
+    assert verdict[(G_PMAX, "e1")] == R.EXAM_REMAIN and verdict[(B_RMI, "e1")] == R.EXAM_NONE
+    assert verdict[(G_PPST, "e1")] == f"{R.EXAM_REMAIN}; the only clean test went against it (fwd-1)"    # a pass
+    set_verdicts(folders, {G_ST: R.EXAM_PASS, B_RMI: R.EXAM_REMAIN})
+    c = check_of(run_report(folders), "exam.csv's verdicts are 3.7's")
+    assert c["detail"] == (f"{G_ST}: 'passes the exam', with {GOLD}'s waived required windows e2 (3.7); {B_RMI}: "
+                           f"'passes the windows that remain', with {BTC}'s waived required windows e1 (3.7)")
+    write_waived(folders, {})                                             # nothing waived: no data-rule verdict
+    c = check_of(run_report(folders), "exam.csv's verdicts are 3.7's")
+    assert c["detail"].split("; ")[:2] == [
+        f"{G_PMAX}: 'passes the windows that remain', with {GOLD}'s waived required windows none (3.7)",
+        f"{G_PPST}: 'passes the windows that remain', with {GOLD}'s waived required windows none (3.7)"]
+
+
+def test_a_required_waived_column_that_is_not_one_per_symbol_is_listed(folders):
+    """tradeiq3_data's reading 15 waives a window for every row of the symbol, and only a window the symbol must pass
+    (7.6): a data_status.csv that differs between a symbol's rows, or names another window, is listed."""
+    write_sealed(folders)
+    write_waived(folders, {GOLD: ("e2",)})
+    p = folders.study / DATA.FILES["status"]
+    st = pd.read_csv(p, dtype=str, keep_default_na=False)
+    st.loc[st.index[st.symbol == GOLD][0], "required_waived"] = ""
+    st.loc[st.index[st.symbol == BTC][0], "required_waived"] = "e2"
+    st.to_csv(p, index=False)
+    c = check_of(run_report(folders), "exam.csv's verdicts are 3.7's")
+    assert not c["result"] and c["detail"].split("; ")[:3] == [
+        f"{GOLD}: data_status.csv's required_waived differs between its rows (reading 15: a window is waived for every "
+        "row of the symbol)",
+        f"{BTC}: data_status.csv's required_waived differs between its rows (reading 15: a window is waived for every "
+        "row of the symbol)",
+        f"{BTC}: e2 waived, which {BTC} need not pass (7.6: e1)"]
+
+
+def test_before_both_freezes_no_waived_window_is_named(folders):
+    """3.4: before both freezes only DATA.md prints the data rule's decisions on the exam windows; the report says
+    where the waived windows are, names none and reads no data_status.csv."""
+    write_waived(folders, {GOLD: ("e2",)})
+    t = run_report(folders)
+    md = tables(folders)
+    assert f"{WAIVED_LEAD} DATA.md part 2 names them (`data_status.csv`'s required_waived); these tables name them " \
+           "after both freezes (3.4: before them only DATA.md prints the data rule's decisions)." in md
+    assert "can at most" not in md and "every window it must pass" not in md and not len(t["checks"])
+    assert R.DATA_STATUS not in R.read_inputs(folders.study, modules={}).files
 
 
 def test_after_both_freezes_the_base_rate_and_the_null_rate(folders):
