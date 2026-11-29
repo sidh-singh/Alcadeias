@@ -865,9 +865,9 @@ def test_the_file_names_and_words_are_the_sibling_modules():
 
 def test_c1s_words_are_the_plans_in_both_modules():
     """7.12 renames only C1's first word ("For C1, 'helps' reads 'the EMA does better than the SMA'"), so its second is
-    'does not help', as the report holds it. tradeiq3_secondary still writes its own reading ('the EMA does not do
-    better than the SMA'): until that is settled before run (its C1_WORDS changed to the plan's, or the owner's choice
-    logged in DEVIATIONS.md and the report's C1_WORDS set to it), this pin is an expected failure, shown as such."""
+    'does not help', as the report holds it. tradeiq3_secondary wrote its own reading ('the EMA does not do better
+    than the SMA') until DEVIATIONS.md entry 13 set its C1_WORDS to the plan's; were they to part again, this pin is an
+    expected failure, shown as such."""
     sec = _sibling("tradeiq3_secondary")
     assert R.C1_WORDS == ("the EMA does better than the SMA", "does not help", "mixed")
     if tuple(sec.C1_WORDS) != R.C1_WORDS:

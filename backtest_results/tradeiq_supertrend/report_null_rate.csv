@@ -1,0 +1,9 @@
+symbol,window,champions,passes,null_rate,expected_with_no_edge,thin_passes,void_left_out,qualifiers_pass_share,non_qualifiers_pass_share
+XAUUSDm,e1,5,0,0.25,1.25,0.0,0,0.0,0.2205240174672489
+XAUUSDm,e2,5,4,0.25,1.25,1.0,0,0.75,0.18340611353711792
+XAUUSDm,e0,1,0,0.25,0.25,0.0,0,0.0,0.18983050847457628
+XAUUSDm,fwd,5,1,0.25,1.25,0.0,0,0.125,0.08296943231441048
+XAUUSDm,e1 and e2,5,0,0.05,0.25,,0,0.0,0.017467248908296942
+BTCUSDm,e1,2,0,0.25,0.5,0.0,0,0.0,0.4673913043478261
+BTCUSDm,e0,2,1,0.25,0.5,0.0,0,0.5,0.1384180790960452
+BTCUSDm,fwd,2,0,0.25,0.5,0.0,0,0.0,0.0782608695652174

@@ -842,7 +842,7 @@ def test_the_words_of_7_12():
     assert word([(T, N, T, N), (T, N, T, N), (F, T, F, T)]) == "helps"          # P/DD: 1 of 1 counted
     assert word([(F, N, F, N)]) == "does not help"                              # no countable P/DD: at most half
     assert word([(T, T, T, T), (T, T, T, T)], SEC.KIND_EMA) == "the EMA does better than the SMA"
-    assert word([(F, F, F, F)], SEC.KIND_EMA) == "the EMA does not do better than the SMA"
+    assert word([(F, F, F, F)], SEC.KIND_EMA) == "does not help"                 # 7.12 renames "helps" only
     t = SEC.words_table(_cmp_frame([(T, T, T, T), (T, N, F, T), (F, F, F, F)]))
     s = t[t.level == "symbol"].iloc[0]
     assert (s.d_pairs, s.d_wins_net, s.d_pairs_pdd, s.d_wins_pdd) == (3, 2, 2, 1)

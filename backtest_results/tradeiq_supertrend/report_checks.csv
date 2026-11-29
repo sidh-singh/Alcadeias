@@ -1,0 +1,10 @@
+check,result,detail
+comparisons_words.csv's words are 7.12's rule on their own d and v counts,True,
+comparisons.csv's pairs are the report's own pairing of 7.12 (pair_rows),True,
+"the d and v wins of comparisons.csv are the report's own, pair by pair (x1.0)",True,
+"the exam's words are 7.6's rule on the lines' own numbers (exam.csv, rescore_<w>.csv)",True,
+every examinable e0 line's labels hold 3.5's 'the weaker merge check (7 days)' (exam.csv),True,
+exam.csv's verdicts are 3.7's for the required windows data_status.csv waives (required_waived),True,
+"claims_words.csv's words are 8.1's rule on the parts (claims.csv, claims_e1.csv)",True,
+transfer_verdicts.csv's 'generalises' is 7.10's rule on transfer.csv,True,
+placebo.csv's real R14 totals are run's (dv) and the exam's (its windows): matches_run and matches_exam,True,

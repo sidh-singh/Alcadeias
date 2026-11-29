@@ -3311,3 +3311,33 @@ between them; pass or fail printed) reproduced it and showed the fix.
   files that record this module's blob differ. So the champions' pass is the same with and without the fix, as expected.
 - **What it can move.** Nothing: no exam result had been read when this entry was written; the exam runs again from the
   start.
+
+## 13. C1's second word set to the plan's, after `compare` had run (29 Nov 2026, about 19:30 IST)
+
+Entry 10, item 192 left one choice open: `tradeiq3_secondary` wrote C1's second word as "the EMA does not do better
+than the SMA", while 7.12 renames only the first ("For C1, 'helps' reads 'the EMA does better than the SMA'"), and the
+report holds the other two to "does not help" and "mixed". The choice was to be made before `compare` wrote its words.
+It was not: `compare` ran at 19:23 IST with the secondary's wording, and `report` (19:24) listed every C1 line that used
+it as a difference ("1 check(s) differ" at the top of `RESULTS_TABLES.md`). Those words were read, including gold's
+E200 against F1.
+
+- **The choice.** The plan's text as written: `tradeiq3_secondary.C1_WORDS` is now ("the EMA does better than the SMA",
+  "does not help", "mixed"), the same as `tradeiq3_report.C1_WORDS`. The secondary's note that named the old word now
+  points here. Its test (`test_tradeiq3_secondary.py`) asserts the new word; the report's pin
+  (`test_c1s_words_are_the_plans_in_both_modules`) is no longer an expected failure.
+- **What runs again.** `compare` and `report`. The files they replace (sha256, first 12): SECONDARY.md (a0b4c2a4d62c),
+  comparisons.csv (833e03d17cc7), comparisons_unmatched.csv (ffc74672d25b), comparisons_words.csv (92defb7aed1a),
+  secondary_info.csv (4b1013d5fc5d), with `RESULTS_TABLES.md` and `report_*.csv`. The old files are kept outside the
+  repo for the diff below.
+- **What it can move.** Only the wording of C1's lines: the 24 lines of `comparisons_words.csv` that read "the EMA does
+  not do better than the SMA" should read "does not help", and the report's banner should drop that difference. No
+  pair, win or count changes, and no word of another kind. No exam result or selection reads these words (7.12: "No
+  comparison feeds a selection"). `C1_WORDS` is used only by `words_table`, which only `compare` calls. So `transfer`
+  and `placebo`, which ran from the old blob of this module, are unchanged; their info files record the old blob.
+- **The check after the rerun.** `comparisons.csv` and `comparisons_unmatched.csv` should be unchanged byte for byte.
+  `comparisons_words.csv` should differ only in those 24 words, and `report_checks.csv` should show no difference. Any
+  other change is listed here before the write-up.
+- **The rerun (19:28 IST)** came out as predicted. `comparisons.csv` and `comparisons_unmatched.csv` are unchanged byte
+  for byte. `comparisons_words.csv` differs in 24 lines, all in the words column, each from "the EMA does not do better
+  than the SMA" to "does not help". `secondary_info.csv` and `SECONDARY.md` differ only in the time written and those
+  words. `report` gives 9 checks, 0 differ.

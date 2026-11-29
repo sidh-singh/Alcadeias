@@ -1,0 +1,557 @@
+claim,symbol,window,trades_set,word,testable,parts,information,detail
+1,XAUUSDm,cw,all trades,holds,1,1,False,
+1,BTCUSDm,cw,all trades,holds or is consistent (within noise),1,1,False,
+2,XAUUSDm,cw,all trades,holds,1,1,False,
+2,BTCUSDm,cw,all trades,holds,1,1,False,
+3,XAUUSDm,cw,all trades,holds,2,2,False,
+3,BTCUSDm,cw,all trades,holds or is consistent (within noise),2,2,False,
+4,XAUUSDm,cw,all trades,holds,1,1,False,
+4,BTCUSDm,cw,all trades,holds,1,1,False,
+5,XAUUSDm,cw,all trades,holds,1,1,False,
+5,BTCUSDm,cw,all trades,holds,1,1,False,
+6,XAUUSDm,cw,all trades,holds,1,1,False,
+6,BTCUSDm,cw,all trades,holds,1,1,False,
+7,XAUUSDm,cw,all trades,holds or is consistent (within noise),2,2,False,
+7,BTCUSDm,cw,all trades,holds or is consistent (within noise),2,2,False,
+8,XAUUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: the share of total R in the five best trades. Does not hold: R without the five best trades > 0
+8,BTCUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: the share of total R in the five best trades. Does not hold: R without the five best trades > 0
+9,XAUUSDm,cw,all trades,holds,3,3,False,
+9,BTCUSDm,cw,all trades,holds or is consistent (within noise),3,3,False,
+10,XAUUSDm,cw,all trades,holds,9,9,False,
+10,BTCUSDm,cw,all trades,holds in part,9,9,False,"holds or consistent: trades(K) / trades(V) in [0.375, 0.625]; PF(K) > PF(V); PF(K); R per trade(K) / R per trade(V); R per trade(K) > R per trade(V); PF(K(ST)) < PF(V(PMAX)); PF(K(ST)) < PF(V(SMB)); PF(K(ST)) < PF(V(VST)). Does not hold: PF(K(ST)) <= the median PF of V(PPST), V(RMI) and V(PS)"
+11,XAUUSDm,cw,all trades,does not hold,1,1,False,
+11,BTCUSDm,cw,all trades,does not hold,1,1,False,
+12,XAUUSDm,cw,all trades,does not hold,1,1,False,
+12,BTCUSDm,cw,all trades,holds in part,2,2,False,"holds or consistent: (c) BTC, June 2022. Does not hold: (a) BTC, January 2023"
+12,USDJPYm,cw,all trades,does not hold,1,1,True,
+13,XAUUSDm,cw,all trades,holds or is consistent (within noise),13,13,False,
+13,BTCUSDm,cw,all trades,holds in part,13,13,False,holds or consistent: R per trade(PPST) > R per trade(ST); R per trade(PPST) / R per trade(ST); R per trade(RMI) > R per trade(ST); R per trade(RMI) / R per trade(ST); R per trade(PS) / R per trade(ST); R per trade(PMAX) > R per trade(ST); R per trade(PMAX) / R per trade(ST); R per trade(SMB) > R per trade(ST); R per trade(SMB) / R per trade(ST); R per trade(VST) > R per trade(ST); R per trade(VST) / R per trade(ST); the order. Does not hold: R per trade(PS) > R per trade(ST)
+14,XAUUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: the median ratio of R per year at x1.0. Does not hold: the median ratio of R per year at x2.0 > 2
+14,BTCUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: the median ratio of R per year at x1.0. Does not hold: the median ratio of R per year at x2.0 > 2
+15,XAUUSDm,cw,all trades,holds,2,2,False,
+15,BTCUSDm,cw,all trades,holds,2,2,False,
+16,XAUUSDm,cw,all trades,holds in part,3,3,False,"holds or consistent: R at x2.0 > 0, all six. Does not hold: R > 0 in cw-a and in cw-b, all six; R without the five best > 0, all six"
+16,BTCUSDm,cw,all trades,does not hold,3,3,False,
+16,XAUUSDm+BTCUSDm,cw,all trades,holds in part,2,2,True,"holds or consistent: pooled over gold and BTC: at least 37 trades, all six. Does not hold: pooled over gold and BTC: R > 0 on both markets, all six"
+17,XAUUSDm,cw,all trades,does not hold,1,1,False,
+17,BTCUSDm,cw,all trades,does not hold,1,1,False,
+18,EURUSDm+GBPUSDm+USDJPYm,cw,all trades,holds in part,6,6,True,holds or consistent: FX pooled: PPST about nothing; FX pooled: PS about nothing; FX pooled: PMAX about nothing; FX pooled: SMB about nothing; FX pooled: VST's PF. Does not hold: FX pooled: RMI about nothing
+18,USTECm,cw,all trades,holds in part,5,6,True,holds or consistent: USTECm: RMI's PF < 1; USTECm: PMAX's PF < 1; USTECm: SMB's PF < 1. Does not hold: USTECm: PPST's PF < 1; USTECm: VST's PF < 1
+19,XAUUSDm,cw,all trades,holds in part,2,2,False,"holds or consistent: R(longs) > R(shorts), all six. Does not hold: the five other than VST: shorts about break-even or worse"
+19,BTCUSDm,cw,all trades,holds in part,2,2,False,"holds or consistent: R(longs) > R(shorts), all six. Does not hold: the five other than VST: shorts about break-even or worse"
+20,XAUUSDm,cw,all trades,does not hold,1,1,False,
+20,BTCUSDm,cw,all trades,holds,1,1,False,
+21,XAUUSDm,cw,all trades,holds,1,1,False,
+21,BTCUSDm,cw,all trades,holds,1,1,False,
+22,XAUUSDm,cw,all trades,holds,2,2,False,
+22,BTCUSDm,cw,all trades,holds in part,2,2,False,"holds or consistent: the median of the six win rates. Does not hold: the longest losing streak >= 10, all six"
+23,XAUUSDm,cw,all trades,holds or is consistent (within noise),7,7,False,
+23,BTCUSDm,cw,all trades,holds or is consistent (within noise),7,7,False,
+24,USTECm,cw,all trades,does not hold,1,1,True,
+24,EURUSDm,cw,all trades,holds,1,1,True,
+24,GBPUSDm,cw,all trades,holds,1,1,True,
+25,XAUUSDm,cw,all trades,holds or is consistent (within noise),2,3,False,
+25,BTCUSDm,cw,all trades,holds,2,3,False,
+26,XAUUSDm,cw,all trades,does not hold,1,1,False,
+26,BTCUSDm,cw,all trades,does not hold,1,1,False,
+27,XAUUSDm,cw,all trades,holds,1,1,False,
+27,BTCUSDm,cw,all trades,holds,1,1,False,
+28,XAUUSDm,cw,all trades,holds in part,6,6,False,"holds or consistent: trades per market-year; win rate; PF; R per year; R per year at x2.0. Does not hold: trades per month in [2, 3]"
+28,BTCUSDm,cw,all trades,holds or is consistent (within noise),6,6,False,
+29,XAUUSDm,cw,all trades,holds in part,3,3,False,holds or consistent: PF(cw-a); PF(cw-b) > 1. Does not hold: PF(cw-b) < PF(cw)
+29,BTCUSDm,cw,all trades,holds,3,3,False,
+30,XAUUSDm,cw,all trades,holds,1,1,False,
+30,USTECm,cw,all trades,holds,1,1,True,
+31,XAUUSDm,cw,all trades,does not hold,2,2,False,
+31,BTCUSDm,cw,all trades,holds,2,2,False,
+32,XAUUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: PF. Does not hold: the halves about the same
+32,BTCUSDm,cw,all trades,holds,2,2,False,
+33,XAUUSDm,cw,all trades,does not hold,1,3,False,
+33,BTCUSDm,cw,all trades,does not hold,1,3,False,
+34,XAUUSDm,cw,all trades,holds,2,2,False,
+34,BTCUSDm,cw,all trades,holds,2,2,False,
+35,,cw,all trades,cannot be tested here,0,1,True,
+36,XAUUSDm,cw,all trades,holds in part,6,6,False,holds or consistent: R per year; win rate; PF; R per year at x2.0. Does not hold: the highest R per year of the six; trades per market-year
+36,BTCUSDm,cw,all trades,holds in part,6,6,False,holds or consistent: R per year; PF; R per year at x2.0. Does not hold: the highest R per year of the six; trades per market-year; win rate
+37,XAUUSDm,cw,all trades,holds or is consistent (within noise),2,2,False,
+37,BTCUSDm,cw,all trades,cannot be tested here,0,2,False,
+38,XAUUSDm,cw,all trades,does not hold,2,2,False,
+38,BTCUSDm,cw,all trades,does not hold,1,2,False,
+39,XAUUSDm,cw,all trades,holds,1,2,False,
+39,BTCUSDm,cw,all trades,information (no verdict),0,1,True,
+39,USTECm,cw,all trades,cannot be tested here,0,2,True,
+40,XAUUSDm,cw,all trades,holds in part,2,3,False,holds or consistent: R(longs) >= 0.75 x total R. Does not hold: shorts about break-even
+40,BTCUSDm,cw,all trades,cannot be tested here,0,3,False,
+41,XAUUSDm,cw,all trades,holds,2,3,False,
+41,BTCUSDm,cw,all trades,holds or is consistent (within noise),2,3,False,
+42,XAUUSDm,cw,all trades,does not hold,1,1,False,
+43,XAUUSDm,cw,all trades,holds or is consistent (within noise),8,8,False,
+43,BTCUSDm,cw,all trades,holds or is consistent (within noise),8,8,False,
+44,XAUUSDm,cw,all trades,holds,1,1,False,
+44,BTCUSDm,cw,all trades,holds,1,1,False,
+45,XAUUSDm,cw,all trades,holds in part,5,5,False,holds or consistent: R(shorts) < 0; PF(cw-a); PF(cw-b); PF(cw-a) > PF(cw-b). Does not hold: R of 2025 < 0
+45,BTCUSDm,cw,all trades,holds in part,5,5,False,holds or consistent: PF(cw-a); PF(cw-b); R of 2025 < 0. Does not hold: R(shorts) < 0; PF(cw-a) > PF(cw-b)
+46,XAUUSDm,cw,all trades,holds,2,2,False,
+46,BTCUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: PF(LO) > PF(LS). Does not hold: R per year(LO) > R per year(LS)
+47,XAUUSDm,cw,all trades,holds or is consistent (within noise),3,3,False,
+47,BTCUSDm,cw,all trades,holds in part,3,3,False,"holds or consistent: PF(K7); PF(K7, cw-b). Does not hold: the newer half improves the most"
+48,XAUUSDm,cw,all trades,holds,1,1,False,
+48,BTCUSDm,cw,all trades,holds,1,1,False,
+49,USDJPYm,cw,all trades,holds,1,1,True,
+50,XAUUSDm,cw,all trades,holds or is consistent (within noise),7,7,False,
+50,BTCUSDm,cw,all trades,holds in part,7,7,False,holds or consistent: trades / ST's trades; PF; R per year; R per year at x2.0. Does not hold: trades per market-year; trades per month; trades / ST's trades < 1/3
+51,XAUUSDm,cw,all trades,holds,2,2,False,
+51,BTCUSDm,cw,all trades,holds,2,2,False,
+52,XAUUSDm,cw,all trades,holds,1,1,False,
+52,GBPUSDm,cw,all trades,holds,1,1,True,
+52,USTECm,cw,all trades,cannot be tested here,0,1,True,
+53,XAUUSDm,cw,all trades,information (no verdict),0,1,True,
+53,BTCUSDm,cw,all trades,information (no verdict),0,1,True,
+54,XAUUSDm,cw,all trades,holds or is consistent (within noise),2,2,False,
+54,BTCUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: PF(K). Does not hold: PF(K) > PF(V)
+55,XAUUSDm,cw,all trades,holds,2,2,False,
+55,BTCUSDm,cw,all trades,holds,2,2,False,
+56,XAUUSDm,cw,all trades,holds,2,2,False,
+56,BTCUSDm,cw,all trades,holds,2,2,False,
+57,BTCUSDm,cw,all trades,does not hold,1,1,False,
+58,BTCUSDm,cw,all trades,holds,3,6,False,
+59,XAUUSDm,cw,all trades,holds,5,6,False,
+59,BTCUSDm,cw,all trades,holds,5,6,False,
+60,XAUUSDm,cw,all trades,does not hold,1,1,False,
+60,BTCUSDm,cw,all trades,holds,1,1,False,
+61,XAUUSDm,cw,all trades,holds in part,3,3,False,holds or consistent: the best trade's share of total R; R per trade without the best trade / ST's R per trade. Does not hold: R per trade without the best trade > ST's R per trade
+61,BTCUSDm,cw,all trades,holds in part,3,3,False,holds or consistent: the best trade's share of total R; R per trade without the best trade / ST's R per trade. Does not hold: R per trade without the best trade > ST's R per trade
+62,XAUUSDm,cw,all trades,holds in part,3,3,False,holds or consistent: the longest losing streak; the streak's span in years. Does not hold: R of 2024 flat
+62,BTCUSDm,cw,all trades,holds in part,3,3,True,holds or consistent: the longest losing streak. Does not hold: the streak's span in years; R of 2024 flat
+63,XAUUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: PF(K). Does not hold: PF(K) > PF(V)
+63,BTCUSDm,cw,all trades,holds,2,2,False,
+64,USDJPYm,cw,all trades,holds,1,1,True,
+64,EURUSDm,cw,all trades,holds,1,1,True,
+64,EURUSDm+GBPUSDm+USDJPYm,cw,all trades,holds,1,1,True,
+65,,cw,all trades,cannot be tested here,0,1,True,
+66,XAUUSDm,cw,all trades,holds in part,2,2,False,holds or consistent: (b) another family is better. Does not hold: (a) adds nothing
+66,BTCUSDm,cw,all trades,does not hold,2,2,False,
+67,XAUUSDm,cw,all trades,holds,1,1,False,
+67,BTCUSDm,cw,all trades,holds,1,1,False,
+68,XAUUSDm,cw,all trades,holds,1,1,False,
+68,BTCUSDm,cw,all trades,holds,1,1,False,
+1,XAUUSDm,cw,without the trades across a hole,holds or is consistent (within noise),1,1,False,
+1,BTCUSDm,cw,without the trades across a hole,holds or is consistent (within noise),1,1,False,
+2,XAUUSDm,cw,without the trades across a hole,holds,1,1,False,
+2,BTCUSDm,cw,without the trades across a hole,holds,1,1,False,
+3,XAUUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: PF. Does not hold: R per year
+3,BTCUSDm,cw,without the trades across a hole,holds,2,2,False,
+4,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+4,BTCUSDm,cw,without the trades across a hole,holds,1,1,False,
+5,XAUUSDm,cw,without the trades across a hole,holds,1,1,False,
+5,BTCUSDm,cw,without the trades across a hole,holds,1,1,False,
+6,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+6,BTCUSDm,cw,without the trades across a hole,holds,1,1,False,
+7,XAUUSDm,cw,without the trades across a hole,holds or is consistent (within noise),1,2,False,
+7,BTCUSDm,cw,without the trades across a hole,holds or is consistent (within noise),2,2,False,
+8,XAUUSDm,cw,without the trades across a hole,does not hold,1,2,False,
+8,BTCUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: the share of total R in the five best trades. Does not hold: R without the five best trades > 0
+9,XAUUSDm,cw,without the trades across a hole,holds in part,3,3,False,holds or consistent: PF(1H). Does not hold: PF(1H) < PF(4H); R per trade(1H) < R per trade(4H)
+9,BTCUSDm,cw,without the trades across a hole,holds,3,3,False,
+10,XAUUSDm,cw,without the trades across a hole,holds in part,8,9,False,"holds or consistent: trades(K) / trades(V) in [0.375, 0.625]; PF(K) > PF(V); PF(K); R per trade(K) > R per trade(V). Does not hold: PF(K(ST)) <= the median PF of V(PPST), V(RMI) and V(PS); PF(K(ST)) < PF(V(PMAX)); PF(K(ST)) < PF(V(SMB)); PF(K(ST)) < PF(V(VST))"
+10,BTCUSDm,cw,without the trades across a hole,holds in part,9,9,False,"holds or consistent: trades(K) / trades(V) in [0.375, 0.625]; PF(K) > PF(V); PF(K); R per trade(K) / R per trade(V); R per trade(K) > R per trade(V); PF(K(ST)) < PF(V(PMAX)). Does not hold: PF(K(ST)) <= the median PF of V(PPST), V(RMI) and V(PS); PF(K(ST)) < PF(V(SMB)); PF(K(ST)) < PF(V(VST))"
+11,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+11,BTCUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+13,XAUUSDm,cw,without the trades across a hole,holds in part,7,13,False,holds or consistent: R per trade(RMI) > R per trade(ST). Does not hold: R per trade(PPST) > R per trade(ST); R per trade(PS) > R per trade(ST); R per trade(PMAX) > R per trade(ST); R per trade(SMB) > R per trade(ST); R per trade(VST) > R per trade(ST); the order
+13,BTCUSDm,cw,without the trades across a hole,holds in part,13,13,False,holds or consistent: R per trade(PPST) > R per trade(ST); R per trade(PPST) / R per trade(ST); R per trade(RMI) > R per trade(ST); R per trade(RMI) / R per trade(ST); R per trade(PS) / R per trade(ST); R per trade(PMAX) > R per trade(ST); R per trade(PMAX) / R per trade(ST); R per trade(SMB) / R per trade(ST). Does not hold: R per trade(PS) > R per trade(ST); R per trade(SMB) > R per trade(ST); R per trade(VST) > R per trade(ST); R per trade(VST) / R per trade(ST); the order
+14,XAUUSDm,cw,without the trades across a hole,cannot be tested here,0,2,False,
+14,BTCUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: the median ratio of R per year at x1.0. Does not hold: the median ratio of R per year at x2.0 > 2
+15,XAUUSDm,cw,without the trades across a hole,holds,2,2,False,
+15,BTCUSDm,cw,without the trades across a hole,holds in part,2,2,False,"holds or consistent: win rate < ST's, all six. Does not hold: mean winner > ST's, all six"
+16,XAUUSDm,cw,without the trades across a hole,does not hold,3,3,False,
+16,BTCUSDm,cw,without the trades across a hole,does not hold,3,3,False,
+16,XAUUSDm+BTCUSDm,cw,without the trades across a hole,holds in part,2,2,True,"holds or consistent: pooled over gold and BTC: at least 37 trades, all six. Does not hold: pooled over gold and BTC: R > 0 on both markets, all six"
+17,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+17,BTCUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+18,EURUSDm+GBPUSDm+USDJPYm,cw,without the trades across a hole,holds in part,6,6,True,holds or consistent: FX pooled: RMI about nothing; FX pooled: PMAX about nothing; FX pooled: VST's PF. Does not hold: FX pooled: PPST about nothing; FX pooled: PS about nothing; FX pooled: SMB about nothing
+18,USTECm,cw,without the trades across a hole,holds,5,6,True,
+19,XAUUSDm,cw,without the trades across a hole,does not hold,2,2,False,
+19,BTCUSDm,cw,without the trades across a hole,does not hold,2,2,False,
+20,XAUUSDm,cw,without the trades across a hole,holds,1,1,False,
+20,BTCUSDm,cw,without the trades across a hole,holds,1,1,False,
+21,XAUUSDm,cw,without the trades across a hole,holds,1,1,False,
+21,BTCUSDm,cw,without the trades across a hole,holds,1,1,False,
+22,XAUUSDm,cw,without the trades across a hole,holds in part,2,2,False,"holds or consistent: the longest losing streak >= 10, all six. Does not hold: the median of the six win rates"
+22,BTCUSDm,cw,without the trades across a hole,holds,2,2,False,
+23,XAUUSDm,cw,without the trades across a hole,holds in part,7,7,False,holds or consistent: trades / ST's trades; win rate; mean winner. Does not hold: trades per market-year; PF; R per year; R per year at x2.0
+23,BTCUSDm,cw,without the trades across a hole,holds or is consistent (within noise),7,7,False,
+24,USTECm,cw,without the trades across a hole,holds,1,1,True,
+24,EURUSDm,cw,without the trades across a hole,holds,1,1,True,
+24,GBPUSDm,cw,without the trades across a hole,holds,1,1,True,
+25,XAUUSDm,cw,without the trades across a hole,holds or is consistent (within noise),2,3,False,
+25,BTCUSDm,cw,without the trades across a hole,holds or is consistent (within noise),2,3,False,
+28,XAUUSDm,cw,without the trades across a hole,holds in part,6,6,False,"holds or consistent: win rate; PF; R per year at x2.0. Does not hold: trades per market-year; R per year; trades per month in [2, 3]"
+28,BTCUSDm,cw,without the trades across a hole,holds or is consistent (within noise),6,6,False,
+29,XAUUSDm,cw,without the trades across a hole,holds in part,3,3,False,holds or consistent: PF(cw-b) > 1. Does not hold: PF(cw-a); PF(cw-b) < PF(cw)
+29,BTCUSDm,cw,without the trades across a hole,holds,3,3,False,
+30,XAUUSDm,cw,without the trades across a hole,holds or is consistent (within noise),1,1,False,
+30,USTECm,cw,without the trades across a hole,holds,1,1,True,
+31,XAUUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: R of 2022 < 0. Does not hold: R of 2025 < 0
+31,BTCUSDm,cw,without the trades across a hole,holds,2,2,False,
+32,XAUUSDm,cw,without the trades across a hole,does not hold,2,2,False,
+32,BTCUSDm,cw,without the trades across a hole,holds,2,2,False,
+33,XAUUSDm,cw,without the trades across a hole,does not hold,1,3,False,
+33,BTCUSDm,cw,without the trades across a hole,does not hold,1,3,False,
+34,XAUUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: mean winner > ST's. Does not hold: median holding time > ST's
+34,BTCUSDm,cw,without the trades across a hole,holds,2,2,False,
+36,XAUUSDm,cw,without the trades across a hole,does not hold,6,6,False,
+36,BTCUSDm,cw,without the trades across a hole,holds in part,6,6,False,holds or consistent: R per year; PF; R per year at x2.0. Does not hold: the highest R per year of the six; trades per market-year; win rate
+37,XAUUSDm,cw,without the trades across a hole,cannot be tested here,0,2,False,
+37,BTCUSDm,cw,without the trades across a hole,cannot be tested here,0,2,False,
+38,XAUUSDm,cw,without the trades across a hole,does not hold,1,2,False,
+38,BTCUSDm,cw,without the trades across a hole,does not hold,1,2,False,
+39,XAUUSDm,cw,without the trades across a hole,does not hold,1,2,False,
+39,BTCUSDm,cw,without the trades across a hole,information (no verdict),0,1,True,
+39,USTECm,cw,without the trades across a hole,cannot be tested here,0,2,True,
+40,XAUUSDm,cw,without the trades across a hole,cannot be tested here,0,3,False,
+40,BTCUSDm,cw,without the trades across a hole,cannot be tested here,0,3,False,
+41,XAUUSDm,cw,without the trades across a hole,holds in part,2,3,False,holds or consistent: PF(K) > PF(V). Does not hold: PF(K)
+41,BTCUSDm,cw,without the trades across a hole,holds in part,2,3,False,holds or consistent: PF(K). Does not hold: PF(K) > PF(V)
+43,XAUUSDm,cw,without the trades across a hole,holds in part,8,8,False,holds or consistent: trades / ST's trades; win rate; trades / ST's trades < 0.5. Does not hold: trades per market-year; PF; R per year; trades per month; R per year at x2.0
+43,BTCUSDm,cw,without the trades across a hole,holds,8,8,False,
+44,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+44,BTCUSDm,cw,without the trades across a hole,holds,1,1,False,
+45,XAUUSDm,cw,without the trades across a hole,holds in part,5,5,False,holds or consistent: R(shorts) < 0; PF(cw-a) > PF(cw-b); R of 2025 < 0. Does not hold: PF(cw-a); PF(cw-b)
+45,BTCUSDm,cw,without the trades across a hole,holds in part,5,5,False,holds or consistent: R(shorts) < 0; PF(cw-a); PF(cw-b); R of 2025 < 0. Does not hold: PF(cw-a) > PF(cw-b)
+46,XAUUSDm,cw,without the trades across a hole,holds,2,2,False,
+46,BTCUSDm,cw,without the trades across a hole,holds,2,2,False,
+47,XAUUSDm,cw,without the trades across a hole,holds in part,3,3,False,"holds or consistent: PF(K7, cw-b); the newer half improves the most. Does not hold: PF(K7)"
+47,BTCUSDm,cw,without the trades across a hole,holds in part,3,3,False,"holds or consistent: PF(K7); PF(K7, cw-b). Does not hold: the newer half improves the most"
+50,XAUUSDm,cw,without the trades across a hole,holds in part,7,7,False,holds or consistent: trades / ST's trades; trades / ST's trades < 1/3. Does not hold: trades per market-year; PF; R per year; trades per month; R per year at x2.0
+50,BTCUSDm,cw,without the trades across a hole,holds in part,7,7,False,holds or consistent: trades per market-year; trades / ST's trades; PF; R per year; R per year at x2.0. Does not hold: trades per month; trades / ST's trades < 1/3
+51,XAUUSDm,cw,without the trades across a hole,does not hold,2,2,False,
+51,BTCUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: win rate. Does not hold: mean winner / |mean loser| > 6
+52,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+52,GBPUSDm,cw,without the trades across a hole,holds,1,1,True,
+52,USTECm,cw,without the trades across a hole,cannot be tested here,0,1,True,
+53,XAUUSDm,cw,without the trades across a hole,information (no verdict),0,1,True,
+53,BTCUSDm,cw,without the trades across a hole,information (no verdict),0,1,True,
+54,XAUUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: PF(K) > PF(V). Does not hold: PF(K)
+54,BTCUSDm,cw,without the trades across a hole,does not hold,2,2,False,
+59,XAUUSDm,cw,without the trades across a hole,holds in part,5,6,False,holds or consistent: trades per market-year. Does not hold: win rate; mean winner; PF; R per year
+59,BTCUSDm,cw,without the trades across a hole,holds in part,5,6,False,holds or consistent: trades per market-year. Does not hold: win rate; mean winner; PF; R per year
+60,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+60,BTCUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+61,XAUUSDm,cw,without the trades across a hole,does not hold,1,3,False,
+61,BTCUSDm,cw,without the trades across a hole,does not hold,2,3,False,
+62,XAUUSDm,cw,without the trades across a hole,holds in part,3,3,False,holds or consistent: the longest losing streak. Does not hold: the streak's span in years; R of 2024 flat
+62,BTCUSDm,cw,without the trades across a hole,holds in part,3,3,True,holds or consistent: the longest losing streak. Does not hold: the streak's span in years; R of 2024 flat
+63,XAUUSDm,cw,without the trades across a hole,does not hold,2,2,False,
+63,BTCUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: PF(K) > PF(V). Does not hold: PF(K)
+64,USDJPYm,cw,without the trades across a hole,holds,1,1,True,
+64,EURUSDm,cw,without the trades across a hole,holds or is consistent (within noise),1,1,True,
+64,EURUSDm+GBPUSDm+USDJPYm,cw,without the trades across a hole,holds,1,1,True,
+66,XAUUSDm,cw,without the trades across a hole,holds,2,2,False,
+66,BTCUSDm,cw,without the trades across a hole,holds in part,2,2,False,holds or consistent: (b) another family is better. Does not hold: (a) adds nothing
+67,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+67,BTCUSDm,cw,without the trades across a hole,holds,1,1,False,
+68,XAUUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+68,BTCUSDm,cw,without the trades across a hole,does not hold,1,1,False,
+1,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),1,1,True,
+2,BTCUSDm,e1,without the trades that hold a flagged bar,holds,1,1,True,
+3,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),2,2,True,
+4,BTCUSDm,e1,without the trades that hold a flagged bar,does not hold,1,1,True,
+5,BTCUSDm,e1,without the trades that hold a flagged bar,does not hold,1,1,True,
+6,BTCUSDm,e1,without the trades that hold a flagged bar,holds,1,1,True,
+7,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),2,2,True,
+8,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,2,2,True,holds or consistent: the share of total R in the five best trades. Does not hold: R without the five best trades > 0
+9,BTCUSDm,e1,without the trades that hold a flagged bar,holds,3,3,True,
+10,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,9,9,True,"holds or consistent: trades(K) / trades(V) in [0.375, 0.625]; PF(K) > PF(V); PF(K); R per trade(K) / R per trade(V); R per trade(K) > R per trade(V); PF(K(ST)) < PF(V(SMB)); PF(K(ST)) < PF(V(VST)). Does not hold: PF(K(ST)) <= the median PF of V(PPST), V(RMI) and V(PS); PF(K(ST)) < PF(V(PMAX))"
+11,BTCUSDm,e1,without the trades that hold a flagged bar,cannot be tested here,0,1,True,
+13,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),13,13,True,
+14,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,2,2,True,holds or consistent: the median ratio of R per year at x1.0. Does not hold: the median ratio of R per year at x2.0 > 2
+15,BTCUSDm,e1,without the trades that hold a flagged bar,holds,2,2,True,
+16,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,2,3,True,"holds or consistent: R at x2.0 > 0, all six. Does not hold: R without the five best > 0, all six"
+16,XAUUSDm+BTCUSDm,e1,without the trades that hold a flagged bar,does not hold,2,2,True,
+17,BTCUSDm,e1,without the trades that hold a flagged bar,holds,1,1,True,
+18,EURUSDm+GBPUSDm+USDJPYm,e1,without the trades that hold a flagged bar,does not hold,6,6,True,
+19,BTCUSDm,e1,without the trades that hold a flagged bar,holds,2,2,True,
+20,BTCUSDm,e1,without the trades that hold a flagged bar,cannot be tested here,0,1,True,
+21,BTCUSDm,e1,without the trades that hold a flagged bar,holds,1,1,True,
+22,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,2,2,True,"holds or consistent: the median of the six win rates. Does not hold: the longest losing streak >= 10, all six"
+23,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,7,7,True,holds or consistent: trades per market-year; trades / ST's trades; win rate; PF; R per year; R per year at x2.0. Does not hold: mean winner
+25,BTCUSDm,e1,without the trades that hold a flagged bar,cannot be tested here,0,3,True,
+28,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),6,6,True,
+29,BTCUSDm,e1,without the trades that hold a flagged bar,cannot be tested here,0,3,True,
+31,BTCUSDm,e1,without the trades that hold a flagged bar,cannot be tested here,0,2,True,
+32,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),1,2,True,
+33,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,3,3,True,holds or consistent: PF(ADX20) > PF(O50) on 4H. Does not hold: PF(ADX20) > PF(O50) on 1H; PF(ADX20) > PF(O50) on 1D
+34,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,2,2,True,holds or consistent: mean winner > ST's. Does not hold: median holding time > ST's
+36,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,6,6,True,holds or consistent: R per year; win rate; PF; R per year at x2.0. Does not hold: the highest R per year of the six; trades per market-year
+37,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),2,2,True,
+38,BTCUSDm,e1,without the trades that hold a flagged bar,does not hold,2,2,True,
+39,BTCUSDm,e1,without the trades that hold a flagged bar,information (no verdict),0,1,True,
+40,BTCUSDm,e1,without the trades that hold a flagged bar,holds,2,3,True,
+41,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),2,3,True,
+43,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,8,8,True,holds or consistent: trades per market-year; trades / ST's trades; win rate; PF; R per year; trades per month; R per year at x2.0. Does not hold: trades / ST's trades < 0.5
+44,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),1,1,True,
+45,BTCUSDm,e1,without the trades that hold a flagged bar,holds,1,5,True,
+46,BTCUSDm,e1,without the trades that hold a flagged bar,holds,2,2,True,
+47,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),1,3,True,
+50,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),7,7,True,
+51,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),2,2,True,
+53,BTCUSDm,e1,without the trades that hold a flagged bar,information (no verdict),0,1,True,
+54,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,2,2,True,holds or consistent: PF(K) > PF(V). Does not hold: PF(K)
+59,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),5,6,True,
+60,BTCUSDm,e1,without the trades that hold a flagged bar,does not hold,1,1,True,
+61,BTCUSDm,e1,without the trades that hold a flagged bar,holds in part,3,3,True,holds or consistent: the best trade's share of total R; R per trade without the best trade / ST's R per trade. Does not hold: R per trade without the best trade > ST's R per trade
+62,BTCUSDm,e1,without the trades that hold a flagged bar,does not hold,2,3,True,
+63,BTCUSDm,e1,without the trades that hold a flagged bar,holds or is consistent (within noise),2,2,True,
+64,USDJPYm,e1,without the trades that hold a flagged bar,does not hold,1,1,True,
+64,EURUSDm+GBPUSDm+USDJPYm,e1,without the trades that hold a flagged bar,does not hold,1,1,True,
+66,BTCUSDm,e1,without the trades that hold a flagged bar,does not hold,2,2,True,
+67,BTCUSDm,e1,without the trades that hold a flagged bar,holds,1,1,True,
+68,BTCUSDm,e1,without the trades that hold a flagged bar,holds,1,1,True,
+1,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+1,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),1,1,True,
+2,XAUUSDm,e1,without the trades across a hole,holds,1,1,True,
+2,BTCUSDm,e1,without the trades across a hole,holds,1,1,True,
+3,XAUUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+3,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),2,2,True,
+4,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+4,BTCUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+5,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+5,BTCUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+6,XAUUSDm,e1,without the trades across a hole,holds,1,1,True,
+6,BTCUSDm,e1,without the trades across a hole,holds,1,1,True,
+7,XAUUSDm,e1,without the trades across a hole,does not hold,1,2,True,
+7,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),2,2,True,
+8,XAUUSDm,e1,without the trades across a hole,does not hold,1,2,True,
+8,BTCUSDm,e1,without the trades across a hole,holds,2,2,True,
+9,XAUUSDm,e1,without the trades across a hole,holds in part,3,3,True,holds or consistent: PF(1H). Does not hold: PF(1H) < PF(4H); R per trade(1H) < R per trade(4H)
+9,BTCUSDm,e1,without the trades across a hole,holds,3,3,True,
+10,XAUUSDm,e1,without the trades across a hole,holds in part,8,9,True,"holds or consistent: trades(K) / trades(V) in [0.375, 0.625]; PF(K) > PF(V); R per trade(K) > R per trade(V). Does not hold: PF(K); PF(K(ST)) <= the median PF of V(PPST), V(RMI) and V(PS); PF(K(ST)) < PF(V(PMAX)); PF(K(ST)) < PF(V(SMB)); PF(K(ST)) < PF(V(VST))"
+10,BTCUSDm,e1,without the trades across a hole,holds in part,9,9,True,"holds or consistent: trades(K) / trades(V) in [0.375, 0.625]; PF(K) > PF(V); R per trade(K) / R per trade(V); R per trade(K) > R per trade(V); PF(K(ST)) < PF(V(SMB)); PF(K(ST)) < PF(V(VST)). Does not hold: PF(K); PF(K(ST)) <= the median PF of V(PPST), V(RMI) and V(PS); PF(K(ST)) < PF(V(PMAX))"
+11,XAUUSDm,e1,without the trades across a hole,cannot be tested here,0,1,True,
+11,BTCUSDm,e1,without the trades across a hole,cannot be tested here,0,1,True,
+13,XAUUSDm,e1,without the trades across a hole,does not hold,7,13,True,
+13,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),13,13,True,
+14,XAUUSDm,e1,without the trades across a hole,cannot be tested here,0,2,True,
+14,BTCUSDm,e1,without the trades across a hole,holds in part,2,2,True,holds or consistent: the median ratio of R per year at x1.0. Does not hold: the median ratio of R per year at x2.0 > 2
+15,XAUUSDm,e1,without the trades across a hole,holds in part,2,2,True,"holds or consistent: win rate < ST's, all six. Does not hold: mean winner > ST's, all six"
+15,BTCUSDm,e1,without the trades across a hole,holds in part,2,2,True,"holds or consistent: mean winner > ST's, all six. Does not hold: win rate < ST's, all six"
+16,XAUUSDm,e1,without the trades across a hole,does not hold,2,3,True,
+16,BTCUSDm,e1,without the trades across a hole,holds in part,2,3,True,"holds or consistent: R at x2.0 > 0, all six. Does not hold: R without the five best > 0, all six"
+16,XAUUSDm+BTCUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+17,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+17,BTCUSDm,e1,without the trades across a hole,holds,1,1,True,
+18,EURUSDm+GBPUSDm+USDJPYm,e1,without the trades across a hole,does not hold,6,6,True,
+19,XAUUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+19,BTCUSDm,e1,without the trades across a hole,holds,2,2,True,
+20,XAUUSDm,e1,without the trades across a hole,cannot be tested here,0,1,True,
+20,BTCUSDm,e1,without the trades across a hole,cannot be tested here,0,1,True,
+21,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+21,BTCUSDm,e1,without the trades across a hole,holds,1,1,True,
+22,XAUUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+22,BTCUSDm,e1,without the trades across a hole,holds in part,2,2,True,"holds or consistent: the median of the six win rates. Does not hold: the longest losing streak >= 10, all six"
+23,XAUUSDm,e1,without the trades across a hole,holds in part,7,7,True,holds or consistent: trades per market-year; trades / ST's trades; mean winner. Does not hold: win rate; PF; R per year; R per year at x2.0
+23,BTCUSDm,e1,without the trades across a hole,holds in part,7,7,True,holds or consistent: trades per market-year; trades / ST's trades; win rate; PF; R per year; R per year at x2.0. Does not hold: mean winner
+24,EURUSDm,e1,without the trades across a hole,holds,1,1,True,
+24,GBPUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+25,XAUUSDm,e1,without the trades across a hole,cannot be tested here,0,3,True,
+25,BTCUSDm,e1,without the trades across a hole,cannot be tested here,0,3,True,
+28,XAUUSDm,e1,without the trades across a hole,holds in part,6,6,True,"holds or consistent: win rate. Does not hold: trades per market-year; PF; R per year; R per year at x2.0; trades per month in [2, 3]"
+28,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),6,6,True,
+29,XAUUSDm,e1,without the trades across a hole,cannot be tested here,0,3,True,
+29,BTCUSDm,e1,without the trades across a hole,cannot be tested here,0,3,True,
+30,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+31,XAUUSDm,e1,without the trades across a hole,cannot be tested here,0,2,True,
+31,BTCUSDm,e1,without the trades across a hole,cannot be tested here,0,2,True,
+32,XAUUSDm,e1,without the trades across a hole,does not hold,1,2,True,
+32,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),1,2,True,
+33,XAUUSDm,e1,without the trades across a hole,holds in part,2,3,True,holds or consistent: PF(ADX20) > PF(O50) on 1H. Does not hold: PF(ADX20) > PF(O50) on 4H
+33,BTCUSDm,e1,without the trades across a hole,holds in part,3,3,True,holds or consistent: PF(ADX20) > PF(O50) on 4H. Does not hold: PF(ADX20) > PF(O50) on 1H; PF(ADX20) > PF(O50) on 1D
+34,XAUUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+34,BTCUSDm,e1,without the trades across a hole,holds in part,2,2,True,holds or consistent: mean winner > ST's. Does not hold: median holding time > ST's
+36,XAUUSDm,e1,without the trades across a hole,does not hold,6,6,True,
+36,BTCUSDm,e1,without the trades across a hole,holds in part,6,6,True,holds or consistent: R per year; win rate; PF; R per year at x2.0. Does not hold: the highest R per year of the six; trades per market-year
+37,XAUUSDm,e1,without the trades across a hole,cannot be tested here,0,2,True,
+37,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),2,2,True,
+38,XAUUSDm,e1,without the trades across a hole,does not hold,1,2,True,
+38,BTCUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+39,XAUUSDm,e1,without the trades across a hole,does not hold,1,2,True,
+39,BTCUSDm,e1,without the trades across a hole,information (no verdict),0,1,True,
+40,XAUUSDm,e1,without the trades across a hole,cannot be tested here,0,3,True,
+40,BTCUSDm,e1,without the trades across a hole,holds,2,3,True,
+41,XAUUSDm,e1,without the trades across a hole,holds in part,2,3,True,holds or consistent: PF(K) > PF(V). Does not hold: PF(K)
+41,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),2,3,True,
+43,XAUUSDm,e1,without the trades across a hole,holds in part,8,8,True,holds or consistent: trades / ST's trades; trades / ST's trades < 0.5. Does not hold: trades per market-year; win rate; PF; R per year; trades per month; R per year at x2.0
+43,BTCUSDm,e1,without the trades across a hole,holds in part,8,8,True,holds or consistent: trades per market-year; trades / ST's trades; win rate; PF; R per year; trades per month; R per year at x2.0. Does not hold: trades / ST's trades < 0.5
+44,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+44,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),1,1,True,
+45,XAUUSDm,e1,without the trades across a hole,holds,1,5,True,
+45,BTCUSDm,e1,without the trades across a hole,holds,1,5,True,
+46,XAUUSDm,e1,without the trades across a hole,holds in part,2,2,True,holds or consistent: R per year(LO) > R per year(LS). Does not hold: PF(LO) > PF(LS)
+46,BTCUSDm,e1,without the trades across a hole,holds,2,2,True,
+47,XAUUSDm,e1,without the trades across a hole,does not hold,1,3,True,
+47,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),1,3,True,
+50,XAUUSDm,e1,without the trades across a hole,holds in part,7,7,True,holds or consistent: trades / ST's trades < 1/3. Does not hold: trades per market-year; trades / ST's trades; PF; R per year; trades per month; R per year at x2.0
+50,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),7,7,True,
+51,XAUUSDm,e1,without the trades across a hole,does not hold,1,2,True,
+51,BTCUSDm,e1,without the trades across a hole,holds,2,2,True,
+52,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+52,GBPUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+53,XAUUSDm,e1,without the trades across a hole,information (no verdict),0,1,True,
+53,BTCUSDm,e1,without the trades across a hole,information (no verdict),0,1,True,
+54,XAUUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+54,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),2,2,True,
+59,XAUUSDm,e1,without the trades across a hole,holds in part,4,6,True,holds or consistent: trades per market-year. Does not hold: win rate; PF; R per year
+59,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),5,6,True,
+60,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+60,BTCUSDm,e1,without the trades across a hole,holds,1,1,True,
+61,XAUUSDm,e1,without the trades across a hole,does not hold,1,3,True,
+61,BTCUSDm,e1,without the trades across a hole,holds in part,3,3,True,holds or consistent: the best trade's share of total R; R per trade without the best trade / ST's R per trade. Does not hold: R per trade without the best trade > ST's R per trade
+62,XAUUSDm,e1,without the trades across a hole,does not hold,2,3,True,
+62,BTCUSDm,e1,without the trades across a hole,does not hold,2,3,True,
+63,XAUUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+63,BTCUSDm,e1,without the trades across a hole,holds or is consistent (within noise),2,2,True,
+64,USDJPYm,e1,without the trades across a hole,does not hold,1,1,True,
+64,EURUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+64,EURUSDm+GBPUSDm+USDJPYm,e1,without the trades across a hole,does not hold,1,1,True,
+66,XAUUSDm,e1,without the trades across a hole,holds in part,2,2,True,holds or consistent: (a) adds nothing. Does not hold: (b) another family is better
+66,BTCUSDm,e1,without the trades across a hole,does not hold,2,2,True,
+67,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+67,BTCUSDm,e1,without the trades across a hole,holds,1,1,True,
+68,XAUUSDm,e1,without the trades across a hole,does not hold,1,1,True,
+68,BTCUSDm,e1,without the trades across a hole,holds,1,1,True,
+1,XAUUSDm,e1,all trades,holds or is consistent (within noise),1,1,True,
+1,BTCUSDm,e1,all trades,holds or is consistent (within noise),1,1,True,
+2,XAUUSDm,e1,all trades,holds,1,1,True,
+2,BTCUSDm,e1,all trades,holds,1,1,True,
+3,XAUUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+3,BTCUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+4,XAUUSDm,e1,all trades,holds,1,1,True,
+4,BTCUSDm,e1,all trades,does not hold,1,1,True,
+5,XAUUSDm,e1,all trades,does not hold,1,1,True,
+5,BTCUSDm,e1,all trades,does not hold,1,1,True,
+6,XAUUSDm,e1,all trades,holds,1,1,True,
+6,BTCUSDm,e1,all trades,holds,1,1,True,
+7,XAUUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+7,BTCUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+8,XAUUSDm,e1,all trades,does not hold,2,2,True,
+8,BTCUSDm,e1,all trades,holds,2,2,True,
+9,XAUUSDm,e1,all trades,holds in part,3,3,True,holds or consistent: PF(1H). Does not hold: PF(1H) < PF(4H); R per trade(1H) < R per trade(4H)
+9,BTCUSDm,e1,all trades,holds,3,3,True,
+10,XAUUSDm,e1,all trades,holds in part,9,9,True,"holds or consistent: trades(K) / trades(V) in [0.375, 0.625]; PF(K) > PF(V); PF(K); R per trade(K) / R per trade(V); R per trade(K) > R per trade(V); PF(K(ST)) < PF(V(SMB)); PF(K(ST)) < PF(V(VST)). Does not hold: PF(K(ST)) <= the median PF of V(PPST), V(RMI) and V(PS); PF(K(ST)) < PF(V(PMAX))"
+10,BTCUSDm,e1,all trades,holds in part,9,9,True,"holds or consistent: trades(K) / trades(V) in [0.375, 0.625]; PF(K) > PF(V); R per trade(K) / R per trade(V); R per trade(K) > R per trade(V); PF(K(ST)) < PF(V(SMB)); PF(K(ST)) < PF(V(VST)). Does not hold: PF(K); PF(K(ST)) <= the median PF of V(PPST), V(RMI) and V(PS); PF(K(ST)) < PF(V(PMAX))"
+11,XAUUSDm,e1,all trades,cannot be tested here,0,1,True,
+11,BTCUSDm,e1,all trades,cannot be tested here,0,1,True,
+12,XAUUSDm,e1,all trades,cannot be tested here,0,1,True,
+12,BTCUSDm,e1,all trades,cannot be tested here,0,2,True,
+12,USDJPYm,e1,all trades,cannot be tested here,0,1,True,
+13,XAUUSDm,e1,all trades,holds in part,13,13,True,holds or consistent: R per trade(PPST) / R per trade(ST); R per trade(RMI) / R per trade(ST); R per trade(PS) > R per trade(ST); R per trade(PS) / R per trade(ST); R per trade(PMAX) / R per trade(ST); R per trade(SMB) > R per trade(ST); R per trade(SMB) / R per trade(ST); R per trade(VST) > R per trade(ST); R per trade(VST) / R per trade(ST); the order. Does not hold: R per trade(PPST) > R per trade(ST); R per trade(RMI) > R per trade(ST); R per trade(PMAX) > R per trade(ST)
+13,BTCUSDm,e1,all trades,holds or is consistent (within noise),13,13,True,
+14,XAUUSDm,e1,all trades,holds or is consistent (within noise),1,2,True,
+14,BTCUSDm,e1,all trades,holds in part,2,2,True,holds or consistent: the median ratio of R per year at x1.0. Does not hold: the median ratio of R per year at x2.0 > 2
+15,XAUUSDm,e1,all trades,holds,2,2,True,
+15,BTCUSDm,e1,all trades,holds in part,2,2,True,"holds or consistent: mean winner > ST's, all six. Does not hold: win rate < ST's, all six"
+16,XAUUSDm,e1,all trades,does not hold,2,3,True,
+16,BTCUSDm,e1,all trades,holds in part,2,3,True,"holds or consistent: R at x2.0 > 0, all six. Does not hold: R without the five best > 0, all six"
+16,XAUUSDm+BTCUSDm,e1,all trades,does not hold,2,2,True,
+17,XAUUSDm,e1,all trades,does not hold,1,1,True,
+17,BTCUSDm,e1,all trades,holds,1,1,True,
+18,EURUSDm+GBPUSDm+USDJPYm,e1,all trades,does not hold,6,6,True,
+18,USTECm,e1,all trades,cannot be tested here,0,6,True,
+19,XAUUSDm,e1,all trades,holds in part,2,2,True,"holds or consistent: R(longs) > R(shorts), all six. Does not hold: the five other than VST: shorts about break-even or worse"
+19,BTCUSDm,e1,all trades,holds,2,2,True,
+20,XAUUSDm,e1,all trades,cannot be tested here,0,1,True,
+20,BTCUSDm,e1,all trades,cannot be tested here,0,1,True,
+21,XAUUSDm,e1,all trades,holds,1,1,True,
+21,BTCUSDm,e1,all trades,holds,1,1,True,
+22,XAUUSDm,e1,all trades,holds in part,2,2,True,"holds or consistent: the median of the six win rates. Does not hold: the longest losing streak >= 10, all six"
+22,BTCUSDm,e1,all trades,holds in part,2,2,True,"holds or consistent: the median of the six win rates. Does not hold: the longest losing streak >= 10, all six"
+23,XAUUSDm,e1,all trades,holds or is consistent (within noise),7,7,True,
+23,BTCUSDm,e1,all trades,holds in part,7,7,True,holds or consistent: trades per market-year; trades / ST's trades; win rate; PF; R per year; R per year at x2.0. Does not hold: mean winner
+24,USTECm,e1,all trades,cannot be tested here,0,1,True,
+24,EURUSDm,e1,all trades,holds,1,1,True,
+24,GBPUSDm,e1,all trades,holds,1,1,True,
+25,XAUUSDm,e1,all trades,cannot be tested here,0,3,True,
+25,BTCUSDm,e1,all trades,cannot be tested here,0,3,True,
+26,XAUUSDm,e1,all trades,does not hold,1,1,True,
+26,BTCUSDm,e1,all trades,does not hold,1,1,True,
+27,XAUUSDm,e1,all trades,cannot be tested here,0,1,True,
+27,BTCUSDm,e1,all trades,cannot be tested here,0,1,True,
+28,XAUUSDm,e1,all trades,holds in part,6,6,True,"holds or consistent: win rate; PF; R per year; R per year at x2.0. Does not hold: trades per market-year; trades per month in [2, 3]"
+28,BTCUSDm,e1,all trades,holds or is consistent (within noise),6,6,True,
+29,XAUUSDm,e1,all trades,cannot be tested here,0,3,True,
+29,BTCUSDm,e1,all trades,cannot be tested here,0,3,True,
+30,XAUUSDm,e1,all trades,holds or is consistent (within noise),1,1,True,
+30,USTECm,e1,all trades,cannot be tested here,0,1,True,
+31,XAUUSDm,e1,all trades,cannot be tested here,0,2,True,
+31,BTCUSDm,e1,all trades,cannot be tested here,0,2,True,
+32,XAUUSDm,e1,all trades,holds or is consistent (within noise),1,2,True,
+32,BTCUSDm,e1,all trades,holds or is consistent (within noise),1,2,True,
+33,XAUUSDm,e1,all trades,holds in part,3,3,True,holds or consistent: PF(ADX20) > PF(O50) on 4H; PF(ADX20) > PF(O50) on 1H. Does not hold: PF(ADX20) > PF(O50) on 1D
+33,BTCUSDm,e1,all trades,holds in part,3,3,True,holds or consistent: PF(ADX20) > PF(O50) on 4H. Does not hold: PF(ADX20) > PF(O50) on 1H; PF(ADX20) > PF(O50) on 1D
+34,XAUUSDm,e1,all trades,holds in part,2,2,True,holds or consistent: mean winner > ST's. Does not hold: median holding time > ST's
+34,BTCUSDm,e1,all trades,holds,2,2,True,
+35,,e1,all trades,cannot be tested here,0,1,True,
+36,XAUUSDm,e1,all trades,holds in part,6,6,True,holds or consistent: R per year; win rate; PF; R per year at x2.0. Does not hold: the highest R per year of the six; trades per market-year
+36,BTCUSDm,e1,all trades,holds in part,6,6,True,holds or consistent: R per year; win rate; PF; R per year at x2.0. Does not hold: the highest R per year of the six; trades per market-year
+37,XAUUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+37,BTCUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+38,XAUUSDm,e1,all trades,holds in part,2,2,True,holds or consistent: the share of R kept without the five best: PS's > ST's. Does not hold: PS: R without the five best > 0
+38,BTCUSDm,e1,all trades,does not hold,2,2,True,
+39,XAUUSDm,e1,all trades,holds,1,2,True,
+39,BTCUSDm,e1,all trades,information (no verdict),0,1,True,
+39,USTECm,e1,all trades,cannot be tested here,0,2,True,
+40,XAUUSDm,e1,all trades,holds in part,2,3,True,holds or consistent: R(longs) >= 0.75 x total R. Does not hold: shorts about break-even
+40,BTCUSDm,e1,all trades,holds,2,3,True,
+41,XAUUSDm,e1,all trades,holds,2,3,True,
+41,BTCUSDm,e1,all trades,holds or is consistent (within noise),2,3,True,
+42,XAUUSDm,e1,all trades,cannot be tested here,0,1,True,
+43,XAUUSDm,e1,all trades,holds in part,8,8,True,holds or consistent: trades per market-year; trades / ST's trades; win rate; trades per month; trades / ST's trades < 0.5. Does not hold: PF; R per year; R per year at x2.0
+43,BTCUSDm,e1,all trades,holds in part,8,8,True,holds or consistent: trades per market-year; trades / ST's trades; win rate; PF; R per year; trades per month; R per year at x2.0. Does not hold: trades / ST's trades < 0.5
+44,XAUUSDm,e1,all trades,does not hold,1,1,True,
+44,BTCUSDm,e1,all trades,holds or is consistent (within noise),1,1,True,
+45,XAUUSDm,e1,all trades,holds,1,5,True,
+45,BTCUSDm,e1,all trades,holds,1,5,True,
+46,XAUUSDm,e1,all trades,holds,2,2,True,
+46,BTCUSDm,e1,all trades,holds,2,2,True,
+47,XAUUSDm,e1,all trades,holds or is consistent (within noise),1,3,True,
+47,BTCUSDm,e1,all trades,holds or is consistent (within noise),1,3,True,
+48,XAUUSDm,e1,all trades,holds,1,1,True,
+48,BTCUSDm,e1,all trades,holds,1,1,True,
+49,USDJPYm,e1,all trades,cannot be tested here,0,1,True,
+50,XAUUSDm,e1,all trades,holds in part,7,7,True,holds or consistent: trades / ST's trades; PF; R per year; trades per month; R per year at x2.0; trades / ST's trades < 1/3. Does not hold: trades per market-year
+50,BTCUSDm,e1,all trades,holds or is consistent (within noise),7,7,True,
+51,XAUUSDm,e1,all trades,holds,2,2,True,
+51,BTCUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+52,XAUUSDm,e1,all trades,holds,1,1,True,
+52,GBPUSDm,e1,all trades,does not hold,1,1,True,
+52,USTECm,e1,all trades,cannot be tested here,0,1,True,
+53,XAUUSDm,e1,all trades,information (no verdict),0,1,True,
+53,BTCUSDm,e1,all trades,information (no verdict),0,1,True,
+54,XAUUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+54,BTCUSDm,e1,all trades,holds in part,2,2,True,holds or consistent: PF(K) > PF(V). Does not hold: PF(K)
+55,XAUUSDm,e1,all trades,holds,1,2,True,
+55,BTCUSDm,e1,all trades,holds,1,2,True,
+56,XAUUSDm,e1,all trades,holds,2,2,True,
+56,BTCUSDm,e1,all trades,holds in part,2,2,True,holds or consistent: (a) the five best trades carry more than half of total R. Does not hold: (b) in 1000 random-skip draws more than 5% end with total R <= 0
+57,BTCUSDm,e1,all trades,cannot be tested here,0,1,True,
+58,BTCUSDm,e1,all trades,holds in part,6,6,True,holds or consistent: triangles per flip; triangles per flip. Does not hold: flips; triangles; flips; triangles
+59,XAUUSDm,e1,all trades,holds or is consistent (within noise),5,6,True,
+59,BTCUSDm,e1,all trades,holds or is consistent (within noise),5,6,True,
+60,XAUUSDm,e1,all trades,does not hold,1,1,True,
+60,BTCUSDm,e1,all trades,holds,1,1,True,
+61,XAUUSDm,e1,all trades,holds or is consistent (within noise),3,3,True,
+61,BTCUSDm,e1,all trades,holds in part,3,3,True,holds or consistent: the best trade's share of total R; R per trade without the best trade / ST's R per trade. Does not hold: R per trade without the best trade > ST's R per trade
+62,XAUUSDm,e1,all trades,does not hold,2,3,True,
+62,BTCUSDm,e1,all trades,does not hold,2,3,True,
+63,XAUUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+63,BTCUSDm,e1,all trades,holds or is consistent (within noise),2,2,True,
+64,USDJPYm,e1,all trades,does not hold,1,1,True,
+64,EURUSDm,e1,all trades,does not hold,1,1,True,
+64,EURUSDm+GBPUSDm+USDJPYm,e1,all trades,does not hold,1,1,True,
+65,,e1,all trades,cannot be tested here,0,1,True,
+66,XAUUSDm,e1,all trades,holds in part,2,2,True,holds or consistent: (b) another family is better. Does not hold: (a) adds nothing
+66,BTCUSDm,e1,all trades,does not hold,2,2,True,
+67,XAUUSDm,e1,all trades,holds,1,1,True,
+67,BTCUSDm,e1,all trades,holds,1,1,True,
+68,XAUUSDm,e1,all trades,does not hold,1,1,True,
+68,BTCUSDm,e1,all trades,holds,1,1,True,

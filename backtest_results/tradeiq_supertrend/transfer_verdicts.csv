@@ -1,0 +1,8 @@
+role,from_id,family,markets,examined,positive,generalises,positive_without_flagged,generalises_without_flagged,not_examined,word,note
+finalist,XAUUSDm|4H|ST|ST|LO|E200|XT3|S2,ST,6,6,2,False,2,False,,does not generalise (2 of 6 markets with R > 0 at x1.0 and x2.0),
+finalist,XAUUSDm|4H|SMB|SMB|LO|ADX20|XT2|S2,SMB,6,6,2,False,2,False,,does not generalise (2 of 6 markets with R > 0 at x1.0 and x2.0),
+finalist,XAUUSDm|4H|AT|AT|LO|E200|XT2|S2,AT,6,6,0,False,0,False,,does not generalise (0 of 6 markets with R > 0 at x1.0 and x2.0),
+champion,XAUUSDm|4H|PS|SNP|LS|E200|XT2|S2,PS,6,6,2,False,2,False,,does not generalise (2 of 6 markets with R > 0 at x1.0 and x2.0),
+champion,XAUUSDm|4H|PPST|PP|LS|E200|XT3|S2,PPST,6,6,1,False,1,False,,does not generalise (1 of 6 markets with R > 0 at x1.0 and x2.0),
+finalist,BTCUSDm|4H|PMAX|PMAX|LS|F0|XT2|S2,PMAX,6,6,0,False,0,False,,does not generalise (0 of 6 markets with R > 0 at x1.0 and x2.0),
+finalist,BTCUSDm|4H|PPST|PP|LS|E200|XT3|S2,PPST,6,6,1,False,1,False,,does not generalise (1 of 6 markets with R > 0 at x1.0 and x2.0),

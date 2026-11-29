@@ -193,7 +193,7 @@ STOP_ATR = C.STOP_ATR            # 4.2 step 3: S2 = 2 x ATR(14) of the signal ti
 R14_MULT = C.R14_MULT            # 4.4: R14 = P/L / (k x 2 x ATR(14)); S0's risk is the same 2 x ATR(14)
 AT_OPEN = ("signal", "gap stop", "gap target")       # exits filled at an M1 open (the harness's REASONS)
 WORDS = ("helps", "does not help", "mixed")          # 7.12 (study 1's DEVIATIONS 30)
-C1_WORDS = ("the EMA does better than the SMA", "the EMA does not do better than the SMA", "mixed")   # 7.12 C1
+C1_WORDS = ("the EMA does better than the SMA", "does not help", "mixed")   # 7.12 renames only "helps" (DEVIATIONS 13)
 LEVELS = (("symbol",), ("symbol", "tf"), ("symbol", "script"))   # 7.12: "per symbol, per timeframe and per script"
 
 # the files (the study folder)
@@ -288,7 +288,7 @@ READINGS_7_12 = (
     "and per timeframe pool the scripts)",
     "7.12: a win needs both rows' window rows (x1.0: net, profit_dd); 'more than half' is tradeiq._most (nothing to "
     "count is no majority, so a score with no countable pair is 'at most half'); the summary's R14 per year beside the "
-    "counts is the median over the pairs of each side; C1's negative word is 'the EMA does not do better than the SMA'",
+    "counts is the median over the pairs of each side; 7.12 renames only C1's first word, so its other two are 'does not help' and 'mixed' (DEVIATIONS.md entry 13)",
     "7.12: the e1 and e2 counts read results_exam.csv (the exam step's: results_run.csv's layout, every row's exam "
     "windows) and keep the pairs whose two rows are examinable there (its examinable column, else data_rows.csv), are "
     "not void (look-ahead) there (its lookahead_ok False, else its word 'void (look-ahead)', leaves a row out, as the "
