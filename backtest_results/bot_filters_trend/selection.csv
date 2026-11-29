@@ -1,0 +1,14 @@
+base,candidate,rank,finalist,dev_score,dev_better,confirmed_score,confirmed_better
+xau_v3lite,,0,0,,,,
+xau_top1,ST-H4,1,1,8.069904441,True,7.970822081,True
+xau_top1,PPST-H1,2,2,6.912771623,True,6.732385716,True
+xau_top1,PPST-H4,3,0,5.398134114,True,5.408422554,True
+xau_top2,SMB-D1,1,1,9.766863256,True,9.835241223,True
+xau_top2,PPST-D1&RMI-D1,2,2,9.035993521,True,8.940151084,True
+xau_top2,PPST-D1&SMB-D1,3,0,8.801348677,True,8.669350446,True
+btc_top2,,0,0,,,,
+btc_turtle,PSX-H1&SMB-H4,1,1,4.354220326,True,,
+btc_turtle,SMB-H4&ADX20-H4,2,2,4.284352689,True,,
+btc_turtle,SMB-H4,3,0,4.254980485,True,,
+xau_top2_s100,SMB-D1,1,1,9.68163162,True,9.801179256,True
+xau_top2_msd,,0,0,,,,
