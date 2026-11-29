@@ -1040,6 +1040,23 @@ def test_small_helpers():
     assert G._label_rows(cyc) == [0, 1, 2, 3]
 
 
+def test_the_source_note_names_real_repo_files_and_never_an_absolute_path(tmp_path):
+    """A data folder of links (study 4 draws its every-row graphs from one, outside the repository) is named by the
+    files it links to, under their own repo-relative folders; a file outside the repository shows as '…/<name>', so no
+    absolute path (with a user name in it) reaches a committed PNG or graphs.csv."""
+    links = tmp_path / "links"
+    links.mkdir()
+    real = Path(G.__file__).resolve()                       # a file inside the repository
+    (links / real.name).symlink_to(real)
+    note = G._source_note([links / real.name])
+    assert note.startswith("Source: backtesting/research/ (study_graphs.py)"), note
+    alone = tmp_path / "outside.csv"
+    alone.write_text("x\n")
+    note = G._source_note([alone])
+    assert f"…/{tmp_path.name}/ (outside.csv)" in note and str(tmp_path) not in note, note
+    assert G._rel(links / real.name) == "backtesting/research/study_graphs.py" and G._rel(alone) == "…/outside.csv"
+
+
 def test_the_command_line(data, tmp_path, capsys):
     recs = G.main(["--source", T2, "--out", str(tmp_path), "--data", str(data), "--windows", "holdout,nope",
                    "--symbols", "XAUUSDm", "--top", "6", "--equity-top", "3"])

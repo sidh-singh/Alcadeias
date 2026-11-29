@@ -227,7 +227,10 @@ def wfile(window: str) -> str:
 
 
 def _rel(p: Path) -> str:
-    return CP._rel(Path(p))
+    """The repo-relative path the graphs and graphs.csv print (links resolved). The PNGs and CSVs are committed to a
+    public repository, so a path outside it (a scratch folder, say) is never printed whole: it shows as '…/<name>'."""
+    r = CP._rel(Path(p))
+    return f"…/{Path(p).name}" if Path(r).is_absolute() else r
 
 
 def _read_table(path: Path, required: List[str], optional: List[str]) -> pd.DataFrame:
@@ -1065,7 +1068,7 @@ def _source_note(files: Sequence[Path]) -> str:
     """'Source: <folder>/ (a, b, c), the comparison page's contract files; drawn by ...'"""
     seen, folders = [], {}
     for f in files:
-        f = Path(f)
+        f = Path(f).resolve()          # a data folder of links names the files it links to, under their own folders
         if f in seen:
             continue
         seen.append(f)
