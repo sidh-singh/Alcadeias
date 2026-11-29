@@ -1428,7 +1428,344 @@ Closed bars at each period's start (per timeframe):
 
 Merge checks (pass or fail, merge bars; no value):
 
-(none)
+| item | window | period | merge | merge_bars | zero_volume | zero_runs | port_blobs |
+|---|---|---|---|---|---|---|---|
+| ST-H1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t0 | T0-stub | 7d: pass | 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | st=c8118961851e |
+| ST-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | st=c8118961851e |
+| ST-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| ST-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | st=c8118961851e |
+| PMAX-H1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t0 | T0-stub | 7d: pass | 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-09 14:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 16:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PMAX-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-23 00:00; 7d: 2018-03-26 00:00 | none |  | pmax=cf11f7780def |
+| PPST-H1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t0 | T0-stub | 7d: pass | 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 09:00; 7d: 2018-01-08 14:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-03 12:00; 7d: 2018-01-16 04:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| PPST-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-17 00:00; 7d: 2018-02-05 00:00 | none |  | ppst=e56156721043 |
+| AT-H1 | t0 | 2018Q2 | 7d: pass; after zero volume: pass | 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t0 | 2018Q3 | 7d: pass; after zero volume: pass | 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t0 | T0-stub | 7d: pass; after zero volume: pass | 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | T1-stub | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | 2019Q1 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | 2019Q2 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | 2019Q3 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | 2019Q4 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | 2020Q1 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | 2020Q2 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | 2020Q3 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H1 | t1 | 2020Q4 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 16:00; 7d: 2018-01-09 23:00; after zero volume: 2018-02-10 01:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | at=7c4db655d08e |
+| AT-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-04 16:00; 7d: 2018-01-16 04:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| AT-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-01-25 00:00 | none |  | at=7c4db655d08e |
+| RMI-H1 | t0 | 2018Q2 | 7d: pass; after zero volume: pass | 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t0 | 2018Q3 | 7d: pass; after zero volume: pass | 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t0 | T0-stub | 7d: pass; after zero volume: pass | 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | T1-stub | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | 2019Q1 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | 2019Q2 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | 2019Q3 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | 2019Q4 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | 2020Q1 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | 2020Q2 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | 2020Q3 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H1 | t1 | 2020Q4 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-03 06:00; 7d: 2018-01-08 14:00; after zero volume: 2018-02-12 07:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | rmi=a3177ee23a8a |
+| RMI-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-04 12:00; 7d: 2018-01-10 08:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| RMI-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-19 00:00; 7d: 2018-02-05 00:00 | none |  | rmi=a3177ee23a8a |
+| VST-H1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-08 10:00 | inside the span | 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars); 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | vst=f68e38651ada |
+| VST-H1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-08 10:00 | inside the span | 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars); 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars) | vst=f68e38651ada |
+| VST-H1 | t0 | T0-stub | 7d: pass; after zero volume: pass | 7d: 2018-01-08 10:00; after zero volume: 2018-06-26 23:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | T1-stub | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00; after zero volume: 2018-06-26 23:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | 2019Q1 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00; after zero volume: 2018-06-26 23:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00 | inside the span | 2019-05-15 03:00 to 2019-05-15 13:00 (10 bars); 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | 2019Q3 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00; after zero volume: 2019-05-16 10:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars); 2019-05-15 03:00 to 2019-05-15 13:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | 2019Q4 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00; after zero volume: 2019-05-16 10:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars); 2019-05-15 03:00 to 2019-05-15 13:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | 2020Q1 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00; after zero volume: 2019-05-16 10:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars); 2019-05-15 03:00 to 2019-05-15 13:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | 2020Q2 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00; after zero volume: 2019-05-16 10:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars); 2019-05-15 03:00 to 2019-05-15 13:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | 2020Q3 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00; after zero volume: 2019-05-16 10:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars); 2019-05-15 03:00 to 2019-05-15 13:00 (10 bars) | vst=f68e38651ada |
+| VST-H1 | t1 | 2020Q4 | 182d: pass; 7d: pass; after zero volume: pass | 182d: 2018-07-02 13:00; 7d: 2018-01-08 10:00; after zero volume: 2019-05-16 10:00 | before the span | 2018-02-08 01:00 to 2018-02-09 09:00 (32 bars); 2018-06-26 02:00 to 2018-06-26 12:00 (10 bars); 2019-05-15 03:00 to 2019-05-15 13:00 (10 bars) | vst=f68e38651ada |
+| VST-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-10 08:00; 7d: 2018-01-09 16:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| VST-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-12 00:00; 7d: 2018-01-18 00:00 | none |  | vst=f68e38651ada |
+| SMB-H1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t0 | T0-stub | 7d: pass | 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-10 09:00; 7d: 2018-01-16 01:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-17 16:00; 7d: 2018-01-31 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | T1-stub | 182d: fail; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| SMB-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-11-14 00:00; 7d: 2018-01-08 00:00 | none |  | smb=08f41ae7875d |
+| X-ST-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-ST-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | st=c8118961851e |
+| X-PMAX-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 20:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PMAX-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-24 00:00; 7d: 2018-03-27 00:00 | none |  | pmax=cf11f7780def |
+| X-PPST-H4 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t0 | T0-stub | 7d: pass | 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-H4 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-02 00:00; 7d: 2018-01-16 08:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-PPST-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-07-18 00:00; 7d: 2018-02-06 00:00 | none |  | ppst=e56156721043 |
+| X-AT-D1 | t0 | 2018Q2 | 7d: pass | 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t0 | 2018Q3 | 7d: pass | 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t0 | T0-stub | 7d: pass | 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | T1-stub | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | 2019Q1 | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | 2019Q2 | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | 2019Q3 | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | 2019Q4 | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | 2020Q1 | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | 2020Q2 | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | 2020Q3 | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
+| X-AT-D1 | t1 | 2020Q4 | 182d: pass; 7d: pass | 182d: 2018-08-06 00:00; 7d: 2018-01-22 00:00 | none |  | at=7c4db655d08e |
 
 Examinability per item and period:
 
@@ -1554,6 +1891,342 @@ Examinability per item and period:
 | DE50-D1 | 116 | t1 | 2020Q2 | 821 | True | True |  |
 | DE50-D1 | 116 | t1 | 2020Q3 | 912 | True | True |  |
 | DE50-D1 | 116 | t1 | 2020Q4 | 1004 | True | True |  |
+| ST-H1 | 53 | t0 | 2018Q2 | 2131 | True | True |  |
+| ST-H1 | 53 | t0 | 2018Q3 | 4310 | True | True |  |
+| ST-H1 | 53 | t0 | T0-stub | 6518 | True | True |  |
+| ST-H1 | 53 | t1 | T1-stub | 7545 | True | True |  |
+| ST-H1 | 53 | t1 | 2019Q1 | 8721 | True | True |  |
+| ST-H1 | 53 | t1 | 2019Q2 | 10881 | True | True |  |
+| ST-H1 | 53 | t1 | 2019Q3 | 13065 | True | True |  |
+| ST-H1 | 53 | t1 | 2019Q4 | 15273 | True | True |  |
+| ST-H1 | 53 | t1 | 2020Q1 | 17481 | True | True |  |
+| ST-H1 | 53 | t1 | 2020Q2 | 19664 | True | True |  |
+| ST-H1 | 53 | t1 | 2020Q3 | 21843 | True | True |  |
+| ST-H1 | 53 | t1 | 2020Q4 | 24051 | True | True |  |
+| ST-H4 | 53 | t0 | 2018Q2 | 540 | True | True |  |
+| ST-H4 | 53 | t0 | 2018Q3 | 1086 | True | True |  |
+| ST-H4 | 53 | t0 | T0-stub | 1638 | True | True |  |
+| ST-H4 | 53 | t1 | T1-stub | 1895 | True | True |  |
+| ST-H4 | 53 | t1 | 2019Q1 | 2189 | True | True |  |
+| ST-H4 | 53 | t1 | 2019Q2 | 2729 | True | True |  |
+| ST-H4 | 53 | t1 | 2019Q3 | 3275 | True | True |  |
+| ST-H4 | 53 | t1 | 2019Q4 | 3827 | True | True |  |
+| ST-H4 | 53 | t1 | 2020Q1 | 4379 | True | True |  |
+| ST-H4 | 53 | t1 | 2020Q2 | 4925 | True | True |  |
+| ST-H4 | 53 | t1 | 2020Q3 | 5470 | True | True |  |
+| ST-H4 | 53 | t1 | 2020Q4 | 6022 | True | True |  |
+| ST-D1 | 53 | t0 | 2018Q2 | 90 | True | True |  |
+| ST-D1 | 53 | t0 | 2018Q3 | 181 | True | True |  |
+| ST-D1 | 53 | t0 | T0-stub | 273 | True | True |  |
+| ST-D1 | 53 | t1 | T1-stub | 316 | True | True |  |
+| ST-D1 | 53 | t1 | 2019Q1 | 365 | True | True |  |
+| ST-D1 | 53 | t1 | 2019Q2 | 455 | True | True |  |
+| ST-D1 | 53 | t1 | 2019Q3 | 546 | True | True |  |
+| ST-D1 | 53 | t1 | 2019Q4 | 638 | True | True |  |
+| ST-D1 | 53 | t1 | 2020Q1 | 730 | True | True |  |
+| ST-D1 | 53 | t1 | 2020Q2 | 821 | True | True |  |
+| ST-D1 | 53 | t1 | 2020Q3 | 912 | True | True |  |
+| ST-D1 | 53 | t1 | 2020Q4 | 1004 | True | True |  |
+| PMAX-H1 | 53 | t0 | 2018Q2 | 2131 | True | True |  |
+| PMAX-H1 | 53 | t0 | 2018Q3 | 4310 | True | True |  |
+| PMAX-H1 | 53 | t0 | T0-stub | 6518 | True | True |  |
+| PMAX-H1 | 53 | t1 | T1-stub | 7545 | True | True |  |
+| PMAX-H1 | 53 | t1 | 2019Q1 | 8721 | True | True |  |
+| PMAX-H1 | 53 | t1 | 2019Q2 | 10881 | True | True |  |
+| PMAX-H1 | 53 | t1 | 2019Q3 | 13065 | True | True |  |
+| PMAX-H1 | 53 | t1 | 2019Q4 | 15273 | True | True |  |
+| PMAX-H1 | 53 | t1 | 2020Q1 | 17481 | True | True |  |
+| PMAX-H1 | 53 | t1 | 2020Q2 | 19664 | True | True |  |
+| PMAX-H1 | 53 | t1 | 2020Q3 | 21843 | True | True |  |
+| PMAX-H1 | 53 | t1 | 2020Q4 | 24051 | True | True |  |
+| PMAX-H4 | 53 | t0 | 2018Q2 | 540 | True | True |  |
+| PMAX-H4 | 53 | t0 | 2018Q3 | 1086 | True | True |  |
+| PMAX-H4 | 53 | t0 | T0-stub | 1638 | True | True |  |
+| PMAX-H4 | 53 | t1 | T1-stub | 1895 | True | True |  |
+| PMAX-H4 | 53 | t1 | 2019Q1 | 2189 | True | True |  |
+| PMAX-H4 | 53 | t1 | 2019Q2 | 2729 | True | True |  |
+| PMAX-H4 | 53 | t1 | 2019Q3 | 3275 | True | True |  |
+| PMAX-H4 | 53 | t1 | 2019Q4 | 3827 | True | True |  |
+| PMAX-H4 | 53 | t1 | 2020Q1 | 4379 | True | True |  |
+| PMAX-H4 | 53 | t1 | 2020Q2 | 4925 | True | True |  |
+| PMAX-H4 | 53 | t1 | 2020Q3 | 5470 | True | True |  |
+| PMAX-H4 | 53 | t1 | 2020Q4 | 6022 | True | True |  |
+| PMAX-D1 | 53 | t0 | 2018Q2 | 90 | True | True |  |
+| PMAX-D1 | 53 | t0 | 2018Q3 | 181 | True | True |  |
+| PMAX-D1 | 53 | t0 | T0-stub | 273 | True | True |  |
+| PMAX-D1 | 53 | t1 | T1-stub | 316 | True | True |  |
+| PMAX-D1 | 53 | t1 | 2019Q1 | 365 | True | True |  |
+| PMAX-D1 | 53 | t1 | 2019Q2 | 455 | True | True |  |
+| PMAX-D1 | 53 | t1 | 2019Q3 | 546 | True | True |  |
+| PMAX-D1 | 53 | t1 | 2019Q4 | 638 | True | True |  |
+| PMAX-D1 | 53 | t1 | 2020Q1 | 730 | True | True |  |
+| PMAX-D1 | 53 | t1 | 2020Q2 | 821 | True | True |  |
+| PMAX-D1 | 53 | t1 | 2020Q3 | 912 | True | True |  |
+| PMAX-D1 | 53 | t1 | 2020Q4 | 1004 | True | True |  |
+| PPST-H1 | 53 | t0 | 2018Q2 | 2131 | True | True |  |
+| PPST-H1 | 53 | t0 | 2018Q3 | 4310 | True | True |  |
+| PPST-H1 | 53 | t0 | T0-stub | 6518 | True | True |  |
+| PPST-H1 | 53 | t1 | T1-stub | 7545 | True | True |  |
+| PPST-H1 | 53 | t1 | 2019Q1 | 8721 | True | True |  |
+| PPST-H1 | 53 | t1 | 2019Q2 | 10881 | True | True |  |
+| PPST-H1 | 53 | t1 | 2019Q3 | 13065 | True | True |  |
+| PPST-H1 | 53 | t1 | 2019Q4 | 15273 | True | True |  |
+| PPST-H1 | 53 | t1 | 2020Q1 | 17481 | True | True |  |
+| PPST-H1 | 53 | t1 | 2020Q2 | 19664 | True | True |  |
+| PPST-H1 | 53 | t1 | 2020Q3 | 21843 | True | True |  |
+| PPST-H1 | 53 | t1 | 2020Q4 | 24051 | True | True |  |
+| PPST-H4 | 53 | t0 | 2018Q2 | 540 | True | True |  |
+| PPST-H4 | 53 | t0 | 2018Q3 | 1086 | True | True |  |
+| PPST-H4 | 53 | t0 | T0-stub | 1638 | True | True |  |
+| PPST-H4 | 53 | t1 | T1-stub | 1895 | True | True |  |
+| PPST-H4 | 53 | t1 | 2019Q1 | 2189 | True | True |  |
+| PPST-H4 | 53 | t1 | 2019Q2 | 2729 | True | True |  |
+| PPST-H4 | 53 | t1 | 2019Q3 | 3275 | True | True |  |
+| PPST-H4 | 53 | t1 | 2019Q4 | 3827 | True | True |  |
+| PPST-H4 | 53 | t1 | 2020Q1 | 4379 | True | True |  |
+| PPST-H4 | 53 | t1 | 2020Q2 | 4925 | True | True |  |
+| PPST-H4 | 53 | t1 | 2020Q3 | 5470 | True | True |  |
+| PPST-H4 | 53 | t1 | 2020Q4 | 6022 | True | True |  |
+| PPST-D1 | 53 | t0 | 2018Q2 | 90 | True | True |  |
+| PPST-D1 | 53 | t0 | 2018Q3 | 181 | True | True |  |
+| PPST-D1 | 53 | t0 | T0-stub | 273 | True | True |  |
+| PPST-D1 | 53 | t1 | T1-stub | 316 | True | True |  |
+| PPST-D1 | 53 | t1 | 2019Q1 | 365 | True | True |  |
+| PPST-D1 | 53 | t1 | 2019Q2 | 455 | True | True |  |
+| PPST-D1 | 53 | t1 | 2019Q3 | 546 | True | True |  |
+| PPST-D1 | 53 | t1 | 2019Q4 | 638 | True | True |  |
+| PPST-D1 | 53 | t1 | 2020Q1 | 730 | True | True |  |
+| PPST-D1 | 53 | t1 | 2020Q2 | 821 | True | True |  |
+| PPST-D1 | 53 | t1 | 2020Q3 | 912 | True | True |  |
+| PPST-D1 | 53 | t1 | 2020Q4 | 1004 | True | True |  |
+| AT-H1 | 17 | t0 | 2018Q2 | 2131 | True | True |  |
+| AT-H1 | 17 | t0 | 2018Q3 | 4310 | True | True |  |
+| AT-H1 | 17 | t0 | T0-stub | 6518 | True | True |  |
+| AT-H1 | 17 | t1 | T1-stub | 7545 | True | True |  |
+| AT-H1 | 17 | t1 | 2019Q1 | 8721 | True | True |  |
+| AT-H1 | 17 | t1 | 2019Q2 | 10881 | True | True |  |
+| AT-H1 | 17 | t1 | 2019Q3 | 13065 | True | True |  |
+| AT-H1 | 17 | t1 | 2019Q4 | 15273 | True | True |  |
+| AT-H1 | 17 | t1 | 2020Q1 | 17481 | True | True |  |
+| AT-H1 | 17 | t1 | 2020Q2 | 19664 | True | True |  |
+| AT-H1 | 17 | t1 | 2020Q3 | 21843 | True | True |  |
+| AT-H1 | 17 | t1 | 2020Q4 | 24051 | True | True |  |
+| AT-H4 | 17 | t0 | 2018Q2 | 540 | True | True |  |
+| AT-H4 | 17 | t0 | 2018Q3 | 1086 | True | True |  |
+| AT-H4 | 17 | t0 | T0-stub | 1638 | True | True |  |
+| AT-H4 | 17 | t1 | T1-stub | 1895 | True | True |  |
+| AT-H4 | 17 | t1 | 2019Q1 | 2189 | True | True |  |
+| AT-H4 | 17 | t1 | 2019Q2 | 2729 | True | True |  |
+| AT-H4 | 17 | t1 | 2019Q3 | 3275 | True | True |  |
+| AT-H4 | 17 | t1 | 2019Q4 | 3827 | True | True |  |
+| AT-H4 | 17 | t1 | 2020Q1 | 4379 | True | True |  |
+| AT-H4 | 17 | t1 | 2020Q2 | 4925 | True | True |  |
+| AT-H4 | 17 | t1 | 2020Q3 | 5470 | True | True |  |
+| AT-H4 | 17 | t1 | 2020Q4 | 6022 | True | True |  |
+| AT-D1 | 17 | t0 | 2018Q2 | 90 | True | True |  |
+| AT-D1 | 17 | t0 | 2018Q3 | 181 | True | True |  |
+| AT-D1 | 17 | t0 | T0-stub | 273 | True | True |  |
+| AT-D1 | 17 | t1 | T1-stub | 316 | True | True |  |
+| AT-D1 | 17 | t1 | 2019Q1 | 365 | True | True |  |
+| AT-D1 | 17 | t1 | 2019Q2 | 455 | True | True |  |
+| AT-D1 | 17 | t1 | 2019Q3 | 546 | True | True |  |
+| AT-D1 | 17 | t1 | 2019Q4 | 638 | True | True |  |
+| AT-D1 | 17 | t1 | 2020Q1 | 730 | True | True |  |
+| AT-D1 | 17 | t1 | 2020Q2 | 821 | True | True |  |
+| AT-D1 | 17 | t1 | 2020Q3 | 912 | True | True |  |
+| AT-D1 | 17 | t1 | 2020Q4 | 1004 | True | True |  |
+| RMI-H1 | 77 | t0 | 2018Q2 | 2131 | True | True |  |
+| RMI-H1 | 77 | t0 | 2018Q3 | 4310 | True | True |  |
+| RMI-H1 | 77 | t0 | T0-stub | 6518 | True | True |  |
+| RMI-H1 | 77 | t1 | T1-stub | 7545 | True | True |  |
+| RMI-H1 | 77 | t1 | 2019Q1 | 8721 | True | True |  |
+| RMI-H1 | 77 | t1 | 2019Q2 | 10881 | True | True |  |
+| RMI-H1 | 77 | t1 | 2019Q3 | 13065 | True | True |  |
+| RMI-H1 | 77 | t1 | 2019Q4 | 15273 | True | True |  |
+| RMI-H1 | 77 | t1 | 2020Q1 | 17481 | True | True |  |
+| RMI-H1 | 77 | t1 | 2020Q2 | 19664 | True | True |  |
+| RMI-H1 | 77 | t1 | 2020Q3 | 21843 | True | True |  |
+| RMI-H1 | 77 | t1 | 2020Q4 | 24051 | True | True |  |
+| RMI-H4 | 77 | t0 | 2018Q2 | 540 | True | True |  |
+| RMI-H4 | 77 | t0 | 2018Q3 | 1086 | True | True |  |
+| RMI-H4 | 77 | t0 | T0-stub | 1638 | True | True |  |
+| RMI-H4 | 77 | t1 | T1-stub | 1895 | True | True |  |
+| RMI-H4 | 77 | t1 | 2019Q1 | 2189 | True | True |  |
+| RMI-H4 | 77 | t1 | 2019Q2 | 2729 | True | True |  |
+| RMI-H4 | 77 | t1 | 2019Q3 | 3275 | True | True |  |
+| RMI-H4 | 77 | t1 | 2019Q4 | 3827 | True | True |  |
+| RMI-H4 | 77 | t1 | 2020Q1 | 4379 | True | True |  |
+| RMI-H4 | 77 | t1 | 2020Q2 | 4925 | True | True |  |
+| RMI-H4 | 77 | t1 | 2020Q3 | 5470 | True | True |  |
+| RMI-H4 | 77 | t1 | 2020Q4 | 6022 | True | True |  |
+| RMI-D1 | 77 | t0 | 2018Q2 | 90 | True | True |  |
+| RMI-D1 | 77 | t0 | 2018Q3 | 181 | True | True |  |
+| RMI-D1 | 77 | t0 | T0-stub | 273 | True | True |  |
+| RMI-D1 | 77 | t1 | T1-stub | 316 | True | True |  |
+| RMI-D1 | 77 | t1 | 2019Q1 | 365 | True | True |  |
+| RMI-D1 | 77 | t1 | 2019Q2 | 455 | True | True |  |
+| RMI-D1 | 77 | t1 | 2019Q3 | 546 | True | True |  |
+| RMI-D1 | 77 | t1 | 2019Q4 | 638 | True | True |  |
+| RMI-D1 | 77 | t1 | 2020Q1 | 730 | True | True |  |
+| RMI-D1 | 77 | t1 | 2020Q2 | 821 | True | True |  |
+| RMI-D1 | 77 | t1 | 2020Q3 | 912 | True | True |  |
+| RMI-D1 | 77 | t1 | 2020Q4 | 1004 | True | True |  |
+| VST-H1 | 117 | t0 | 2018Q2 | 2131 | True | False | not examinable (data): a zero-volume run in its span |
+| VST-H1 | 117 | t0 | 2018Q3 | 4310 | True | False | not examinable (data): a zero-volume run in its span |
+| VST-H1 | 117 | t0 | T0-stub | 6518 | True | True |  |
+| VST-H1 | 117 | t1 | T1-stub | 7545 | True | True |  |
+| VST-H1 | 117 | t1 | 2019Q1 | 8721 | True | True |  |
+| VST-H1 | 117 | t1 | 2019Q2 | 10881 | True | False | not examinable (data): a zero-volume run in its span |
+| VST-H1 | 117 | t1 | 2019Q3 | 13065 | True | True |  |
+| VST-H1 | 117 | t1 | 2019Q4 | 15273 | True | True |  |
+| VST-H1 | 117 | t1 | 2020Q1 | 17481 | True | True |  |
+| VST-H1 | 117 | t1 | 2020Q2 | 19664 | True | True |  |
+| VST-H1 | 117 | t1 | 2020Q3 | 21843 | True | True |  |
+| VST-H1 | 117 | t1 | 2020Q4 | 24051 | True | True |  |
+| VST-H4 | 117 | t0 | 2018Q2 | 540 | True | True |  |
+| VST-H4 | 117 | t0 | 2018Q3 | 1086 | True | True |  |
+| VST-H4 | 117 | t0 | T0-stub | 1638 | True | True |  |
+| VST-H4 | 117 | t1 | T1-stub | 1895 | True | True |  |
+| VST-H4 | 117 | t1 | 2019Q1 | 2189 | True | True |  |
+| VST-H4 | 117 | t1 | 2019Q2 | 2729 | True | True |  |
+| VST-H4 | 117 | t1 | 2019Q3 | 3275 | True | True |  |
+| VST-H4 | 117 | t1 | 2019Q4 | 3827 | True | True |  |
+| VST-H4 | 117 | t1 | 2020Q1 | 4379 | True | True |  |
+| VST-H4 | 117 | t1 | 2020Q2 | 4925 | True | True |  |
+| VST-H4 | 117 | t1 | 2020Q3 | 5470 | True | True |  |
+| VST-H4 | 117 | t1 | 2020Q4 | 6022 | True | True |  |
+| VST-D1 | 117 | t0 | 2018Q2 | 90 | False | False | warm-up: 90 closed bars, W = 117 |
+| VST-D1 | 117 | t0 | 2018Q3 | 181 | True | True |  |
+| VST-D1 | 117 | t0 | T0-stub | 273 | True | True |  |
+| VST-D1 | 117 | t1 | T1-stub | 316 | True | True |  |
+| VST-D1 | 117 | t1 | 2019Q1 | 365 | True | True |  |
+| VST-D1 | 117 | t1 | 2019Q2 | 455 | True | True |  |
+| VST-D1 | 117 | t1 | 2019Q3 | 546 | True | True |  |
+| VST-D1 | 117 | t1 | 2019Q4 | 638 | True | True |  |
+| VST-D1 | 117 | t1 | 2020Q1 | 730 | True | True |  |
+| VST-D1 | 117 | t1 | 2020Q2 | 821 | True | True |  |
+| VST-D1 | 117 | t1 | 2020Q3 | 912 | True | True |  |
+| VST-D1 | 117 | t1 | 2020Q4 | 1004 | True | True |  |
+| SMB-H1 | 50 | t0 | 2018Q2 | 2131 | True | True |  |
+| SMB-H1 | 50 | t0 | 2018Q3 | 4310 | True | True |  |
+| SMB-H1 | 50 | t0 | T0-stub | 6518 | True | True |  |
+| SMB-H1 | 50 | t1 | T1-stub | 7545 | True | True |  |
+| SMB-H1 | 50 | t1 | 2019Q1 | 8721 | True | True |  |
+| SMB-H1 | 50 | t1 | 2019Q2 | 10881 | True | True |  |
+| SMB-H1 | 50 | t1 | 2019Q3 | 13065 | True | True |  |
+| SMB-H1 | 50 | t1 | 2019Q4 | 15273 | True | True |  |
+| SMB-H1 | 50 | t1 | 2020Q1 | 17481 | True | True |  |
+| SMB-H1 | 50 | t1 | 2020Q2 | 19664 | True | True |  |
+| SMB-H1 | 50 | t1 | 2020Q3 | 21843 | True | True |  |
+| SMB-H1 | 50 | t1 | 2020Q4 | 24051 | True | True |  |
+| SMB-H4 | 50 | t0 | 2018Q2 | 540 | True | True |  |
+| SMB-H4 | 50 | t0 | 2018Q3 | 1086 | True | True |  |
+| SMB-H4 | 50 | t0 | T0-stub | 1638 | True | True |  |
+| SMB-H4 | 50 | t1 | T1-stub | 1895 | True | True |  |
+| SMB-H4 | 50 | t1 | 2019Q1 | 2189 | True | True |  |
+| SMB-H4 | 50 | t1 | 2019Q2 | 2729 | True | True |  |
+| SMB-H4 | 50 | t1 | 2019Q3 | 3275 | True | True |  |
+| SMB-H4 | 50 | t1 | 2019Q4 | 3827 | True | True |  |
+| SMB-H4 | 50 | t1 | 2020Q1 | 4379 | True | True |  |
+| SMB-H4 | 50 | t1 | 2020Q2 | 4925 | True | True |  |
+| SMB-H4 | 50 | t1 | 2020Q3 | 5470 | True | True |  |
+| SMB-H4 | 50 | t1 | 2020Q4 | 6022 | True | True |  |
+| SMB-D1 | 50 | t0 | 2018Q2 | 90 | True | True |  |
+| SMB-D1 | 50 | t0 | 2018Q3 | 181 | True | True |  |
+| SMB-D1 | 50 | t0 | T0-stub | 273 | True | True |  |
+| SMB-D1 | 50 | t1 | T1-stub | 316 | True | False | warm-up: a merge check fails |
+| SMB-D1 | 50 | t1 | 2019Q1 | 365 | True | True |  |
+| SMB-D1 | 50 | t1 | 2019Q2 | 455 | True | True |  |
+| SMB-D1 | 50 | t1 | 2019Q3 | 546 | True | True |  |
+| SMB-D1 | 50 | t1 | 2019Q4 | 638 | True | True |  |
+| SMB-D1 | 50 | t1 | 2020Q1 | 730 | True | True |  |
+| SMB-D1 | 50 | t1 | 2020Q2 | 821 | True | True |  |
+| SMB-D1 | 50 | t1 | 2020Q3 | 912 | True | True |  |
+| SMB-D1 | 50 | t1 | 2020Q4 | 1004 | True | True |  |
+| X-ST-H4 | 53 | t0 | 2018Q2 | 540 | True | True |  |
+| X-ST-H4 | 53 | t0 | 2018Q3 | 1086 | True | True |  |
+| X-ST-H4 | 53 | t0 | T0-stub | 1638 | True | True |  |
+| X-ST-H4 | 53 | t1 | T1-stub | 1895 | True | True |  |
+| X-ST-H4 | 53 | t1 | 2019Q1 | 2189 | True | True |  |
+| X-ST-H4 | 53 | t1 | 2019Q2 | 2729 | True | True |  |
+| X-ST-H4 | 53 | t1 | 2019Q3 | 3275 | True | True |  |
+| X-ST-H4 | 53 | t1 | 2019Q4 | 3827 | True | True |  |
+| X-ST-H4 | 53 | t1 | 2020Q1 | 4379 | True | True |  |
+| X-ST-H4 | 53 | t1 | 2020Q2 | 4925 | True | True |  |
+| X-ST-H4 | 53 | t1 | 2020Q3 | 5470 | True | True |  |
+| X-ST-H4 | 53 | t1 | 2020Q4 | 6022 | True | True |  |
+| X-ST-D1 | 53 | t0 | 2018Q2 | 90 | True | True |  |
+| X-ST-D1 | 53 | t0 | 2018Q3 | 181 | True | True |  |
+| X-ST-D1 | 53 | t0 | T0-stub | 273 | True | True |  |
+| X-ST-D1 | 53 | t1 | T1-stub | 316 | True | True |  |
+| X-ST-D1 | 53 | t1 | 2019Q1 | 365 | True | True |  |
+| X-ST-D1 | 53 | t1 | 2019Q2 | 455 | True | True |  |
+| X-ST-D1 | 53 | t1 | 2019Q3 | 546 | True | True |  |
+| X-ST-D1 | 53 | t1 | 2019Q4 | 638 | True | True |  |
+| X-ST-D1 | 53 | t1 | 2020Q1 | 730 | True | True |  |
+| X-ST-D1 | 53 | t1 | 2020Q2 | 821 | True | True |  |
+| X-ST-D1 | 53 | t1 | 2020Q3 | 912 | True | True |  |
+| X-ST-D1 | 53 | t1 | 2020Q4 | 1004 | True | True |  |
+| X-PMAX-H4 | 53 | t0 | 2018Q2 | 540 | True | True |  |
+| X-PMAX-H4 | 53 | t0 | 2018Q3 | 1086 | True | True |  |
+| X-PMAX-H4 | 53 | t0 | T0-stub | 1638 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | T1-stub | 1895 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | 2019Q1 | 2189 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | 2019Q2 | 2729 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | 2019Q3 | 3275 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | 2019Q4 | 3827 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | 2020Q1 | 4379 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | 2020Q2 | 4925 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | 2020Q3 | 5470 | True | True |  |
+| X-PMAX-H4 | 53 | t1 | 2020Q4 | 6022 | True | True |  |
+| X-PMAX-D1 | 53 | t0 | 2018Q2 | 90 | True | True |  |
+| X-PMAX-D1 | 53 | t0 | 2018Q3 | 181 | True | True |  |
+| X-PMAX-D1 | 53 | t0 | T0-stub | 273 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | T1-stub | 316 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | 2019Q1 | 365 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | 2019Q2 | 455 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | 2019Q3 | 546 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | 2019Q4 | 638 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | 2020Q1 | 730 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | 2020Q2 | 821 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | 2020Q3 | 912 | True | True |  |
+| X-PMAX-D1 | 53 | t1 | 2020Q4 | 1004 | True | True |  |
+| X-PPST-H4 | 53 | t0 | 2018Q2 | 540 | True | True |  |
+| X-PPST-H4 | 53 | t0 | 2018Q3 | 1086 | True | True |  |
+| X-PPST-H4 | 53 | t0 | T0-stub | 1638 | True | True |  |
+| X-PPST-H4 | 53 | t1 | T1-stub | 1895 | True | True |  |
+| X-PPST-H4 | 53 | t1 | 2019Q1 | 2189 | True | True |  |
+| X-PPST-H4 | 53 | t1 | 2019Q2 | 2729 | True | True |  |
+| X-PPST-H4 | 53 | t1 | 2019Q3 | 3275 | True | True |  |
+| X-PPST-H4 | 53 | t1 | 2019Q4 | 3827 | True | True |  |
+| X-PPST-H4 | 53 | t1 | 2020Q1 | 4379 | True | True |  |
+| X-PPST-H4 | 53 | t1 | 2020Q2 | 4925 | True | True |  |
+| X-PPST-H4 | 53 | t1 | 2020Q3 | 5470 | True | True |  |
+| X-PPST-H4 | 53 | t1 | 2020Q4 | 6022 | True | True |  |
+| X-PPST-D1 | 53 | t0 | 2018Q2 | 90 | True | True |  |
+| X-PPST-D1 | 53 | t0 | 2018Q3 | 181 | True | True |  |
+| X-PPST-D1 | 53 | t0 | T0-stub | 273 | True | True |  |
+| X-PPST-D1 | 53 | t1 | T1-stub | 316 | True | True |  |
+| X-PPST-D1 | 53 | t1 | 2019Q1 | 365 | True | True |  |
+| X-PPST-D1 | 53 | t1 | 2019Q2 | 455 | True | True |  |
+| X-PPST-D1 | 53 | t1 | 2019Q3 | 546 | True | True |  |
+| X-PPST-D1 | 53 | t1 | 2019Q4 | 638 | True | True |  |
+| X-PPST-D1 | 53 | t1 | 2020Q1 | 730 | True | True |  |
+| X-PPST-D1 | 53 | t1 | 2020Q2 | 821 | True | True |  |
+| X-PPST-D1 | 53 | t1 | 2020Q3 | 912 | True | True |  |
+| X-PPST-D1 | 53 | t1 | 2020Q4 | 1004 | True | True |  |
+| X-AT-D1 | 17 | t0 | 2018Q2 | 90 | True | True |  |
+| X-AT-D1 | 17 | t0 | 2018Q3 | 181 | True | True |  |
+| X-AT-D1 | 17 | t0 | T0-stub | 273 | True | True |  |
+| X-AT-D1 | 17 | t1 | T1-stub | 316 | True | True |  |
+| X-AT-D1 | 17 | t1 | 2019Q1 | 365 | True | True |  |
+| X-AT-D1 | 17 | t1 | 2019Q2 | 455 | True | True |  |
+| X-AT-D1 | 17 | t1 | 2019Q3 | 546 | True | True |  |
+| X-AT-D1 | 17 | t1 | 2019Q4 | 638 | True | True |  |
+| X-AT-D1 | 17 | t1 | 2020Q1 | 730 | True | True |  |
+| X-AT-D1 | 17 | t1 | 2020Q2 | 821 | True | True |  |
+| X-AT-D1 | 17 | t1 | 2020Q3 | 912 | True | True |  |
+| X-AT-D1 | 17 | t1 | 2020Q4 | 1004 | True | True |  |
 <!-- /bot_filters2:warmup-BTCUSDm -->
 
 ## 5. The eligible set per base and window (PREREG 4.5)
@@ -1583,8 +2256,8 @@ Against the plan's expected sets (4.5; a difference is logged in DEVIATIONS.md):
 | xau_top2 | 31 | 26 | 24 | - | - | DE50-D1, SMB-D1 | - |
 | xau_top2_s100 | 31 | 26 | 24 | - | - | DE50-D1, SMB-D1 | - |
 | xau_top2_msd | 31 | 26 | 24 | - | - | DE50-D1, SMB-D1 | - |
-| btc_top2 | 10 | 8 | 8 | - | - | - | - |
-| btc_turtle | 10 | 8 | 8 | - | - | - | - |
+| btc_top2 | 31 | 26 | 25 | - | - | SMB-D1 | - |
+| btc_turtle | 31 | 26 | 25 | - | - | SMB-D1 | - |
 
 Per base and filter:
 
@@ -1765,6 +2438,55 @@ Per base and filter:
 | xau_top2_msd | SMB-H1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  | smb=08f41ae7875d |
 | xau_top2_msd | SMB-H4 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q1;2017Q2;2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  | smb=08f41ae7875d |
 | xau_top2_msd | SMB-D1 | True | False | 2016Q2;2016Q3;2016Q4 | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 | 2017Q3;2017Q4;2018Q1;2018Q2;2018Q3;T2-stub |  | smb=08f41ae7875d |
+| btc_top2 | ST-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | st=c8118961851e |
+| btc_top2 | ST-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | st=c8118961851e |
+| btc_top2 | ST-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | st=c8118961851e |
+| btc_top2 | PMAX-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | pmax=cf11f7780def |
+| btc_top2 | PMAX-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | pmax=cf11f7780def |
+| btc_top2 | PMAX-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | pmax=cf11f7780def |
+| btc_top2 | PPST-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | ppst=e56156721043 |
+| btc_top2 | PPST-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | ppst=e56156721043 |
+| btc_top2 | PPST-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | ppst=e56156721043 |
+| btc_top2 | AT-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | at=7c4db655d08e |
+| btc_top2 | AT-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | at=7c4db655d08e |
+| btc_top2 | AT-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | at=7c4db655d08e |
+| btc_top2 | RMI-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | rmi=a3177ee23a8a |
+| btc_top2 | RMI-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | rmi=a3177ee23a8a |
+| btc_top2 | RMI-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | rmi=a3177ee23a8a |
+| btc_top2 | VST-H1 | False | True | T0-stub | T1-stub;2019Q1;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | VST: information only (its licence); not examinable on T0 | vst=f68e38651ada |
+| btc_top2 | VST-H4 | False | True | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | VST: information only (its licence) | vst=f68e38651ada |
+| btc_top2 | VST-D1 | False | True | 2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | VST: information only (its licence) | vst=f68e38651ada |
+| btc_top2 | SMB-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | smb=08f41ae7875d |
+| btc_top2 | SMB-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | smb=08f41ae7875d |
+| btc_top2 | SMB-D1 | True | False | 2018Q2;2018Q3;T0-stub | 2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | smb=08f41ae7875d |
+| btc_turtle | ST-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | st=c8118961851e |
+| btc_turtle | ST-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | st=c8118961851e |
+| btc_turtle | ST-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | st=c8118961851e |
+| btc_turtle | PMAX-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | pmax=cf11f7780def |
+| btc_turtle | PMAX-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | pmax=cf11f7780def |
+| btc_turtle | PMAX-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | pmax=cf11f7780def |
+| btc_turtle | PPST-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | ppst=e56156721043 |
+| btc_turtle | PPST-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | ppst=e56156721043 |
+| btc_turtle | PPST-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | ppst=e56156721043 |
+| btc_turtle | AT-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | at=7c4db655d08e |
+| btc_turtle | AT-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | at=7c4db655d08e |
+| btc_turtle | AT-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | at=7c4db655d08e |
+| btc_turtle | RMI-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | rmi=a3177ee23a8a |
+| btc_turtle | RMI-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | rmi=a3177ee23a8a |
+| btc_turtle | RMI-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | rmi=a3177ee23a8a |
+| btc_turtle | VST-H1 | False | True | T0-stub | T1-stub;2019Q1;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | VST: information only (its licence); not examinable on T0 | vst=f68e38651ada |
+| btc_turtle | VST-H4 | False | True | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | VST: information only (its licence) | vst=f68e38651ada |
+| btc_turtle | VST-D1 | False | True | 2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  | VST: information only (its licence) | vst=f68e38651ada |
+| btc_turtle | SMB-H1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | smb=08f41ae7875d |
+| btc_turtle | SMB-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | smb=08f41ae7875d |
+| btc_turtle | SMB-D1 | True | False | 2018Q2;2018Q3;T0-stub | 2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | smb=08f41ae7875d |
+| btc_turtle | EXIT:X-ST-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | st=c8118961851e |
+| btc_turtle | EXIT:X-ST-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | st=c8118961851e |
+| btc_turtle | EXIT:X-PMAX-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | pmax=cf11f7780def |
+| btc_turtle | EXIT:X-PMAX-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | pmax=cf11f7780def |
+| btc_turtle | EXIT:X-PPST-H4 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | ppst=e56156721043 |
+| btc_turtle | EXIT:X-PPST-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | ppst=e56156721043 |
+| btc_turtle | EXIT:X-AT-D1 | True | False | 2018Q2;2018Q3;T0-stub | T1-stub;2019Q1;2019Q2;2019Q3;2019Q4;2020Q1;2020Q2;2020Q3;2020Q4 |  |  | at=7c4db655d08e |
 <!-- /bot_filters2:eligible -->
 
 ## 6. The bases recomputed (PREREG 5)

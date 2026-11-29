@@ -591,3 +591,16 @@ what (a) lists (PREREG 12, item 6). The admission fixes which port blobs the row
 SMB (and the Turtle's exits) read; it moves no value. Can move: no result.
 
 (Checked and corrected before any result, 29 Nov 2026.)
+
+## 7. The eligible sets of the filters that read a study-4 port (PREREG 4.5), fixed before their Development runs
+
+Written on 29 Nov 2026 at about 09:35 IST. `warmup --ports st,ppst,pmax,rmi,smb,vst,at` fixed the eligibility of the
+21 port filters in `BUILD.md` and `eligible.csv` before their first Development run (gold at 07:28 IST, BTC at 09:27
+IST; the runs followed at 07:29 and 09:27). Named by kind; no value about bars before 2021-01-01.
+
+- **Gold** (each of the five gold bases): 26 of 31 singles eligible, the plan's 24 plus DE50-D1 and SMB-D1, whose
+  conditions in 4.5 held. **BTC** (Top 2 and the Turtle): 26 of 31, the plan's 25 plus SMB-D1, whose condition held.
+  The Turtle's seven exits are all eligible, as the plan expects.
+- Not eligible on every base, as the plan says: PSX-D1 and E200-D1 (not examinable on T0) and VST-H1, VST-H4, VST-D1
+  (information only, the licence). Nothing is missing from the expected sets and nothing lies beyond them.
+- **What it can move.** Nothing: the sets are those the rule fixed before any port-filter result existed.
