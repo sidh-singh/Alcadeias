@@ -2018,3 +2018,22 @@ They changed:
   counts were written, in the same queue, and `run` began right after; this entry was written while `run` computed
   its first parts, before any result of a rule was read or used. `grid` only enumerates the rows and reads no data;
   the counts do not change what `run` computes.
+
+## 9. The independent re-derivation (PREREG 7.5 item 1), before the freeze (29 Nov 2026, about 16:45 IST)
+
+`REDERIVATION.md` records it. Seven agents that did not use the harness's execution code re-executed the seven
+would-be champions' decisions with their own fill-and-exit code, on `d`, `v` and `dv` at x1.0, x1.5 and x2.0: all
+3,576 trade lines, 4,221 score cells, 336 quarter lines and 4,305 week lines are identical to the run's text. Another
+agent re-derived the selection from the result files with its own code: it agrees in every column of
+`qualification.csv` and `champions.csv` and in every table of `CANDIDATES.md`. No difference was found. Two
+observations, which move nothing, are logged here:
+
+- **A float residue in rule 5 (entry 4, item 11).** `net_ex5` is net minus the sum of the five largest trade P/Ls. On
+  a row with fewer than five trades this should be exactly 0, and entry 4 item 11 reads such a row as failing rule 5.
+  On `BTCUSDm|1D|VST|VS-H|LO|F0|X0|S2` (4 trades on `dv`) the two sums are added in different orders and leave
+  +4.3e-14, so its rule 5 reads True. The row fails rules 2, 3 and 4 and is VST information, so it never qualifies;
+  the other 27 rows with fewer than five trades read False. No qualifier, rank or role changes.
+- **Rule 3's quarters.** Rule 3 counts the positive quarters among `d`'s 12 calendar quarters, as 7.3 words it; select
+  and the re-derivation both read it so. Counting only the quarters with a position open would let two gold PPST LO
+  E200 rows (XT2, XT3) qualify, and the XT3 row would replace gold's PPST champion; the finalists would not change.
+  This is a sensitivity of the reading, not a difference, and the plan's wording governs.
