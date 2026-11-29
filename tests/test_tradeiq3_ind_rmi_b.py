@@ -15,13 +15,25 @@ specification is ``backtest_results/tradeiq_supertrend/survey/spec_rmi.md``).
 4. The invariants, a vectorised formulation of every key (equal bit for bit, also with other inputs), and the
    sharpness check of the spec's section 10: each deliberate break changes the outputs, the EMA seed only early.
 5. Truncation invariance: the outputs up to bar T are unchanged when the bars after T are removed or changed.
-6. Real bars (skipped when the tick store is absent): gold and BTC 1H / 4H / 1D from ``tradeiq2_market.load(symbol,
-   end="2026-11-13")`` and ``Context(mk).bars(tf)``; gold with its tick volume, BTC with the Binance volume
-   (``Context.volume``) and with its tick volume (the sensitivity of the spec's section 7). Nothing after 2026-11-13
-   is loaded. Indicator values and event counts only. One symbol's M1 bars are in memory at a time.
+6. The line the tests read, ``osc`` (PREREG 6.3's RMI-R rows: the RSI alone in place of the average), on synthetic
+   bars only. The keyword and its refusals. The vectorised formulation with the RSI as the line (the key ``rsi_mfi``)
+   in the four operands (L31-L33, L36), bit for bit, also with other inputs. Everything outside the signal chain
+   unchanged, the MFI included, and neither the line nor a signal key reading the volume. Hand-checked cases where
+   the RSI and the average part: a cross of the RSI alone, the volume moving the average, the SELL level, no volume at
+   all. The RSI exactly at 66.0 and at 30.0, and an EMA that stops. The warm-up (under the first-value seed the line
+   starts on bar 1). Short series and truncation. Every reading composed with it. For each of the four operands, a
+   case that a port reading the average there fails.
+7. Real bars (skipped when the tick store is absent), through study 4's shim: ``tradeiq3_market.load3(symbol,
+   end="2026-11-13")`` and ``Context3(mk).bars(tf)``, gold and BTC at 1H / 4H / 1D and the claim markets EURUSDm,
+   GBPUSDm, USDJPYm and USTECm at 4H (PREREG 5.6, 6.11), with the volumes ``Context3`` serves: every market's tick
+   volume, and BTC's Binance volume of the klines ``load3`` sets (PREREG 2.3; BTC's tick volume is the sensitivity of
+   the spec's section 7). Both lines (``osc``). Nothing at or after 2026-11-13 00:00 UTC is loaded. Indicator values
+   only; every check reports pass or fail and nothing else (PREREG 3.4; 11, item 9). One market's M1 bars are in
+   memory at a time.
 
 Port A (``backtesting/research/tradeiq3_ind_rmi.py``) is not imported, and its code was not read (only its docstring's
 contract, to confirm the KEYS names and dtypes); the two are compared later, in ``tests/test_tradeiq3_ind_rmi.py``.
+Section 6 was written with port A and its tests unopened.
 """
 
 from __future__ import annotations
@@ -37,8 +49,9 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from backtesting.data import store
+from backtesting.research import tradeiq3_market as T3
 from backtesting.research import tradeiq_ind as I
-from backtesting.research import tradeiq_market as TM
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tradeiq3_oracle_rmi as O  # noqa: E402
@@ -115,10 +128,12 @@ def np_mfi(tp, v, n=14):
     return upper, lower, mf
 
 
-def np_rmi(o, h, l, c, v, length=14, pmom=66, nmom=30):
+def np_rmi(o, h, l, c, v, length=14, pmom=66, nmom=30, osc="rsi_mfi"):
     """A vectorised formulation of every key: study 1's helpers for the RSI, the EMA, the ATR, the history and the
     sums, ``np_mfi``, numpy for the rest and a plain loop for the state. The arithmetic order is the oracle's, so the
-    two agree bit for bit. (``math_sum`` refuses an na inside a series: no window may have a zero range sum.)"""
+    two agree bit for bit. (``math_sum`` refuses an na inside a series: no window may have a zero range sum.)
+    ``osc="rsi"``: the house RSI in place of the average as the line ``rsi_mfi``, and so in the two conditions;
+    nothing else changed."""
     o, h, l, c, v = (np.asarray(x, np.float64) for x in (o, h, l, c, v))
     n = c.size
     dc = I.change(c)
@@ -128,13 +143,14 @@ def np_rmi(o, h, l, c, v, length=14, pmom=66, nmom=30):
     rsi = I.rsi(c, length)
     tp = (h + l + c) / 3
     upper, lower, mf = np_mfi(tp, v, length)
-    rsi_mfi = (rsi + mf) / 2
+    rsi_mfi = rsi.copy() if osc == "rsi" else (rsi + mf) / 2         # the line x (L25; RMI-R: the RSI alone)
     e = I.ema(c, 5)
     de = I.change(e)
-    rm1 = I.hist(rsi_mfi, 1)
+    x = rsi_mfi                                                      # the line L31-L33 and L36 read
+    rm1 = I.hist(x, 1)
     with np.errstate(invalid="ignore"):
-        p_mom = (rm1 < pmom) & (rsi_mfi > pmom) & (rsi_mfi > nmom) & (de > 0)
-        n_mom = (rsi_mfi < nmom) & (de < 0)
+        p_mom = (rm1 < pmom) & (x > pmom) & (x > nmom) & (de > 0)
+        n_mom = (x < nmom) & (de < 0)
     side = np.zeros(n, np.int8)
     s = 0
     for t in range(n):
@@ -163,20 +179,22 @@ def np_rmi(o, h, l, c, v, length=14, pmom=66, nmom=30):
                 S=S, weight=weight, num=num, tw=tw, rwma=rwma, RWMA=line, max=line + band, min=line - band)
 
 
-def check_invariants(r):
-    """The state machine of L40-L46 and L90-L101, and the line of L70 / L81-L82, on any bars and inputs."""
+def check_invariants(r, start="none"):
+    """The state machine of L40-L46 and L90-L101, and the line of L70 / L81-L82, on any bars and inputs (``start``:
+    the reading ``start_state`` the output was computed with)."""
     pos, neg, buy, sell = r["positive"], r["negative"], r["BUY"], r["SELL"]
     assert not np.any(r["p_mom"] & r["n_mom"])                       # p_mom needs > nmom, n_mom < nmom
     assert not np.any(pos & neg) and not np.any(buy & sell)
     ev = O.events(r)
-    if ev:                                                           # before the first event neither state
-        t0 = ev[0][0]
+    t0 = ev[0][0] if ev else pos.size
+    if start == "none":                                              # before the first event neither state
         assert not pos[:t0].any() and not neg[:t0].any()
+    else:                                                            # before it, the starting side
+        assert np.all(r[start][:t0]) and not r["negative" if start == "positive" else "positive"][:t0].any()
+    if ev:
         assert np.all(pos[t0:] ^ neg[t0:])                           # after it, exactly one
         sides = [s for _, s in ev]
         assert all(a != b for a, b in zip(sides, sides[1:]))         # BUY and SELL alternate
-    else:
-        assert not pos.any() and not neg.any()
     assert not buy[:1].any() and not sell[:1].any()
     assert np.array_equal(buy[1:], pos[1:] & ~pos[:-1]) and np.array_equal(sell[1:], neg[1:] & ~neg[:-1])
     # the state changes only on an event bar, and an event sets its side
@@ -264,15 +282,17 @@ def hand6_stuck():
 
 def test_contract_signature_keys_dtypes():
     sig = inspect.signature(O.rmi)
-    assert list(sig.parameters) == ["o", "h", "l", "c", "v", "length", "pmom", "nmom", "momentum", "loss",
+    assert list(sig.parameters) == ["o", "h", "l", "c", "v", "length", "pmom", "nmom", "osc", "momentum", "loss",
                                     "rma_seed", "rsi_guard", "div0", "buy_prev", "sell_test", "ema_seed",
                                     "lazy_and", "range_mean", "band_delay", "start_state"]
     defaults = {k: p.default for k, p in sig.parameters.items() if p.default is not inspect.Parameter.empty}
-    assert defaults == dict(v=None, length=14, pmom=66, nmom=30, momentum=1, loss="neg_min", rma_seed="sma",
-                            rsi_guard="script", div0="ieee", buy_prev="lt", sell_test="level", ema_seed="first",
-                            lazy_and=False, range_mean="own_sum", band_delay="min", start_state="none")
+    assert defaults == dict(v=None, length=14, pmom=66, nmom=30, osc="rsi_mfi", momentum=1, loss="neg_min",
+                            rma_seed="sma", rsi_guard="script", div0="ieee", buy_prev="lt", sell_test="level",
+                            ema_seed="first", lazy_and=False, range_mean="own_sum", band_delay="min",
+                            start_state="none")
     for k, vals in O.READINGS.items():                             # every reading's default is the script's
         assert defaults[k] == vals[0] and type(defaults[k]) is type(vals[0]), k
+    assert defaults["osc"] == O.OSCS[0] and "osc" not in O.READINGS   # an input of the study's rows (section 6)
     assert all(sig.parameters[k].kind is inspect.Parameter.KEYWORD_ONLY for k in list(sig.parameters)[5:])
     assert len(O.KEYS) == len(set(O.KEYS)) == 28
     r = O.rmi(*walk(300, 1))
@@ -1021,86 +1041,516 @@ def test_truncation_invariance(seed, p0, vol):
     assert all(same(other[k][:T + 1], full[k][:T + 1]) for k in O.KEYS + O.EXTRA_KEYS)
 
 
-# ───────────────────────────── 6. the real bars (to 2026-11-13) ─────────────────────────────
+# ───────────────────────────── 6. the line the tests read: osc (the RMI-R rows) ─────────────────────────────
+# PREREG 6.3's RMI-R: the RSI alone in place of the average x. Synthetic bars only.
 
-END = "2026-11-13"
+# the line (the key rsi_mfi, the RSI under osc="rsi") and the keys that read it; the keys that read the volume
+SIGNAL_KEYS = ("rsi_mfi", "p_mom", "n_mom", "positive", "negative", "BUY", "SELL", "RWMA", "max", "min")
+VOLUME_KEYS = ("upper", "lower", "mf")
+
+
+def tie66(n=20):
+    """The RSI exactly 66.0 on bar 14. Closes 1000, then 1231 (a gain of 231 on bar 1), then 1112 (a loss of 119 on
+    bar 2) to bar 14, then 1212 (a gain of 100 on bar 15) to the end; high / low = close +- 1, volume 100.
+      up[14] = 231 / 14 = 16.5 and down[14] = 119 / 14 = 8.5, both exact (the other 13 terms of each SMA are 0)
+      rsi[14] = 100 - 100 / (1 + 16.5 / 8.5) = 66 (33 / 17 rounds, but the double of the result is 66.0 exactly)
+      up[15] = 100 / 14 + 13 / 14 x 16.5 = 314.5 / 14 and down[15] = 13 / 14 x 8.5 = 110.5 / 14:
+      rsi[15] = 100 - 100 x 110.5 / 425 = 74 (the double is 74.0), and so on to the end (both averages decay alike)
+    The closes stay above the EMA, so it rises on every bar from bar 1."""
+    return from_close(np.r_[1000.0, 1231.0, np.full(13, 1112.0), np.full(n - 15, 1212.0)])
+
+
+def tie30(n=20):
+    """The RSI exactly 30.0 on bar 14. Closes 1000, then 1021 (a gain of 21 on bar 1), then 972 (a loss of 49 on bar
+    2) to bar 14, then 962 (a loss of 10 on bar 15) to the end; high / low = close +- 1, volume 100.
+      up[14] = 21 / 14 = 1.5 and down[14] = 49 / 14 = 3.5, both exact: rsi[14] = 100 - 100 / (1 + 1.5 / 3.5) = 30.0
+      up[15] = 13 / 14 x 1.5 = 19.5 / 14 and down[15] = 10 / 14 + 13 / 14 x 3.5 = 55.5 / 14:
+      rsi[15] = 100 - 100 x 55.5 / 75 = 26 (the double is 26.0), and so on to the end
+    The closes stay below the EMA from bar 2, so it falls on every bar from bar 2."""
+    return from_close(np.r_[1000.0, 1021.0, np.full(13, 972.0), np.full(n - 15, 962.0)])
+
+
+def line_tests(t, osc="rsi_mfi", pmom=66, nmom=30, buy_prev="lt", sell_test="level"):
+    """L31-L37 recomputed with numpy from a trace's own line (``rsi_mfi``, or ``rsi`` under ``osc="rsi"``) and its
+    two EMA call sites (``de`` for L34, ``de_sell`` for L37), under the readings of traps 6 and 7: (p_mom, n_mom, the
+    first three operands of the BUY test, the first operand of the SELL test). The last two are where the two EMA
+    call sites run under v6's lazy ``and`` (trap 9)."""
+    x = t["rsi"] if osc == "rsi" else t["rsi_mfi"]
+    x1 = I.hist(x, 1)
+    with np.errstate(invalid="ignore"):
+        first3 = ((x1 < pmom) if buy_prev == "lt" else (x1 <= pmom)) & (x > pmom) & (x > nmom)
+        below = (x < nmom) if sell_test == "level" else (x1 >= nmom) & (x < nmom)
+        return first3 & (t["de"] > 0), below & (t["de_sell"] < 0), first3, below
+
+
+def test_osc_the_keyword_and_its_refusals():
+    """``osc`` is keyword-only, ``"rsi_mfi"`` by default (the script as written), and an input of the study's rows,
+    not a reading of the script (it is not in ``READINGS``). Given explicitly, the default gives the same bits. Any
+    other value is refused, and so is a missing volume under ``osc="rsi"`` (L24 still runs). ``rmi_trace`` takes it,
+    and its ``x`` is the line the tests read, the key ``rsi_mfi``: the average, or the RSI."""
+    assert O.OSCS == ("rsi_mfi", "rsi") and "osc" not in O.READINGS
+    p = inspect.signature(O.rmi).parameters["osc"]
+    assert p.kind is inspect.Parameter.KEYWORD_ONLY and p.default == "rsi_mfi"
+    w = walk(300, 40)
+    r, s = O.rmi(*w), O.rmi(*w, osc="rsi_mfi")
+    assert all(bits(s[k], r[k]) for k in FLOATS) and all(same(s[k], r[k]) for k in BOOLS)
+    for bad in ("RSI", "Rsi", "rsi ", " rsi", "RSI_MFI", "rsi_mfi ", "mfi", "rsi-mfi", "", None, True, False, 0, 1,
+                14.0, b"rsi", ("rsi",)):
+        with pytest.raises(ValueError):
+            O.rmi(*w, osc=bad)
+        with pytest.raises(ValueError):
+            O.rmi_trace(*w, osc=bad)
+    with pytest.raises(ValueError):
+        O.rmi(*w[:4], osc="rsi")                                     # the volume is still required
+    with pytest.raises(TypeError):
+        O.rmi(*w, "rsi")                                             # keyword-only
+    t, u = O.rmi_trace(*w), O.rmi_trace(*w, osc="rsi")
+    assert tuple(u) == O.KEYS + O.EXTRA_KEYS and all(len(x) == 300 for x in u.values())
+    assert bits(t["x"], t["rsi_mfi"]) and bits(u["x"], u["rsi"]) and bits(u["rsi_mfi"], u["rsi"])
+    assert bits(t["rsi_mfi"], (t["rsi"] + t["mf"]) / 2) and not same(t["rsi_mfi"], u["rsi_mfi"])
+
+
+@pytest.mark.parametrize("seed, p0, vol", [(56, 1500.0, 2.0), (57, 30000.0, 100.0), (58, 50.0, 0.3)])
+def test_osc_rsi_vectorised_formulation_and_invariants(seed, p0, vol):
+    """Under ``osc="rsi"`` every key equals the vectorised formulation, whose two conditions read the house RSI
+    (``tradeiq_ind.rsi``), bit for bit, and the state machine's invariants hold."""
+    o, h, l, c, v = walk(2500, seed, p0, vol)
+    r = O.rmi(o, h, l, c, v, osc="rsi")
+    q = np_rmi(o, h, l, c, v, osc="rsi")
+    for k in O.KEYS:
+        assert same(r[k], q[k]), k
+    check_invariants(r)
+    assert len(O.events(r)) > 10
+
+
+def test_osc_rsi_other_inputs():
+    """Random inputs (lengths 1-60, thresholds anywhere in 0-100, pmom below nmom too): the vectorised formulation
+    agrees bit for bit under ``osc="rsi"``, the invariants hold, and the line's warm-up is the RSI's (``length``):
+    no n_mom before bar ``length``, no p_mom before bar ``length`` + 1."""
+    rng = np.random.default_rng(59)
+    for i in range(12):
+        p0 = float(rng.choice([50.0, 1500.0, 30000.0]))
+        o, h, l, c, v = walk(700, 200 + i, p0=p0, vol=float(rng.uniform(0.1, 50)))
+        length = int(rng.integers(1, 61))
+        pmom, nmom = int(rng.integers(0, 101)), int(rng.integers(0, 101))
+        r = O.rmi(o, h, l, c, v, length=length, pmom=pmom, nmom=nmom, osc="rsi")
+        q = np_rmi(o, h, l, c, v, length=length, pmom=pmom, nmom=nmom, osc="rsi")
+        for k in O.KEYS:
+            assert same(r[k], q[k]), (i, length, pmom, nmom, k)
+        check_invariants(r)
+        assert first_value(r["rsi"]) == length
+        assert not r["n_mom"][:length].any() and not r["p_mom"][:length + 1].any(), (i, length)
+
+
+def test_osc_rsi_changes_the_signal_chain_only():
+    """``osc="rsi"`` puts L23's rsi in L25's place as the line x that L31-L33 and L36 read, and changes nothing else.
+    On walks, every key outside the signal chain has the same bits as under the default: the MFI and its two money
+    flows (L24 still runs and nothing reads them), the two EMA call sites, the band, and the trace's gains, losses and
+    L37 call site. The key ``rsi_mfi`` is the line, so it is the RSI bit for bit. The two conditions are the closed
+    form on the trace's own rsi, and the signals are not the script's."""
+    for seed, p0, vol in ((60, 1500.0, 2.0), (61, 30000.0, 100.0)):
+        w = walk(2000, seed, p0, vol)
+        a, b = O.rmi_trace(*w), O.rmi_trace(*w, osc="rsi")
+        moved = changed(a, b)
+        assert set(moved) <= set(SIGNAL_KEYS) and {"rsi_mfi", "p_mom", "n_mom", "BUY", "SELL"} <= set(moved), moved
+        assert all(bits(a[k], b[k]) for k in FLOATS if k not in SIGNAL_KEYS)
+        assert all(bits(a[k], b[k]) for k in ("gain", "loss", "e_sell", "de_sell"))
+        assert bits(a["x"], a["rsi_mfi"]) and bits(b["x"], b["rsi"]) and not same(a["x"], b["x"])
+        assert bits(b["rsi_mfi"], b["rsi"]) and bits(a["rsi_mfi"], (a["rsi"] + a["mf"]) / 2)
+        p, n, _, _ = line_tests(b, "rsi")
+        assert np.array_equal(b["p_mom"], p) and np.array_equal(b["n_mom"], n)
+        p, n, _, _ = line_tests(a)                                   # and the default reads the average
+        assert np.array_equal(a["p_mom"], p) and np.array_equal(a["n_mom"], n)
+        assert O.events(a) != O.events(b)
+
+
+def test_osc_rsi_reads_no_volume():
+    """Does volume help? Under ``osc="rsi"`` the volume moves only ``upper``, ``lower`` and ``mf``. The same prices
+    with random, constant, much larger or no volume give every other key bit for bit, the line ``rsi_mfi`` and every
+    signal included. Under the script's average the volume moves the signals. With no volume at all, mf is 0 / 0 = na
+    from bar 13 (both money flows are 0), so the average is na and the script never signals."""
+    o, h, l, c, v = walk(2000, 62)
+    n = c.size
+    base = O.rmi_trace(o, h, l, c, v, osc="rsi")
+    script = O.rmi(o, h, l, c, v)
+    for vv in (np.ones(n), np.zeros(n), np.random.default_rng(63).integers(0, 10 ** 6, n).astype(np.float64)):
+        r = O.rmi_trace(o, h, l, c, vv, osc="rsi")
+        assert changed(r, base) == list(VOLUME_KEYS)
+        assert all(bits(r[k], base[k]) for k in FLOATS + O.EXTRA_KEYS if k not in VOLUME_KEYS)
+        assert all(same(r[k], base[k]) for k in BOOLS)
+        assert O.events(O.rmi(o, h, l, c, vv)) != O.events(script)
+    z = O.rmi(o, h, l, c, np.zeros(n))
+    assert np.all(np.isnan(z["mf"][13:])) and np.all(np.isnan(z["rsi_mfi"])) and O.events(z) == []
+    assert len(O.events(base)) > 10
+
+
+def test_osc_rsi_hand_a_cross_of_the_rsi_alone():
+    """Hand test 1's bars with a close of 1202 from bar 15 (``hand1(1202.0)``). The average is exactly 66.0 on bar 14,
+    so the script has no BUY (hand test 1). The RSI is 36 on bar 14 (up 9, down 16), then a gain of 300:
+      up[15] = 300 / 14 + 13 / 14 x 9 = 417 / 14 and down[15] = 13 / 14 x 16 = 208 / 14 (the loss term is -0.0)
+      rsi[15] = 100 - 100 / (1 + 417 / 208) = 100 - 100 x 208 / 625 = 100 - 33.28 = 66.72
+    with the EMA rising: a BUY on bar 15 under ``osc="rsi"``, the first bar a BUY can come on. Nothing else moves but
+    the line itself, the key ``rsi_mfi`` (20 bars: no band yet, so no plotted line). A port reading the average in
+    L31 alone would have no BUY here."""
+    bars = hand1(1202.0)
+    a, b = O.rmi(*bars), O.rmi(*bars, osc="rsi")
+    assert (a["rsi"][14], a["mf"][14], a["rsi_mfi"][14]) == (36.0, 96.0, 66.0)
+    up15 = (1.0 / 14) * 300.0 + (1.0 - 1.0 / 14) * 9.0
+    down15 = (1.0 / 14) * -0.0 + (1.0 - 1.0 / 14) * 16.0
+    assert (b["up"][15], b["down"][15]) == (up15, down15)
+    assert b["rsi"][15] == 100.0 - 100.0 / (1.0 + up15 / down15) == pytest.approx(66.72, rel=1e-14)
+    assert b["rsi"][15] == pytest.approx(float(100 - Fraction(100) / (1 + Fraction(417, 208))), rel=1e-14)
+    assert b["de"][15] > 0 and np.all(b["rsi"][16:] > 66.0)
+    assert O.events(a) == [] and O.events(b) == [(15, 1)]
+    assert np.flatnonzero(b["p_mom"]).tolist() == [15] and not b["n_mom"].any()
+    assert changed(a, b) == ["rsi_mfi", "p_mom", "positive", "BUY"] and bits(b["rsi_mfi"], b["rsi"])
+    assert all(bits(a[k], b[k]) for k in FLOATS if k != "rsi_mfi")
+
+
+def test_osc_rsi_hand_the_volume_moves_the_average_not_the_rsi():
+    """Three hand cases where the average and the RSI part.
+
+    * Hand test 1 with a volume of 9311 instead of 9312 on bar 10: upper[14] = 9311 x 902 = 8,398,522, below
+      24 x lower[14] = 8,399,424, so mf[14] < 96 and the average is just below 66 on bar 14 (65.9998): the script
+      BUYs on bar 15 (73.6). The RSI (36, then 50.8) never reaches 66: no BUY under ``osc="rsi"``. The prices are the
+      same; the volume decides. A port reading the average in L32 alone would BUY on bar 15.
+    * Hand test 6's flat closes with the tick on bar 21 (``hand6_flat(True)``): no close falls, so down = 0 and
+      rsi = 100 from bar 14. The average crosses 66 on bar 21 (50 -> 99.4) because the MFI does: the script BUYs. The
+      RSI never sits below 66 before bar 22: no BUY under ``osc="rsi"``.
+    * Hand test 2 with no volume: both money flows are 0, mf is 0 / 0 = na from bar 13, and so is the average: the
+      script has no SELL. The RSI is 0 on bars 14-18 with the EMA falling: the SELL on bar 14 under ``osc="rsi"``, as
+      with any volume. A port reading the average in L36 would have no SELL."""
+    o, h, l, c, v = hand1()
+    v = v.copy()
+    v[10] = 9311.0
+    a, b = O.rmi(o, h, l, c, v), O.rmi(o, h, l, c, v, osc="rsi")
+    assert a["upper"][14] == 9311.0 * 902.0 == 8398522.0 < 24 * a["lower"][14] == 8399424.0
+    assert a["mf"][14] < 96.0 and 65.999 < a["rsi_mfi"][14] < 66.0 < a["rsi_mfi"][15]
+    assert a["rsi"][14] == 36.0 and 50.0 < a["rsi"][15] < 51.0 and a["de"][15] > 0
+    assert O.events(a) == [(15, 1)] and O.events(b) == []
+    bars = hand6_flat(True)
+    a, b = O.rmi(*bars), O.rmi(*bars, osc="rsi")
+    assert np.all(a["rsi"][14:22] == 100.0) and np.all(a["down"][14:22] == 0.0)
+    assert a["rsi_mfi"][20] == 50.0 and a["rsi_mfi"][21] > 99.0
+    assert O.events(a) == [(21, 1)] and O.events(b) == [] and not b["p_mom"].any()
+    o, h, l, c, v = hand2()
+    z = np.zeros(c.size)
+    a, b = O.rmi(o, h, l, c, z), O.rmi(o, h, l, c, z, osc="rsi")
+    assert np.all((a["upper"][13:] == 0.0) & (a["lower"][13:] == 0.0)) and np.all(np.isnan(a["rsi_mfi"]))
+    assert O.events(a) == [] and O.events(b) == [(14, -1)] == O.events(O.rmi(o, h, l, c, v, osc="rsi"))
+    assert np.all(b["rsi"][14:19] == 0.0) and np.all(b["de"][14:19] < 0)
+
+
+def test_osc_rsi_hand_the_sell_is_a_level_of_the_rsi():
+    """Hand test 2 (closes 1100 - 5 t to bar 18, then 1100 and 1000). Under ``osc="rsi"``: rsi = 0 on bars 14-18 with
+    the EMA falling, so n_mom holds on all five and the one SELL is on bar 14 (the first bar one can come on). Bar 19
+    rises by 90 and bar 20 falls by 100:
+      up[19] = 90 / 14 and down[19] = 13 / 14 x 5: rsi[19] = 100 - 100 / (1 + 90 / 65) = 100 - 6500 / 155 = 58.06
+      up[20] = 13 / 14 x up[19] = 1170 / 196 and down[20] = 100 / 14 + 13 / 14 x down[19] = 2245 / 196:
+      rsi[20] = 100 - 100 / (1 + 1170 / 2245) = 34.26
+    (down[14] is the SMA of fourteen 5s, 4.999999999999999 as a double, so the rationals hold to rounding.) Bar 20 is
+    an n_mom of the average (20.9 < 30) but not of the RSI (34.26 > 30). Under ``sell_test="cross"`` the RSI never
+    crosses 30 from at or above (rsi[13] is na, and bar 20 stays above): no SELL."""
+    o, h, l, c, v = hand2()
+    a, b = O.rmi(o, h, l, c, v), O.rmi(o, h, l, c, v, osc="rsi")
+    assert np.flatnonzero(a["n_mom"]).tolist() == [14, 15, 16, 17, 18, 20]
+    assert np.flatnonzero(b["n_mom"]).tolist() == [14, 15, 16, 17, 18]
+    assert O.events(a) == O.events(b) == [(14, -1)]
+    assert np.all(b["rsi"][14:19] == 0.0) and np.all(b["de"][14:19] < 0)
+    assert b["rsi"][19] == pytest.approx(float(100 - Fraction(6500, 155)), rel=1e-13)
+    assert b["rsi"][20] == pytest.approx(float(100 - 100 / (1 + Fraction(1170, 2245))), rel=1e-13)
+    assert a["rsi_mfi"][20] < 30.0 < b["rsi"][20] and b["de"][20] < 0
+    assert O.events(O.rmi(o, h, l, c, v, osc="rsi", sell_test="cross")) == []
+
+
+def test_osc_rsi_is_the_guarded_rsi_of_l23():
+    """The RSI-only line is L23's rsi with its guards (the house ``tradeiq_ind.rsi``), not an unguarded RSI. On hand
+    test 3's 60 flat bars both RSI averages are 0. L23 gives 100 there (down = 0 is tested first), and that is the
+    line under ``osc="rsi"`` (the key ``rsi_mfi``); the script's average is na (mf = 0 / 0). Bar 60 falls by 5:
+    up = 0 < down, so rsi = 0, with the EMA falling: the SELL on bar 60 under both lines. Under
+    ``rsi_guard="reference"`` (trap 4) the line is 0 / 0 = na on the flat bars instead, and the SELL is the same."""
+    bars = hand3()
+    t = O.rmi_trace(*bars, osc="rsi")
+    assert np.all((t["up"][14:60] == 0.0) & (t["down"][14:60] == 0.0)) and np.all(t["rsi_mfi"][14:60] == 100.0)
+    assert np.all(np.isnan(O.rmi(*bars)["rsi_mfi"][14:60])) and bits(t["rsi_mfi"], t["rsi"])
+    assert np.all(t["x"][14:60] == 100.0) and bits(t["x"], t["rsi"]) and same(t["rsi"], I.rsi(bars[3], 14))
+    assert t["x"][60] == 0.0 and t["de"][60] < 0 and O.events(t) == O.events(O.rmi(*bars)) == [(60, -1)]
+    g = O.rmi_trace(*bars, osc="rsi", rsi_guard="reference")
+    assert np.all(np.isnan(g["x"][14:60])) and g["x"][60] == 0.0 and O.events(g) == [(60, -1)]
+
+
+def test_osc_rsi_ties_at_the_levels():
+    """The RSI exactly on a level: the tests stay strict under ``osc="rsi"``.
+
+    * ``tie66``: rsi[14] = 66.0 exactly, then 74.0 with the EMA rising. No BUY on bar 15 (L31: 66 < 66 is false), and
+      none later (the RSI stays at 74). ``buy_prev="le"`` BUYs on bar 15. The script's average (59.3 on bar 14, 63.1 on
+      bar 15, then 87 when bar 2's fall leaves the MFI's 14-bar window and mf turns 100) BUYs on bar 16.
+    * ``tie30``: rsi[14] = 30.0 exactly with the EMA falling. No n_mom on bar 14 (L36: 30 < 30 is false); rsi[15] =
+      26.0: the SELL on bar 15. Under ``sell_test="cross"`` the tie counts as "at or above" on the bar before: the SELL
+      on bar 15 too, with n_mom on bar 15 only.
+    * An EMA that stops moving (``hand6_stuck``: de exactly 0 on 92 bars while rsi = 0): no n_mom on those bars under
+      ``osc="rsi"`` either."""
+    b = O.rmi(*tie66(), osc="rsi")
+    assert (b["up"][14], b["down"][14], b["rsi"][14]) == (16.5, 8.5, 66.0)
+    assert np.all(b["rsi"][15:] == 74.0) and np.all(b["de"][1:] > 0)
+    assert not b["p_mom"].any() and not b["n_mom"].any() and O.events(b) == []
+    le = O.rmi(*tie66(), osc="rsi", buy_prev="le")
+    assert np.flatnonzero(le["p_mom"]).tolist() == [15] and O.events(le) == [(15, 1)]
+    a = O.rmi(*tie66())
+    assert a["rsi_mfi"][14] == pytest.approx((66 + float(100 - Fraction(100) / (1 + Fraction(1231, 1112)))) / 2,
+                                             rel=1e-14)
+    assert a["rsi_mfi"][15] < 66.0 and (a["lower"][16], a["mf"][16], a["rsi_mfi"][16]) == (0.0, 100.0, 87.0)
+    assert O.events(a) == [(16, 1)]
+    s = O.rmi(*tie30(), osc="rsi")
+    assert (s["up"][14], s["down"][14], s["rsi"][14]) == (1.5, 3.5, 30.0)
+    assert np.all(s["de"][2:] < 0) and np.all(s["rsi"][15:] == 26.0)
+    assert np.flatnonzero(s["n_mom"]).tolist() == [15, 16, 17, 18, 19] and O.events(s) == [(15, -1)]
+    x = O.rmi(*tie30(), osc="rsi", sell_test="cross")
+    assert np.flatnonzero(x["n_mom"]).tolist() == [15] and O.events(x) == [(15, -1)]
+    st = O.rmi(*hand6_stuck(), osc="rsi")
+    zero = np.flatnonzero((st["de"] == 0.0) & (np.arange(st["de"].size) >= 20))
+    assert zero.size == 92 and np.all(st["rsi"][20:] == 0.0) and not st["n_mom"][zero].any()
+    assert np.array_equal(st["n_mom"][20:], st["de"][20:] < 0) and O.events(st) == [(20, -1)]
+
+
+def test_osc_rsi_warm_up():
+    """The RSI-only line's warm-up is the RSI's. Under the defaults every key's first bar is unchanged (``FIRST``), and
+    n_mom can first hold on bar 14 and p_mom on bar 15, as with the average (hand test 2's SELL on bar 14,
+    ``hand1(1202.0)``'s BUY on bar 15; PREREG 3.5 gives RMI-R the RMI's W = 77). Under ``rma_seed="first"`` the RSI
+    starts on bar 1 and the average on bar 13 (the MFI's first value): on closes falling by 10 a bar, rsi[1] = 0
+    (up = 0, down = 10) with the EMA falling, so the RSI-only line SELLs on bar 1 and the script on bar 13. Under the
+    SMA seed both SELL on bar 14."""
+    for seed, p0, vol in ((64, 1500.0, 2.0), (65, 30000.0, 100.0)):
+        r = O.rmi_trace(*walk(400, seed, p0, vol), osc="rsi")
+        for k, f in FIRST.items():
+            assert first_value(r[k]) == f, k
+            assert np.all(np.isfinite(r[k][f:])), k
+        assert first_value(r["x"]) == 14
+        ev = O.events(r)
+        assert ev and first_value(r["RWMA"]) == max(49, ev[0][0])
+        assert not r["p_mom"][:15].any() and not r["n_mom"][:14].any()
+    falling = from_close(1000.0 - 10.0 * np.arange(20))
+    f = O.rmi_trace(*falling, osc="rsi", rma_seed="first")
+    assert first_value(f["x"]) == 1 and (f["up"][1], f["down"][1], f["rsi"][1]) == (0.0, 10.0, 0.0) and f["de"][1] < 0
+    assert O.events(f) == [(1, -1)]
+    g = O.rmi_trace(*falling, rma_seed="first")
+    assert first_value(g["x"]) == 13 and O.events(g) == [(13, -1)]
+    assert O.events(O.rmi(*falling, osc="rsi")) == O.events(O.rmi(*falling)) == [(14, -1)]
+    o, h, l, c, v = walk(400, 66)                                    # other lengths: the line from bar ``length``
+    for length in (1, 5, 30):
+        r = O.rmi_trace(o, h, l, c, v, length=length, osc="rsi")
+        assert first_value(r["x"]) == length and not r["n_mom"][:length].any(), length
+        assert not r["p_mom"][:length + 1].any(), length
+
+
+def test_osc_rsi_short_series():
+    """Series of 0 to 50 bars under ``osc="rsi"``: the contract's keys and lengths, and every value equal to the full
+    series' (no look-ahead at the start either). The hand bars cut just before and just after their signal."""
+    o, h, l, c, v = walk(60, 67)
+    full = O.rmi_trace(o, h, l, c, v, osc="rsi")
+    for n in (0, 1, 2, 13, 14, 15, 16, 30, 50):
+        r = O.rmi_trace(o[:n], h[:n], l[:n], c[:n], v[:n], osc="rsi")
+        assert tuple(r) == O.KEYS + O.EXTRA_KEYS and all(len(x) == n for x in r.values()), n
+        assert all(same(r[k], full[k][:n]) for k in O.KEYS + O.EXTRA_KEYS), n
+    for bars, want in ((hand1(1202.0), {15: [], 16: [(15, 1)]}), (hand2(), {14: [], 15: [(14, -1)]}),
+                       (tie30(), {15: [], 16: [(15, -1)]})):
+        for n, ev in want.items():
+            assert O.events(O.rmi(*(x[:n] for x in bars), osc="rsi")) == ev, n
+
+
+@pytest.mark.parametrize("seed, p0, vol", [(68, 1500.0, 2.0), (69, 30000.0, 100.0)])
+def test_osc_rsi_truncation_invariance(seed, p0, vol):
+    """Under ``osc="rsi"`` the outputs up to bar T are those of the bars up to T, at the warm-up's edges and around
+    the first signals."""
+    o, h, l, c, v = walk(700, seed, p0, vol)
+    full = O.rmi_trace(o, h, l, c, v, osc="rsi")
+    ev = [t for t, _ in O.events(full)]
+    cuts = sorted({0, 1, 13, 14, 15, 49, 350, 699} | set(ev[:4]) | {t - 1 for t in ev[:4]})
+    for T in cuts:
+        part = O.rmi_trace(o[:T + 1], h[:T + 1], l[:T + 1], c[:T + 1], v[:T + 1], osc="rsi")
+        for k in O.KEYS + O.EXTRA_KEYS:
+            assert same(part[k], full[k][:T + 1]), (T, k)
+
+
+@pytest.mark.parametrize("reading", ALTERNATIVES, ids=lambda r: f"{r[0]}={r[1]}")
+def test_osc_rsi_composes_with_every_reading(reading):
+    """Each alternative reading (and ``momentum=4``) with ``osc="rsi"``. The two conditions are the reading's tests on
+    the trace's own rsi; under v6's lazy ``and`` each EMA call site runs exactly where the RSI's operands before it
+    hold. The state machine's invariants hold. Every key outside the signal chain has the same bits as under the same
+    reading with the script's average (under the lazy ``and`` the EMA call sites aside, since they run on other
+    bars)."""
+    k, val = reading
+    sig = set(SIGNAL_KEYS) | ({"e", "de"} if k == "lazy_and" else set())
+    same_extra = [x for x in ("gain", "loss", "e_sell", "de_sell") if not (k == "lazy_and" and x.endswith("_sell"))]
+    tests = dict(buy_prev=val if k == "buy_prev" else "lt", sell_test=val if k == "sell_test" else "level")
+    for w in (walk(1500, 70), walk(1500, 71, 30000.0, 100.0)):
+        a, b = O.rmi_trace(*w, **{k: val}), O.rmi_trace(*w, osc="rsi", **{k: val})
+        p, n, first3, below = line_tests(b, "rsi", **tests)
+        assert np.array_equal(b["p_mom"], p) and np.array_equal(b["n_mom"], n)
+        if k == "lazy_and":
+            assert np.array_equal(~np.isnan(b["e"]), first3) and np.array_equal(~np.isnan(b["e_sell"]), below)
+        check_invariants(b, start=val if k == "start_state" else "none")
+        assert set(changed(a, b)) <= sig, changed(a, b)
+        assert all(bits(a[x], b[x]) for x in FLOATS if x not in sig)
+        assert all(bits(a[x], b[x]) for x in same_extra) and bits(b["x"], b["rsi"])
+
+
+def test_osc_rsi_each_operand_reads_the_rsi():
+    """The sharpness of the reading: for each of the four operands that read the line, bars on which a port that left
+    the average there (and read the RSI in the other three) gives other values.
+
+    * L31, the bar before: ``hand1(1202.0)``. The average is exactly 66.0 on bar 14, the RSI 36: with the average
+      there, no BUY on bar 15.
+    * L32, this bar against pmom: hand test 1. The RSI is 36 then 50.8 and the average 73.6 on bar 15: with the
+      average there, a BUY on bar 15.
+    * L33, this bar against nmom: with pmom = 50 below nmom = 60 (L33 binds only then), hand test 1's bar 15 has the
+      RSI at 50.8 (above 50, not above 60) and the average at 73.6: with the average there, a BUY on bar 15.
+    * L36, the SELL level: hand test 2 with no volume. The average is na everywhere and the RSI is 0 on bars 14-18:
+      with the average there, no SELL (and with volume, an n_mom on bar 20).
+    Each line states the RSI-only line's events and what the average there would see."""
+    a = O.rmi(*hand1(1202.0), osc="rsi")
+    assert a["rsi"][14] == 36.0 and O.events(a) == [(15, 1)]
+    assert O.rmi(*hand1(1202.0))["rsi_mfi"][14] == 66.0                  # L31 on the average: 66 < 66 fails
+    b = O.rmi(*hand1(), osc="rsi")
+    assert O.events(b) == [] and b["rsi"][15] < 66.0 < O.rmi(*hand1())["rsi_mfi"][15] and b["de"][15] > 0
+    c3 = O.rmi(*hand1(), osc="rsi", pmom=50, nmom=60)
+    avg = O.rmi(*hand1(), pmom=50, nmom=60)
+    assert 50.0 < c3["rsi"][15] < 60.0 < avg["rsi_mfi"][15] and c3["rsi"][14] < 50.0 and c3["de"][15] > 0
+    assert O.events(c3) == [] and not c3["p_mom"].any()
+    o, h, l, c, v = hand2()
+    z = np.zeros(c.size)
+    d = O.rmi(o, h, l, c, z, osc="rsi")
+    assert O.events(d) == [(14, -1)] and np.all(np.isnan(O.rmi(o, h, l, c, z)["rsi_mfi"]))
+    assert not O.rmi(o, h, l, c, v, osc="rsi")["n_mom"][20] and O.rmi(o, h, l, c, v)["n_mom"][20]
+
+
+# ───────────────────────────── 7. the real bars (to 2026-11-13) ─────────────────────────────
+
+END = "2026-11-13"                                   # exclusive: load3's own end before both freezes, written out
 TFS = ("1H", "4H", "1D")
+CLAIMS = ("EURUSDm", "GBPUSDm", "USDJPYm", "USTECm")  # PREREG 6.11: the claim markets, their 4H bars (5.6)
+SERIES = {"XAUUSDm": TFS, "BTCUSDm": TFS, **{s: ("4H",) for s in CLAIMS}}
+FIRST_MONTH = {"XAUUSDm": (2016, 1), "BTCUSDm": (2018, 1), "EURUSDm": (2017, 11), "GBPUSDm": (2017, 11),
+               "USDJPYm": (2017, 11), "USTECm": (2020, 6)}                    # PREREG 2.1: each store's first month
+
+
+def check(ok, what) -> None:
+    """A real-bar check, reported as pass or fail only (PREREG 3.4; 11, item 9): ``what`` names the series and the
+    check, never a value, a bar or a count. (A bare ``assert`` on arrays would let pytest print them on a failure.)"""
+    if not bool(ok):
+        pytest.fail(f"real bars, failed: {what}", pytrace=False)
+
+
+def holds(f, *args, **kw) -> bool:
+    """Whether a check made of bare asserts (``check_invariants``) passes, without its message: on the real bars a
+    failure is reported by ``check`` (pass or fail), never with the arrays an assert would print."""
+    try:
+        f(*args, **kw)
+    except AssertionError:
+        return False
+    return True
 
 
 @pytest.fixture(scope="module")
 def real():
-    """Per symbol, the study's 1H / 4H / 1D bars from its data start to 2026-11-13 00:00 UTC (exclusive), from
-    ``tradeiq2_market.load`` (study 2 is frozen, so its guard admits this end) and ``Context(mk).bars(tf)``, with the
-    volumes: gold its tick volume; BTC the Binance volume (``Context.volume``) and its tick volume. Only the arrays
-    the tests read are kept; one symbol's M1 bars are in memory at a time."""
-    from backtesting.data import store
-    from backtesting.research import tradeiq2_market as M2
+    """Per market, its bars from its data start to 2026-11-13 00:00 UTC (exclusive) through study 4's shim,
+    ``tradeiq3_market.load3(symbol, end=END)`` and ``Context3(mk).bars(tf)`` (gold and BTC 1H / 4H / 1D, the claim
+    markets 4H), with the volumes ``Context3`` serves: every market's tick volume, and BTC's Binance volume of the
+    klines ``load3`` set (PREREG 2.3). Only the arrays the tests read are kept; one market's M1 bars are in memory at
+    a time."""
     cache = {}
 
     def get(symbol):
         if symbol not in cache:
             cache.clear()
-            start = M2.data_start(symbol)
-            months = set(store.available_months(symbol))
-            if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
-                pytest.skip(f"the tick store of {symbol} is not on this machine")
-            try:
-                mk = M2.load(symbol, end=END)
-            except M2.HoldOutError as e:                          # study 2 not frozen on this machine
-                pytest.skip(str(e))
-            ctx = M2.Context(mk)
-            rows = {}
-            for tf in TFS:
-                b = ctx.bars(tf)
-                vols = {"tick": np.array(b.vol, dtype=np.float64)}
-                if symbol.startswith("BTC"):
-                    try:
+            with pytest.MonkeyPatch.context() as mp:
+                mp.delenv("ALCADEIAS_STORE_DIR", raising=False)
+                months = set(store.available_months(symbol))
+                if (2026, 11) not in months or FIRST_MONTH[symbol] not in months:
+                    pytest.skip(f"the tick store of {symbol} is not on this machine")
+                try:
+                    mk = T3.load3(symbol, end=END)
+                except FileNotFoundError:
+                    pytest.skip(f"the store or the Binance klines of {symbol} are not complete on this machine")
+                ctx = T3.Context3(mk)
+                rows = {}
+                for tf in SERIES[symbol]:
+                    b = ctx.bars(tf)
+                    vols = {"tick": np.array(ctx.volume(tf, "tick"), dtype=np.float64)}
+                    if symbol.startswith("BTC"):
                         vols = {"binance": np.array(ctx.volume(tf), dtype=np.float64), **vols}
-                    except FileNotFoundError as e:
-                        pytest.skip(f"the Binance klines are not on this machine: {e}")
-                rows[tf] = NS(t=b.t.copy(), tc=b.tc.copy(), o=b.o.copy(), h=b.h.copy(), l=b.l.copy(),
-                              c=b.c.copy(), complete=b.complete.copy(), vols=vols)
-            del ctx, mk
+                    rows[tf] = NS(t=b.t.copy(), tc=b.tc.copy(), o=b.o.copy(), h=b.h.copy(), l=b.l.copy(),
+                                  c=b.c.copy(), complete=b.complete.copy(), vols=vols)
+                del ctx, mk
             cache[symbol] = rows
         return cache[symbol]
     return get
 
 
-@pytest.mark.parametrize("symbol", ["XAUUSDm", "BTCUSDm"])
+@pytest.mark.parametrize("symbol", ["XAUUSDm", "BTCUSDm", *CLAIMS])
 def test_real_bars(symbol, real):
-    rows = real(symbol)
-    z = TM.s_of(END)
-    T = TM.s_of("2021-06-15 12:00")
+    """Port B on the real bars, with every volume source, each check reported as pass or fail only: the vectorised
+    formulation bit for bit under both lines (``osc``); the state machine's invariants; the first values; mf na only
+    where both money flows are 0; every other float finite from its first value; a plausible number of signals a year;
+    the outputs at a cut inside `dv` equal to the full series' (no look-ahead); and the claims of the docstring's "What
+    the readings change on our bars": no tie at the levels, no flat EMA, never both RSI averages 0, the loss series'
+    -0.0 changes no bit, and the EMA's SMA seed changes no event and nothing from bar 100. Under ``osc="rsi"`` the line
+    is study 1's RSI(14) bit for bit, and a constant volume (the rule module's call) moves only the MFI's three keys."""
+    try:
+        _real_bars(symbol, real(symbol))
+    except (pytest.skip.Exception, pytest.fail.Exception):
+        raise
+    except Exception as e:  # noqa: BLE001 - an error message could name a bar or a value: its type only
+        kind = type(e).__name__
+    else:
+        return
+    raise pytest.fail.Exception(f"real bars, raised {kind}: {symbol}", pytrace=False) from None
+
+
+def _real_bars(symbol, rows):
+    z = T3.s_of(END)
+    T = T3.s_of("2021-06-15 12:00")
     for tf, b in rows.items():
-        assert int(b.tc[-1]) <= z and bool(b.complete.all()), tf                 # nothing after 2026-11-13
+        check(int(b.tc[-1]) <= z and bool(b.complete.all()), (symbol, tf, "nothing after 2026-11-13"))
         for source, vol in b.vols.items():
-            what = (tf, source)
+            what = (symbol, tf, source)
             r = O.rmi(b.o, b.h, b.l, b.c, vol)
             q = np_rmi(b.o, b.h, b.l, b.c, vol)
-            for k in O.KEYS:
-                assert same(r[k], q[k]), (what, k)
-            check_invariants(r)
-            for k, f in FIRST.items():
-                assert first_value(r[k]) == f, (what, k)
+            check(all(same(r[k], q[k]) for k in O.KEYS), (what, "the vectorised formulation"))
+            check(holds(check_invariants, r), (what, "the invariants"))
+            check(all(first_value(r[k]) == f for k, f in FIRST.items()), (what, "the first values"))
             # mf (and rsi_mfi) is na only where both sums are 0; the other keys are numbers from their first bar
-            assert np.array_equal(np.isnan(r["mf"][13:]), (r["upper"][13:] == 0) & (r["lower"][13:] == 0)), what
-            for k in FLOATS:
-                if k not in ("mf", "rsi_mfi", "RWMA", "max", "min"):
-                    assert np.all(np.isfinite(r[k][FIRST[k]:])), (what, k)
+            check(np.array_equal(np.isnan(r["mf"][13:]), (r["upper"][13:] == 0) & (r["lower"][13:] == 0)),
+                  (what, "mf na only where both money flows are 0"))
+            check(all(np.all(np.isfinite(r[k][FIRST[k]:])) for k in FLOATS
+                      if k not in ("mf", "rsi_mfi", "RWMA", "max", "min")), (what, "finite from the first value"))
             years = (int(b.tc[-1]) - int(b.t[0])) / (365.25 * 86400)
             per_year = len(O.events(r)) / years
-            assert {"1H": 20 <= per_year <= 200, "4H": 5 <= per_year <= 60, "1D": 0.5 <= per_year <= 15}[tf], \
-                (what, per_year)
-            i = int(np.searchsorted(b.tc, T, side="right")) - 1                    # a cut at one T
+            check({"1H": 20 <= per_year <= 200, "4H": 5 <= per_year <= 60, "1D": 0.5 <= per_year <= 15}[tf],
+                  (what, "the signals a year"))
+            i = int(np.searchsorted(b.tc, T, side="right")) - 1                    # a cut at one T, inside dv
             part = O.rmi(b.o[:i + 1], b.h[:i + 1], b.l[:i + 1], b.c[:i + 1], vol[:i + 1])
-            assert all(same(part[k], r[k][:i + 1]) for k in O.KEYS), what
+            check(all(same(part[k], r[k][:i + 1]) for k in O.KEYS), (what, "the cut"))
             # the oracle's "What the readings change on our bars": no ties, so readings 4 and 6 cannot bite; the
             # loss series' -0.0 changes no bit; the EMA's SMA seed changes nothing from bar 100 and no event
-            assert not np.any(r["rsi_mfi"] == 66.0) and not np.any(r["rsi_mfi"] == 30.0), what
-            assert not np.any(r["de"][1:] == 0.0), what
-            assert not np.any((r["up"][14:] == 0.0) & (r["down"][14:] == 0.0)), what
+            check(not np.any(r["rsi_mfi"] == 66.0) and not np.any(r["rsi_mfi"] == 30.0), (what, "no tie at a level"))
+            check(not np.any(r["de"][1:] == 0.0), (what, "no flat EMA"))
+            check(not np.any((r["up"][14:] == 0.0) & (r["down"][14:] == 0.0)), (what, "never both averages 0"))
             alt = O.rmi(b.o, b.h, b.l, b.c, vol, loss="max_neg")
-            assert all(bits(alt[k], r[k]) for k in FLOATS) and all(same(alt[k], r[k]) for k in BOOLS), what
+            check(all(bits(alt[k], r[k]) for k in FLOATS) and all(same(alt[k], r[k]) for k in BOOLS),
+                  (what, "the loss series' -0.0"))
             sma = O.rmi(b.o, b.h, b.l, b.c, vol, ema_seed="sma")
-            assert O.events(sma) == O.events(r), what
-            assert all(same(sma[k][100:], r[k][100:]) for k in O.KEYS), what
+            check(O.events(sma) == O.events(r) and all(same(sma[k][100:], r[k][100:]) for k in O.KEYS),
+                  (what, "the EMA's SMA seed"))
+            # RMI-R's line (osc="rsi", PREREG 6.3): the vectorised formulation, the house RSI(14), the invariants,
+            # the cut, and a constant volume of 1 (the rule module's call) moving the MFI's three keys only
+            s = O.rmi(b.o, b.h, b.l, b.c, vol, osc="rsi")
+            check(all(same(s[k], q2) for k, q2 in np_rmi(b.o, b.h, b.l, b.c, vol, osc="rsi").items()),
+                  (what, "osc=rsi: the vectorised formulation"))
+            check(bits(s["rsi_mfi"], I.rsi(b.c, 14)) and bits(s["rsi_mfi"], s["rsi"]), (what, "osc=rsi: the line"))
+            check(holds(check_invariants, s) and len(O.events(s)) > 0, (what, "osc=rsi: the invariants"))
+            part = O.rmi(b.o[:i + 1], b.h[:i + 1], b.l[:i + 1], b.c[:i + 1], vol[:i + 1], osc="rsi")
+            check(all(same(part[k], s[k][:i + 1]) for k in O.KEYS), (what, "osc=rsi: the cut"))
+            one = O.rmi(b.o, b.h, b.l, b.c, np.ones(b.c.size), osc="rsi")
+            check(all(bits(one[k], s[k]) for k in FLOATS if k not in VOLUME_KEYS)
+                  and all(same(one[k], s[k]) for k in BOOLS), (what, "osc=rsi: no volume moves the line"))

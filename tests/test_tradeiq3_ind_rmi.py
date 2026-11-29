@@ -9,41 +9,60 @@ section 9, "hand test N" an item of its section 10).
 * Port B, ``tests/tradeiq3_oracle_rmi.py``: the oracle, a bar-by-bar transcription in plain Python with one object per
   Pine call site; its own tests are ``test_tradeiq3_ind_rmi_b.py``.
 
-The two ports share ``KEYS``, the script's inputs (``length``, ``pmom``, ``nmom``, L13-L15) and the reading
-``momentum``; they chose their own names for the other reading keywords, and ``READING_MAP`` maps port A's keywords and
-values to port B's. Port B has three readings more, ``loss``, ``lazy_and`` and ``start_state`` (traps 2, 9 and 13),
-which port A by design does not take: the script is unambiguous there and no row reads them. Port A's own tests hold
-the same three as misreading switches of their bar-by-bar transcription (``test_tradeiq3_ind_rmi_a.PineScript``:
-``loss_form``, ``lazy_and``, ``state0``), so port B's three are compared with that transcription instead (``B_ONLY``).
+The two ports share ``KEYS``, the script's inputs (``length``, ``pmom``, ``nmom``, L13-L15), the reading
+``momentum`` and the line of PREREG 6.3's RMI-R rows, ``osc`` ("rsi_mfi": L25's average, the script as written;
+"rsi": RSI(14) alone in place of it). Port A lists ``osc`` with its readings (``READINGS``, ``CHOICES``), port B as an
+input of the rows (``OSCS``); the name and the values are the same in both. They chose their own names for the other
+reading keywords, and ``READING_MAP`` maps port A's keywords and values to port B's. Port B has three readings more,
+``loss``, ``lazy_and`` and ``start_state`` (traps 2, 9 and 13), which port A by design does not take: the script is
+unambiguous there and no row reads them. Port A's own tests hold the same three as misreading switches of their
+bar-by-bar transcription (``test_tradeiq3_ind_rmi_a.PineScript``: ``loss_form``, ``lazy_and``, ``state0``), so port
+B's three are compared with that transcription instead (``B_ONLY``).
 
 "Identical" (``identical``): the same keys in the same order, of the contract's dtypes (float64, bool) and the same
 shapes; floats with the same 64 bits wherever there is a number (0.0 and -0.0 are told apart) and NaN on the same
 bars; bools exactly. No tolerance anywhere.
 
-1. Real bars (skipped when the tick store is absent). XAUUSDm and BTCUSDm, 1H / 4H / 1D, from each data start (gold
-   2016-01-03, BTC 2018-01-01) to 2026-11-13: ``tradeiq2_market.load(symbol, end="2026-11-13")``, whose end is
-   exclusive, then ``Context(mk).bars(tf)``; the volume is gold's tick volume and BTC's Binance BTCUSDT volume
-   (``Context.volume``, PREREG 2.3) and, for BTC, its Exness tick volume too (the RMI-TICK row). Nothing at or after
-   2026-11-13 00:00 UTC is loaded (PREREG 3.3), M1 bars and klines alike. Asserted:
+1. Real bars: the reconciliation of record (PREREG 3.3, 5.6; skipped when the tick store is absent). Every market's
+   bars come through study 4's shim, ``tradeiq3_market.load3(symbol, end="2026-11-13")`` (the end is exclusive and is
+   load3's own default before both freezes; nothing at or after 2026-11-13 00:00 UTC is loaded, M1 bars and klines
+   alike), then ``Context3(mk).bars(tf)``: XAUUSDm and BTCUSDm at 1H / 4H / 1D from each data start (gold 2016-01-03,
+   BTC 2018-01-01), and the 4H bars of the claim markets EURUSDm, GBPUSDm, USDJPYm and USTECm (PREREG 6.11) from their
+   first store month. The volume is what ``Context3`` serves (PREREG 2.3): every market's tick volume, and BTC's
+   Binance BTCUSDT volume from the klines ``load3`` sets (the study's volume for BTC; its tick volume is the RMI-TICK
+   row's). Asserted:
    - every key bit for bit under the script's readings with every volume source, and under each alternative reading
      of port A in port B's names; port B's three own readings against port A's transcription;
-   - the event tables (bar, side), each port's own on its own output;
+   - RMI-R's line (``osc="rsi"``, PREREG 5.6's "RSI-only reading"): every key bit for bit with every volume source
+     and with the constant volume the rule module hands port A for it (``RSI_ONLY_VOLUME``), alone and composed with
+     every reading; the line (the key ``rsi_mfi``) is study 1's ``tradeiq_ind.rsi(close, 14)``, its events port A's
+     closed form on that line, and no volume moves anything but the MFI's three keys;
+   - the event tables (bar, side), each port's own on its own output, under both lines;
+   - removing later bars changes no earlier value (5.6's truncation check), both ports, both lines, at PREREG 7.5's
+     cuts 2024-01-01 and 2026-11-01;
    - the counts on PREREG 3.1's ``dv`` (2021-01-01 to 2026-11-13: the bars closing after 2021-01-01 00:00 whose fill
-     comes before 2026-11-13 00:00, ``tradeiq_market.run``'s decision bars), recorded at the reconciliation and
-     asserted for both ports: BUY and SELL per year; per reading, the bars where it changes a key, its signals and the
-     signals it moves; the degenerate bars (exact ties, flat EMA, empty money flows, zero range sums). Counts only, and
-     from ``dv`` only (PREREG 3.4): no rule is run and no profit or loss is computed.
-2. The mismatches the reconciliation found, by hand, each with the line that decides it (four, and the signature).
+     comes before 2026-11-13 00:00, ``tradeiq_market.run``'s decision bars; on the claim markets the same span and
+     rule), recorded and asserted for both ports: BUY and SELL per year; on gold and BTC, per reading, the bars where
+     it changes a key, its signals and the signals it moves, and RMI-R's BUY and SELL per year; the degenerate bars
+     (exact ties, flat EMA, empty money flows, zero range sums). Counts only, and from ``dv`` only (PREREG 3.4): no
+     rule is run and no profit or loss is computed.
+   Every real-bar check reports pass or fail only (``check``; an exception by its type only, ``pass_or_fail``): never
+   a value, a bar or a count outside ``dv`` (PREREG 3.4; 11, item 9).
+2. The mismatches the reconciliation found, by hand, each with the line that decides it: four at the draft
+   reconciliation (and the signature), and one at the reconciliation of record, the key ``rsi_mfi`` under
+   ``osc="rsi"``.
 3. Every input of both ports' own tests run through the other port: each own test runs as written, while each of its
    calls to ``rmi`` (and port B's ``rmi_trace``) is also made in the other port, with the readings mapped, and compared
-   bit for bit. At the reconciliation: 367 calls in port A's 75 test cases and 191 in port B's 43; 9 of port B's calls
-   use its own readings (no counterpart) and port A refuses 2 (a fractional threshold, outside the contract). Port
-   B's own readings against port A's transcription on the bars of both own test files.
+   bit for bit. At the draft reconciliation: 367 calls in port A's 75 test cases and 191 in port B's 43; 9 of port B's
+   calls used its own readings (no counterpart) and port A refused 2 (a fractional threshold, outside the contract).
+   At the reconciliation of record, with both ports' ``osc`` tests: 793 calls in port A's 100 test cases and 354 in
+   port B's 74; 25 of port B's calls use its own readings and port A refuses the same 2. Port B's own readings
+   against port A's transcription on the bars of both own test files.
 4. Synthetic bars: random series of thirteen kinds (walks gold-like and BTC-like, 0.5 / 0.01 / whole-number grids,
    flat runs, constant markets at 100, 0.0 and -0.0, monotone trends, gaps, stretches without volume, prices crossing
    0, wide bars where the close term of the band is the smaller, regime series) with random inputs and readings; the
-   hand-made bars of both ports' tests under every reading; exact ties at the thresholds; short series; inputs at
-   their bounds.
+   hand-made bars of both ports' tests under every reading, with both lines; exact ties of either line at the
+   thresholds; short series; inputs at their bounds.
 5. The contract outside the values: keys, dtypes, signatures and defaults, the reading map, the inputs both refuse
    and the three kinds of input only one of them takes (outside the script's inputs), inputs left alone.
 
@@ -67,6 +86,7 @@ import pytest
 
 from backtesting.data import store
 from backtesting.research import tradeiq3_ind_rmi as A
+from backtesting.research import tradeiq3_market as T3
 from backtesting.research import tradeiq_ind as I
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -75,17 +95,37 @@ import test_tradeiq3_ind_rmi_a as TA  # noqa: E402  (port A's own tests: replaye
 import test_tradeiq3_ind_rmi_b as TB  # noqa: E402  (port B's own tests: likewise)
 
 NAN = math.nan
-SYMS = ("XAUUSDm", "BTCUSDm")
+GOLD, BTC = "XAUUSDm", "BTCUSDm"
+SYMS = (GOLD, BTC)
+CLAIMS = ("EURUSDm", "GBPUSDm", "USDJPYm", "USTECm")            # PREREG 6.11: the claim markets, 4H (5.6)
+MARKETS = SYMS + CLAIMS
 TFS = ("1H", "4H", "1D")                                        # PREREG 6.3
+SERIES = {**{s: TFS for s in SYMS}, **{s: ("4H",) for s in CLAIMS}}
+# PREREG 2.1's first data: the store month load3 reads from (5.6: every port starts at the data start), and gold's
+# and BTC's first M1 bar
+DATA_START = {GOLD: "2016-01-01", BTC: "2018-01-01", "EURUSDm": "2017-11-01", "GBPUSDm": "2017-11-01",
+              "USDJPYm": "2017-11-01", "USTECm": "2020-06-01"}
+FIRST_BAR = {GOLD: "2016-01-03 23:00", BTC: "2018-01-01 00:00"}
 REAL_END = "2026-11-13"                                         # exclusive: nothing at or after it is loaded
 DV = ("2021-01-01", "2026-11-13")                               # PREREG 3.1's `dv`: the only window counted here
+CUTS = ("2024-01-01", "2026-11-01")                             # PREREG 7.5's look-ahead cuts, inside `dv`
 YEARS = tuple(range(2021, 2027))
 INPUTS = ("length", "pmom", "nmom")                             # L13-L15, the same names in both ports
-SOURCES = {"XAUUSDm": ("tick",), "BTCUSDm": ("binance", "tick")}   # the first is the study's volume (PREREG 2.3)
+# the volume sources Context3 serves, the study's first (PREREG 2.3): BTC Binance, then its tick volume (RMI-TICK)
+SOURCES = {GOLD: ("tick",), BTC: ("binance", "tick"), **{s: ("tick",) for s in CLAIMS}}
+# the constant volume the RMI rule module hands port A under osc="rsi" (tradeiq3_rules_rmi.RSI_ONLY_VOLUME): its
+# production call for the RMI-R rows; L24 needs a volume, no event reads it
+RSI_ONLY_VOLUME = 1.0
 DTYPES = {k: (np.bool_ if k in A.BOOL_KEYS else np.float64) for k in A.KEYS}
+# the line (the key rsi_mfi) and the keys that read it: the only keys osc can change; the keys no volume reaches
+# under osc="rsi" (all but the MFI's three)
+LINE_KEYS = ("rsi_mfi", "p_mom", "n_mom", "positive", "negative", "BUY", "SELL", "RWMA", "max", "min")
+OUTSIDE_LINE = tuple(k for k in A.KEYS if k not in LINE_KEYS)
+NOT_VOLUME = tuple(k for k in A.KEYS if k not in ("upper", "lower", "mf"))
 
 # port A's reading keyword -> (port B's keyword, {port A's value: port B's value}); the first value is the default.
-# ``momentum`` has the same name and values (an integer >= 1) in both.
+# ``momentum`` has the same name and values (an integer >= 1) in both. ``osc`` is port A's reading and port B's input
+# of the RMI-R rows (``B.OSCS``, not in ``B.READINGS``), the same name and values in both.
 READING_MAP = {
     "momentum": ("momentum", None),                                                               # trap 1
     "rma_seed": ("rma_seed", {"sma": "sma", "first": "first"}),                                   # trap 3
@@ -96,6 +136,7 @@ READING_MAP = {
     "ema_seed": ("ema_seed", {"first": "first", "sma": "sma"}),                                   # trap 8
     "range_ma": ("range_mean", {"script": "own_sum", "simple": "simple"}),                        # trap 10
     "band_delay": ("band_delay", {"min": "min", "close": "close", "none": "none"}),                # trap 11
+    "osc": ("osc", {"rsi_mfi": "rsi_mfi", "rsi": "rsi"}),                                         # PREREG 6.3
 }
 # port B's readings without a port A keyword -> (the switch of port A's transcription, the values in both)
 B_ONLY = {
@@ -103,7 +144,8 @@ B_ONLY = {
     "lazy_and": ("lazy_and", (False, True)),                                                      # trap 9
     "start_state": ("state0", ("none", "positive", "negative")),                                  # trap 13
 }
-# the alternative readings, in port A's names (momentum 4: the classic RMI's lookback), and port B's own three
+# the alternative readings, in port A's names (momentum 4: the classic RMI's lookback; osc="rsi": RMI-R's line), and
+# port B's own three
 ALTERNATIVES = [("momentum", 4)] + [(k, v) for k, (_, values) in READING_MAP.items() if values
                                     for v in list(values)[1:]]
 B_ALTERNATIVES = [(k, v) for k, (_, values) in B_ONLY.items() for v in values[1:]]
@@ -111,10 +153,12 @@ B_ALTERNATIVES = [(k, v) for k, (_, values) in B_ONLY.items() for v in values[1:
 # where it does not run), port A's transcription the every-bar EMA. The other keys are defined alike.
 LAZY_KEYS = tuple(k for k in A.KEYS if k not in ("e", "de"))
 
-# Recorded at the reconciliation (29 Nov 2026) on the study's bars, both ports equal, over `dv` (here exactly the bars
-# closing inside (2021-01-01 00:00, 2026-11-13 00:00)). Per symbol, timeframe and volume source: the bars; BUY per
-# year 2021 .. 2026; SELL per year (a bar counts in the year its period ends in, its close minus one second; 2026
-# ends on 13 November).
+# Recorded over `dv` (here the bars closing inside (2021-01-01 00:00, 2026-11-13 00:00) whose fill comes before the
+# cut), both ports equal. Gold and BTC: recorded at the draft reconciliation (29 Nov 2026, on study 2's loader bars)
+# and unchanged at the reconciliation of record on load3's bars. The claim markets: recorded at the reconciliation of
+# record, on load3's 4H bars, with their tick volume. Per symbol, timeframe and volume source: the bars; BUY per year
+# 2021 .. 2026; SELL per year (a bar counts in the year its period ends in, its close minus one second; 2026 ends on
+# 13 November).
 _DV_COUNTS = {
     ("XAUUSDm", "1H", "tick"): (34626, (36, 44, 39, 41, 41, 37), (36, 44, 40, 40, 42, 37)),
     ("XAUUSDm", "4H", "tick"): (9368, (14, 12, 9, 12, 10, 10), (14, 12, 9, 12, 11, 10)),
@@ -125,10 +169,21 @@ _DV_COUNTS = {
     ("BTCUSDm", "4H", "tick"): (12815, (12, 12, 15, 13, 19, 11), (13, 12, 15, 13, 18, 12)),
     ("BTCUSDm", "1D", "binance"): (2136, (1, 2, 3, 2, 1, 3), (1, 3, 2, 2, 2, 2)),
     ("BTCUSDm", "1D", "tick"): (2136, (1, 1, 3, 2, 1, 3), (1, 2, 2, 2, 2, 2)),
+    ("EURUSDm", "4H", "tick"): (9419, (13, 15, 10, 12, 12, 6), (13, 15, 10, 12, 13, 6)),
+    ("GBPUSDm", "4H", "tick"): (9434, (12, 9, 12, 9, 10, 11), (12, 10, 11, 9, 10, 12)),
+    ("USDJPYm", "4H", "tick"): (9431, (13, 10, 11, 9, 17, 9), (12, 11, 11, 8, 17, 9)),
+    ("USTECm", "4H", "tick"): (9191, (13, 14, 10, 14, 14, 12), (13, 15, 9, 15, 13, 12)),
 }
+# The bars that close inside (2021-01-01 00:00, 2026-11-13 00:00) but are not `dv` decision bars, because no M1 bar
+# lies between their close and the cut, so their fill would come after it (recorded at the reconciliation of record).
+# Only USTECm 4H has one: the 4H bar of 2026-11-11 20:00 closes at 2026-11-12 00:00, and no M1 bar of its store lies
+# between that close and 2026-11-13 00:00. Every other series: none.
+_DV_EDGE = {("USTECm", "4H"): 1}
 # Per symbol and timeframe, with the study's volume (gold tick, BTC Binance): per alternative reading, (the bars of
 # `dv` on which it changes any key, the signals on `dv` under it, the signals on `dv` it moves: a bar and side found
 # in only one of the two event lists). BTC with its tick volume against the Binance volume is the last entry.
+# "osc=rsi" (RMI-R's line) was recorded at the reconciliation of record; the rest at the draft reconciliation,
+# unchanged on load3's bars.
 _DV_READINGS = {
     ("XAUUSDm", "1H"): {
         "momentum=4": (34626, 613, 632), "rma_seed=first": (0, 477, 0), "rsi_formula=pine_rsi": (0, 477, 0),
@@ -136,6 +191,7 @@ _DV_READINGS = {
         "ema_seed=sma": (0, 477, 0), "range_ma=simple": (34626, 477, 0), "band_delay=close": (34626, 477, 0),
         "band_delay=none": (34626, 477, 0), "loss=max_neg": (0, 477, 0), "lazy_and=True": (34626, 177, 576),
         "start_state=positive": (0, 477, 0), "start_state=negative": (0, 477, 0),
+        "osc=rsi": (34626, 335, 662),
     },
     ("XAUUSDm", "4H"): {
         "momentum=4": (9368, 159, 162), "rma_seed=first": (0, 135, 0), "rsi_formula=pine_rsi": (0, 135, 0),
@@ -143,6 +199,7 @@ _DV_READINGS = {
         "ema_seed=sma": (0, 135, 0), "range_ma=simple": (9368, 135, 0), "band_delay=close": (9368, 135, 0),
         "band_delay=none": (9368, 135, 0), "loss=max_neg": (0, 135, 0), "lazy_and=True": (9368, 51, 168),
         "start_state=positive": (0, 135, 0), "start_state=negative": (0, 135, 0),
+        "osc=rsi": (9368, 89, 198),
     },
     ("XAUUSDm", "1D"): {
         "momentum=4": (1512, 22, 22), "rma_seed=first": (0, 16, 0), "rsi_formula=pine_rsi": (0, 16, 0),
@@ -150,6 +207,7 @@ _DV_READINGS = {
         "ema_seed=sma": (0, 16, 0), "range_ma=simple": (1512, 16, 0), "band_delay=close": (1512, 16, 0),
         "band_delay=none": (1512, 16, 0), "loss=max_neg": (0, 16, 0), "lazy_and=True": (1512, 10, 18),
         "start_state=positive": (0, 16, 0), "start_state=negative": (0, 16, 0),
+        "osc=rsi": (1512, 12, 20),
     },
     ("BTCUSDm", "1H"): {
         "momentum=4": (51235, 911, 878), "rma_seed=first": (0, 727, 0), "rsi_formula=pine_rsi": (0, 727, 0),
@@ -157,6 +215,7 @@ _DV_READINGS = {
         "ema_seed=sma": (0, 727, 0), "range_ma=simple": (51235, 727, 0), "band_delay=close": (51235, 727, 0),
         "band_delay=none": (51235, 727, 0), "loss=max_neg": (0, 727, 0), "lazy_and=True": (51235, 263, 872),
         "start_state=positive": (0, 727, 0), "start_state=negative": (0, 727, 0), "volume=tick": (51235, 563, 794),
+        "osc=rsi": (51235, 477, 926),
     },
     ("BTCUSDm", "4H"): {
         "momentum=4": (12815, 247, 258), "rma_seed=first": (0, 205, 0), "rsi_formula=pine_rsi": (0, 205, 0),
@@ -164,6 +223,7 @@ _DV_READINGS = {
         "ema_seed=sma": (0, 205, 0), "range_ma=simple": (12815, 205, 0), "band_delay=close": (12815, 205, 0),
         "band_delay=none": (12815, 205, 0), "loss=max_neg": (0, 205, 0), "lazy_and=True": (12815, 69, 242),
         "start_state=positive": (0, 205, 0), "start_state=negative": (0, 205, 0), "volume=tick": (12815, 165, 204),
+        "osc=rsi": (12815, 133, 274),
     },
     ("BTCUSDm", "1D"): {
         "momentum=4": (2136, 35, 29), "rma_seed=first": (0, 24, 0), "rsi_formula=pine_rsi": (0, 24, 0),
@@ -171,11 +231,24 @@ _DV_READINGS = {
         "ema_seed=sma": (0, 24, 0), "range_ma=simple": (2136, 24, 0), "band_delay=close": (2136, 24, 0),
         "band_delay=none": (2136, 24, 0), "loss=max_neg": (0, 24, 0), "lazy_and=True": (2136, 12, 32),
         "start_state=positive": (0, 24, 0), "start_state=negative": (0, 24, 0), "volume=tick": (2136, 22, 18),
+        "osc=rsi": (2136, 22, 28),
     },
+}
+# RMI-R (osc="rsi") on `dv`, gold and BTC, any volume (no event reads it): the bars, BUY per year 2021 .. 2026, SELL
+# per year, and the bars where the line (the RSI) or its value on the bar before is exactly 66 or 30. Recorded at the
+# reconciliation of record.
+_DV_RSI_ONLY = {
+    ("XAUUSDm", "1H"): (34626, (26, 29, 30, 29, 23, 30), (26, 29, 30, 29, 24, 30), 0),
+    ("XAUUSDm", "4H"): (9368, (8, 7, 8, 8, 6, 7), (8, 7, 8, 9, 6, 7), 0),
+    ("XAUUSDm", "1D"): (1512, (3, 1, 1, 0, 0, 1), (2, 1, 1, 0, 0, 2), 0),
+    ("BTCUSDm", "1H"): (51235, (38, 43, 40, 41, 40, 36), (39, 43, 39, 41, 40, 37), 0),
+    ("BTCUSDm", "4H"): (12815, (9, 12, 13, 9, 16, 7), (10, 12, 12, 10, 15, 8), 0),
+    ("BTCUSDm", "1D"): (2136, (1, 1, 3, 2, 1, 3), (1, 2, 2, 2, 2, 2), 0),
 }
 # Per symbol, timeframe and volume source, on `dv`: bars with lower = 0 < upper (mf = 100 in IEEE, na under the na
 # division), with upper = lower = 0 (mf na: no event), with volume 0, with an exact tie of rsi_mfi or of its previous
-# value at 66 or 30, with de = 0, with up = down = 0 (trap 4), with a zero range sum (trap 12).
+# value at 66 or 30, with de = 0, with up = down = 0 (trap 4), with a zero range sum (trap 12). Gold and BTC as
+# _DV_COUNTS; the claim markets recorded at the reconciliation of record.
 _DV_DEGENERATE = {
     ("XAUUSDm", "1H", "tick"): (15, 0, 0, 0, 0, 0, 0),
     ("XAUUSDm", "4H", "tick"): (6, 0, 0, 0, 0, 0, 0),
@@ -186,6 +259,10 @@ _DV_DEGENERATE = {
     ("BTCUSDm", "4H", "tick"): (0, 0, 0, 0, 0, 0, 0),
     ("BTCUSDm", "1D", "binance"): (0, 0, 0, 0, 0, 0, 0),
     ("BTCUSDm", "1D", "tick"): (0, 0, 0, 0, 0, 0, 0),
+    ("EURUSDm", "4H", "tick"): (0, 0, 0, 0, 0, 0, 0),
+    ("GBPUSDm", "4H", "tick"): (3, 0, 0, 0, 0, 0, 0),
+    ("USDJPYm", "4H", "tick"): (6, 0, 0, 0, 0, 0, 0),
+    ("USTECm", "4H", "tick"): (10, 0, 0, 0, 0, 0, 0),
 }
 
 
@@ -232,6 +309,7 @@ def first_differences(x, y, k, n=3):
 
 
 def assert_identical(x, y, what, keys=A.KEYS):
+    """``identical`` for synthetic bars, naming the first bars and values that differ (never used on real bars)."""
     bad = identical(x, y, keys)
     assert not bad, (what, bad, {k: first_differences(x, y, k) for k in bad if k != "keys"})
 
@@ -250,6 +328,11 @@ def differing_bars(x, y, keys=A.KEYS) -> np.ndarray:
 
 
 # ───────────────────────────── the two ports' keywords ─────────────────────────────
+
+def b_values(name) -> tuple:
+    """Port B's values of a mapped keyword: its ``READINGS``, or ``OSCS`` for ``osc`` (an input of the rows there)."""
+    return B.OSCS if name == "osc" else B.READINGS[name]
+
 
 def to_b(kw):
     """Port A's keywords as port B's (inputs and unknown keywords pass unchanged); None when a value has no
@@ -358,6 +441,12 @@ def degenerate_counts(out, vol, dv) -> tuple:
     return tuple(int((r & dv).sum()) for r in rows)
 
 
+def rsi_only_record(out, b) -> tuple:
+    """The recorded tuple of ``_DV_RSI_ONLY`` for an ``osc="rsi"`` output: ``dv_counts``, and the `dv` bars where the
+    line (the RSI) or its value on the bar before is exactly 66 or 30."""
+    return dv_counts(out, b) + (degenerate_counts(out, np.ones(len(b.c)), b.dv)[3],)
+
+
 def closest_to_the_thresholds(out, dv) -> tuple:
     """On `dv`: the smallest |rsi_mfi - 66| and |rsi_mfi - 30|, and the smallest |de| relative to the close's EMA."""
     x = out["rsi_mfi"][dv]
@@ -368,174 +457,232 @@ def closest_to_the_thresholds(out, dv) -> tuple:
 
 # ───────────────────────────── 1. the real bars (to 2026-11-13) ─────────────────────────────
 
-def load_bars(symbol):
-    """(data, None) with the study's 1H / 4H / 1D bars of ``symbol`` from its data start to 2026-11-13 00:00 UTC
-    (exclusive), through ``tradeiq2_market.load(symbol, end=REAL_END)`` and ``Context(mk).bars(tf)``, with the volumes
-    (gold its tick volume; BTC the Binance volume of ``Context.volume`` and its tick volume), the `dv` mask and the
-    years; or (None, the reason to skip). Only the arrays the tests read are kept; the M1 bars are released before
-    returning."""
-    from backtesting.research import tradeiq2_market as M2
-    from backtesting.research import tradeiq_market as TM
+def check(ok, what) -> None:
+    """One check on the real bars, reported as pass or fail only (PREREG 3.4; 11, item 9): ``what`` names the series,
+    the reading and the keys (and, for a recorded count, the `dv` counts), never a value, a bar or a count outside
+    `dv`. (A bare ``assert`` on an expression with arrays in it would let pytest print them, from the data start.)"""
+    if not bool(ok):
+        pytest.fail(f"real bars, failed: {what}", pytrace=False)
 
+
+def check_identical(x, y, what, keys=A.KEYS) -> None:
+    """``identical`` on the real bars: pass or fail, with the names of the keys that differ only."""
+    bad = identical(x, y, keys)
+    check(not bad, (what, "keys that differ", bad))
+
+
+def pass_or_fail(fn):
+    """A real-bar test, reported as pass or fail only: an exception other than pytest's own outcomes is reported by
+    its type and the test's name and symbol only (an error message could name a bar or a value outside `dv`)."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (pytest.skip.Exception, pytest.fail.Exception):
+            raise
+        except Exception as e:  # noqa: BLE001 - reported by its type only
+            kind = type(e).__name__
+        raise pytest.fail.Exception(f"real bars, raised {kind}: {fn.__name__} {kwargs.get('symbol', '')}",
+                                    pytrace=False) from None
+    return wrapper
+
+
+def load_market(symbol):
+    """(data, None) with the bars of ``symbol`` from its data start to 2026-11-13 00:00 UTC (exclusive) through the
+    shim, ``tradeiq3_market.load3(symbol, end=REAL_END)`` and ``Context3(mk).bars(tf)`` for the timeframes of
+    ``SERIES``, with the volumes ``Context3`` serves (``vols``: BTC the Binance volume of the klines load3 set, then its
+    tick volume; every other market its tick volume), BTC's hours without a kline, the `dv` mask and the years; or
+    (None, the reason to skip). Only the arrays the tests read are kept; the M1 bars are released before returning."""
     with pytest.MonkeyPatch.context() as mp:
         mp.delenv("ALCADEIAS_STORE_DIR", raising=False)
-        start = M2.data_start(symbol)
+        start = DATA_START[symbol]
         months = set(store.available_months(symbol))
         if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
             return None, f"the tick store of {symbol} is not on this machine"
         try:
-            mk = M2.load(symbol, end=REAL_END)
-        except M2.HoldOutError as e:                              # study 2 not frozen on this machine
-            return None, str(e)
-        ctx = M2.Context(mk)
-        end_s, dv0 = TM.s_of(REAL_END), TM.s_of(DV[0])
+            mk = T3.load3(symbol, end=REAL_END)
+        except FileNotFoundError:
+            return None, f"the store or the Binance klines of {symbol} are not complete on this machine"
+        ctx = T3.Context3(mk)
+        end_s, dv0 = T3.s_of(REAL_END), T3.s_of(DV[0])
         iz = int(np.searchsorted(mk.t, end_s, side="left"))      # the first M1 bar at or after the window end
         bars = {}
-        for tf in TFS:
+        for tf in SERIES[symbol]:
             b = ctx.bars(tf)
-            vols = {"tick": np.array(b.vol, dtype=np.float64)}
+            vols = {"tick": np.array(ctx.volume(tf, "tick"), dtype=np.float64)}
             missing = None
-            if symbol.startswith("BTC"):
-                try:
-                    vols = {"binance": np.array(ctx.volume(tf), dtype=np.float64), **vols}
-                    missing = np.array(ctx.volume_missing(tf), dtype=np.int64)
-                except FileNotFoundError as e:
-                    return None, f"the Binance klines are not on this machine: {e}"
+            if symbol == BTC:                                     # the study's source first: load3's klines
+                vols = {"binance": np.array(ctx.volume(tf), dtype=np.float64), **vols}
+                missing = np.array(ctx.volume_missing(tf), dtype=np.int64)
             x = NS(t=b.t.copy(), tc=b.tc.copy(), ex=b.ex.copy(), o=b.o.copy(), h=b.h.copy(), l=b.l.copy(),
                    c=b.c.copy(), complete=b.complete.copy(), vols=vols, missing=missing)
             x.dv = (x.tc > dv0) & (x.ex < iz)
             x.year = year_of(x.tc)
             x.ohlc = (x.o, x.h, x.l, x.c)
             bars[tf] = x
-        info = dict(start=start, m1_first=int(mk.t[0]), m1_last=int(mk.t[-1]), n_m1=len(mk.t), iz=iz, end_s=end_s,
-                    dv0=dv0, s_of=TM.s_of)
+        info = dict(start=start, shim_start=T3.DATA_START[symbol], mk_end_s=int(mk.end_s), m1_first=int(mk.t[0]),
+                    m1_last=int(mk.t[-1]), n_m1=len(mk.t), iz=iz, end_s=end_s, dv0=dv0,
+                    klines=None if mk.klines is None else dict(mk.klines))
         del ctx, mk
     return NS(symbol=symbol, bars=bars, **info), None
 
 
 @pytest.fixture(scope="module")
 def real():
-    """Per symbol: ``load_bars``'s data, with both ports' outputs under the script's readings for every volume source
-    (``b.out[source] = (port A's, port B's)``). Both symbols' bars stay cached (a few hundred MB at most); their M1
-    bars do not."""
+    """Per market: ``load_market``'s data, with both ports' outputs under the script's readings for every volume
+    source (``b.out[source] = (port A's, port B's)``) and under ``osc="rsi"`` for every volume source and the rule
+    module's constant volume (``b.rsi_only[source]``, the last source "constant"). The bars stay cached (a few hundred
+    MB at most); their M1 bars do not."""
     cache = {}
 
     def get(symbol):
         if symbol not in cache:
-            data, why = load_bars(symbol)
+            data, why = load_market(symbol)
             if data is None:
                 pytest.skip(why)
             for b in data.bars.values():
                 b.out = {src: (A.rmi(*b.ohlc, vol), B.rmi(*b.ohlc, vol)) for src, vol in b.vols.items()}
+                vols = {**b.vols, "constant": np.full(len(b.c), RSI_ONLY_VOLUME)}
+                b.rsi_only = {src: (A.rmi(*b.ohlc, vol, osc="rsi"), B.rmi(*b.ohlc, vol, osc="rsi"))
+                              for src, vol in vols.items()}
             cache[symbol] = data
         return cache[symbol]
     return get
 
 
-@pytest.mark.parametrize("symbol", SYMS)
-def test_real_bars_nothing_at_or_after_2026_11_13_is_loaded(symbol, real):
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
+def test_real_bars_come_from_the_shim_and_nothing_at_or_after_2026_11_13_is_loaded(symbol, real):
+    """load3's market (PREREG 3.3, 5.6): from the data start of PREREG 2.1 (gold's and BTC's first M1 bar, the claim
+    markets' first store month) to 2026-11-13 00:00 UTC, exclusive; BTC's klines set by load3 (2.3), and an hour
+    without a kline has volume 0; complete, finite bars; every volume source finite and not negative, and BTC's two
+    different. `dv` is the bars closing inside (2021-01-01 00:00, 2026-11-13 00:00) whose fill comes before the cut:
+    all of them but those of ``_DV_EDGE``."""
     data = real(symbol)
-    assert data.start == ("2016-01-01" if symbol == "XAUUSDm" else "2018-01-01")
-    assert data.m1_last + 60 <= data.end_s and data.iz == data.n_m1        # the last M1 bar ends by 2026-11-13
-    first_bar = {"XAUUSDm": "2016-01-03 23:00", "BTCUSDm": "2018-01-01 00:00"}[symbol]
-    assert data.m1_first == data.s_of(first_bar)
+    check(CLAIMS == T3.CLAIM_SYMBOLS and data.shim_start == data.start and data.mk_end_s == data.end_s,
+          (symbol, "the shim's claim markets, data start and load end"))
+    check(data.m1_last + 60 <= data.end_s and data.iz == data.n_m1, (symbol, "the last M1 bar ends by the cut"))
+    a = T3.s_of(data.start)
+    if symbol in FIRST_BAR:
+        check(data.m1_first == T3.s_of(FIRST_BAR[symbol]), (symbol, "the first M1 bar is PREREG 2.1's first data"))
+    else:
+        check(a <= data.m1_first < a + 31 * 86400, (symbol, "the first M1 bar lies in the first store month"))
+    check((data.klines is not None) == (symbol == BTC), (symbol, "BTC's klines set by load3, and no one else's"))
     for tf, b in data.bars.items():
-        assert int(b.tc[-1]) <= data.end_s and bool(b.complete.all()), tf
-        assert np.isfinite(np.c_[b.o, b.h, b.l, b.c]).all() and len(b.c) > 2700, tf
-        assert tuple(b.vols) == SOURCES[symbol], tf
+        check(int(b.tc[-1]) <= data.end_s and bool(b.complete.all()), (symbol, tf, "complete bars, none past the cut"))
+        check(np.isfinite(np.c_[b.o, b.h, b.l, b.c]).all() and len(b.c) > 2700, (symbol, tf, "finite bars"))
+        check(tuple(b.vols) == SOURCES[symbol], (symbol, tf, "the volume sources"))
         for src, vol in b.vols.items():
-            assert vol.shape == b.c.shape and np.isfinite(vol).all() and (vol >= 0).all(), (tf, src)
-        # `dv` is exactly the bars closing inside (2021-01-01 00:00, 2026-11-13 00:00) on these bars
-        assert np.array_equal(b.dv, (b.tc > data.dv0) & (b.tc < data.end_s)), tf
-        if symbol == "BTCUSDm":                                  # an hour without a kline has volume 0
-            assert b.missing.shape == b.c.shape and (b.missing >= 0).all(), tf
+            check(vol.shape == b.c.shape and np.isfinite(vol).all() and (vol >= 0).all(), (symbol, tf, src, "volume"))
+        if symbol == BTC:
+            check(not np.array_equal(b.vols["binance"], b.vols["tick"]), (symbol, tf, "two volume sources"))
+            check(b.missing.shape == b.c.shape and (b.missing >= 0).all(), (symbol, tf, "the hours without a kline"))
             if tf == "1H":
-                assert set(np.unique(b.missing).tolist()) <= {0, 1} and np.all(b.vols["binance"][b.missing == 1] == 0)
+                check(set(np.unique(b.missing).tolist()) <= {0, 1} and np.all(b.vols["binance"][b.missing == 1] == 0),
+                      (symbol, tf, "an hour without a kline has volume 0"))
+        inside = (b.tc > data.dv0) & (b.tc < data.end_s)
+        edge = np.flatnonzero(inside & ~b.dv)               # inside the span, but their fill would come after the cut
+        check(not (b.dv & ~inside).any() and (len(edge) == 0 or edge[0] > np.flatnonzero(b.dv)[-1]),
+              (symbol, tf, "dv: the bars inside the span, but for the last ones whose fill would follow the cut"))
+        check(len(edge) == _DV_EDGE.get((symbol, tf), 0), (symbol, tf, "dv's edge bars"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
 def test_real_bars_every_key_bit_for_bit(symbol, real):
     """The script's readings, every volume source: every key on every bar from the data start."""
     data = real(symbol)
     for tf, b in data.bars.items():
         for src, (ra, rb) in b.out.items():
-            assert_identical(ra, rb, (symbol, tf, src))
-            assert len([e for e in events_of(ra) if b.dv[e[0]]]) > 10, (symbol, tf, src)     # not an empty test
+            check_identical(ra, rb, (symbol, tf, src))
+            check(len([e for e in events_of(ra) if b.dv[e[0]]]) > 10, (symbol, tf, src, "signals on dv"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
 def test_real_bars_event_tables_are_identical(symbol, real):
-    """Each port's own event list on its own output (port A's from BUY / SELL, port B's ``events``): the same bars and
-    sides. The signals alternate, each BUY is a p_mom bar and each SELL an n_mom bar, and the state is one of the two
-    from the first signal on (spec step 9)."""
+    """Each port's own event list on its own output (port A's from BUY / SELL, port B's ``events``), under the
+    script's line and RMI-R's, with every volume: the same bars and sides. The signals alternate, each BUY is a p_mom
+    bar and each SELL an n_mom bar, and the state is one of the two from the first signal on (spec step 9)."""
     data = real(symbol)
     for tf, b in data.bars.items():
-        for src, (ra, rb) in b.out.items():
+        runs = [(src, pair) for src, pair in b.out.items()] + [(f"osc=rsi {src}", p) for src, p in b.rsi_only.items()]
+        for src, (ra, rb) in runs:
+            what = (symbol, tf, src)
             ea, eb = events_of(ra), B.events(rb)
-            assert ea == eb, (symbol, tf, src)
+            check(ea == eb and len(ea) > 0, (what, "the event tables"))
             sides = [s for _, s in ea]
-            assert all(x != y for x, y in zip(sides, sides[1:])), (symbol, tf, src)
-            assert np.all(ra["p_mom"][ra["BUY"]]) and np.all(ra["n_mom"][ra["SELL"]]), (symbol, tf, src)
+            check(all(x != y for x, y in zip(sides, sides[1:])), (what, "the signals alternate"))
+            check(np.all(ra["p_mom"][ra["BUY"]]) and np.all(ra["n_mom"][ra["SELL"]]), (what, "signal on condition"))
             t0 = ea[0][0]
-            assert not (ra["positive"][:t0] | ra["negative"][:t0]).any(), (symbol, tf, src)
-            assert np.all(ra["positive"][t0:] ^ ra["negative"][t0:]), (symbol, tf, src)
+            check(not (ra["positive"][:t0] | ra["negative"][:t0]).any() and
+                  np.all(ra["positive"][t0:] ^ ra["negative"][t0:]),
+                  (what, "the state: neither before the first signal, one of the two from it on"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
 def test_real_bars_recorded_dv_counts(symbol, real):
-    """The `dv` signal counts recorded at the reconciliation, for both ports and every volume source: a guard against
+    """The `dv` signal counts recorded (``_DV_COUNTS``), for both ports and every volume source: a guard against
     either port changing (counts only, no rule, no profit or loss)."""
     data = real(symbol)
     for tf, b in data.bars.items():
         for src, (ra, rb) in b.out.items():
             want = _DV_COUNTS[(symbol, tf, src)]
-            assert dv_counts(ra, b) == want, (symbol, tf, src, dv_counts(ra, b))
-            assert dv_counts(rb, b) == want, (symbol, tf, src, dv_counts(rb, b))
-            assert sum(want[1]) + sum(want[2]) == len([e for e in events_of(ra) if b.dv[e[0]]]), (symbol, tf, src)
+            got_a, got_b = dv_counts(ra, b), dv_counts(rb, b)
+            check(got_a == want and got_b == want, (symbol, tf, src, "the dv counts", got_a, got_b))
+            check(sum(want[1]) + sum(want[2]) == len([e for e in events_of(ra) if b.dv[e[0]]]),
+                  (symbol, tf, src, "the dv signals"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
 def test_real_bars_every_reading_bit_for_bit(symbol, real):
-    """Each alternative reading of port A, and the same reading in port B's names, with the study's volume: every key
-    on every bar; and what the reading changes on `dv` (``_DV_READINGS``), the same in both ports. For BTC, the tick
-    volume against the Binance volume as well (the RMI-TICK row's change)."""
+    """Each alternative reading of port A (``osc="rsi"`` included), and the same reading in port B's names, with the
+    study's volume: every key on every bar. On gold and BTC, what the reading changes on `dv` (``_DV_READINGS``), the
+    same in both ports, and for BTC the tick volume against the Binance volume as well (the RMI-TICK row's change).
+    The claim markets' rows read the script's readings only (PREREG 6.11); every alternative is compared there too."""
     data = real(symbol)
     src = SOURCES[symbol][0]
     for tf, b in data.bars.items():
         vol = b.vols[src]
         base_a, base_b = b.out[src]
-        want = _DV_READINGS[(symbol, tf)]
+        want = _DV_READINGS.get((symbol, tf))
         for k, v in ALTERNATIVES:
-            ra, rb = both_ports((*b.ohlc, vol), **{k: v})
-            assert_identical(ra, rb, (symbol, tf, k, v))
+            ra, rb = b.rsi_only[src] if (k, v) == ("osc", "rsi") else both_ports((*b.ohlc, vol), **{k: v})
+            check_identical(ra, rb, (symbol, tf, f"{k}={v}"))
             got = reading_record(base_a, ra, b.dv)
-            assert got == want[f"{k}={v}"], (symbol, tf, k, v, got)
-            assert reading_record(base_b, rb, b.dv) == got, (symbol, tf, k, v)
-        if symbol == "BTCUSDm":
+            check(reading_record(base_b, rb, b.dv) == got, (symbol, tf, f"{k}={v}", "port B's dv record"))
+            if want is not None:
+                check(got == want[f"{k}={v}"], (symbol, tf, f"{k}={v}", "the dv record", got))
+        if symbol == BTC:
             got = reading_record(b.out["binance"][0], b.out["tick"][0], b.dv)
-            assert got == want["volume=tick"], (symbol, tf, got)
+            check(got == want["volume=tick"], (symbol, tf, "volume=tick", "the dv record", got))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
 def test_real_bars_port_b_own_readings_against_port_a_transcription(symbol, real):
     """Port B's three readings without a port A keyword (the -0.0 loss series, Pine v6's lazy ``and``, a start in a
     state) against port A's own-test transcription with the same switch, with the study's volume: every key (every
-    key but ``e`` / ``de`` under the lazy ``and``, ``LAZY_KEYS``), and what each changes on `dv`."""
+    key but ``e`` / ``de`` under the lazy ``and``, ``LAZY_KEYS``), and on gold and BTC what each changes on `dv`."""
     data = real(symbol)
     src = SOURCES[symbol][0]
     for tf, b in data.bars.items():
         bars = (*b.ohlc, b.vols[src])
         base = b.out[src][1]
-        want = _DV_READINGS[(symbol, tf)]
+        want = _DV_READINGS.get((symbol, tf))
         for k, v in B_ALTERNATIVES:
             rb = B.rmi(*bars, **{k: v})
             rp = transcription(bars, **{k: v})
-            assert_identical(rb, rp, (symbol, tf, k, v), LAZY_KEYS if k == "lazy_and" else A.KEYS)
-            got = reading_record(base, rb, b.dv)
-            assert got == want[f"{k}={v}"], (symbol, tf, k, v, got)
+            check_identical(rb, rp, (symbol, tf, f"{k}={v}"), LAZY_KEYS if k == "lazy_and" else A.KEYS)
+            if want is not None:
+                got = reading_record(base, rb, b.dv)
+                check(got == want[f"{k}={v}"], (symbol, tf, f"{k}={v}", "the dv record", got))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
 def test_real_bars_recorded_degenerate_bars_on_dv(symbol, real):
     """The bars of `dv` where a reading could bite (``_DV_DEGENERATE``), recorded for both ports; and how close the
     data come to the comparisons the events make: never an exact tie at 66 or 30 and never a flat EMA, so traps 4, 6
@@ -545,11 +692,86 @@ def test_real_bars_recorded_degenerate_bars_on_dv(symbol, real):
     for tf, b in data.bars.items():
         for src, (ra, rb) in b.out.items():
             want = _DV_DEGENERATE[(symbol, tf, src)]
-            assert degenerate_counts(ra, b.vols[src], b.dv) == want, (symbol, tf, src, degenerate_counts(
-                ra, b.vols[src], b.dv))
-            assert degenerate_counts(rb, b.vols[src], b.dv) == want, (symbol, tf, src)
+            got = degenerate_counts(ra, b.vols[src], b.dv)
+            check(got == want and degenerate_counts(rb, b.vols[src], b.dv) == want,
+                  (symbol, tf, src, "the degenerate dv bars", got))
             d66, d30, dde = closest_to_the_thresholds(ra, b.dv)
-            assert d66 > 1e-6 and d30 > 1e-6 and dde > 1e-12, (symbol, tf, src, d66, d30, dde)
+            check(d66 > 1e-6 and d30 > 1e-6 and dde > 1e-12, (symbol, tf, src, "clear of the comparisons on dv"))
+
+
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
+def test_real_bars_rsi_only_line_bit_for_bit(symbol, real):
+    """RMI-R's line, ``osc="rsi"`` (PREREG 6.3; 5.6's "RMI's RSI-only reading"): both ports, every key bit for bit,
+    with every volume source ``Context3`` serves and with the constant volume ``RSI_ONLY_VOLUME`` (the rule module's
+    production call). With each of them:
+    - the line, the key ``rsi_mfi``, is study 1's ``tradeiq_ind.rsi(close, 14)`` bit for bit (the RSI of the O50
+      filter), and so is ``rsi``;
+    - the conditions, the state and the signals are port A's closed form (``events``) on that line and the EMA's
+      change, with the script's levels and tests;
+    - every key outside the line and what reads it (``OUTSIDE_LINE``) is the script's under the same volume;
+    - no volume moves any key but the MFI's three (``upper``, ``lower``, ``mf``): not the line, not an event.
+    On gold and BTC, RMI-R's `dv` counts (``_DV_RSI_ONLY``), and the line stays clear of both levels on `dv`."""
+    data = real(symbol)
+    for tf, b in data.bars.items():
+        rsi = I.rsi(b.c, 14)
+        first = None
+        for src, (ra, rb) in b.rsi_only.items():
+            what = (symbol, tf, "osc=rsi", src)
+            check_identical(ra, rb, what)
+            check(same_floats(ra["rsi_mfi"], rsi) and same_floats(ra["rsi"], rsi),
+                  (what, "the line is tradeiq_ind.rsi(close, 14)"))
+            ev = A.events(ra["rsi_mfi"], ra["de"], 66, 30)
+            check(all(np.array_equal(ra[k], ev[k]) for k in ev), (what, "the events are those of the line"))
+            if src in b.out:
+                check(not identical(ra, b.out[src][0], OUTSIDE_LINE), (what, "the keys outside the line"))
+            if first is None:
+                first = ra
+            else:
+                check(not identical(ra, first, NOT_VOLUME), (what, "no volume moves the line, an event or the state"))
+        if (symbol, tf) in _DV_RSI_ONLY or symbol in SYMS:
+            got = rsi_only_record(first, b)
+            check(got == _DV_RSI_ONLY.get((symbol, tf)), (symbol, tf, "RMI-R's dv counts", got))
+            d66, d30, _ = closest_to_the_thresholds(first, b.dv)
+            check(d66 > 1e-6 and d30 > 1e-6, (symbol, tf, "RMI-R's line clear of the levels on dv"))
+
+
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
+def test_real_bars_rsi_only_line_composed_with_every_reading(symbol, real):
+    """``osc="rsi"`` with each other alternative reading of port A (in port B's names), and with port B's three own
+    readings against port A's transcription, with the study's volume: every key bit for bit (``LAZY_KEYS`` under the
+    lazy ``and``)."""
+    data = real(symbol)
+    src = SOURCES[symbol][0]
+    for tf, b in data.bars.items():
+        bars = (*b.ohlc, b.vols[src])
+        for k, v in ALTERNATIVES:
+            if k != "osc":
+                check_identical(*both_ports(bars, osc="rsi", **{k: v}), (symbol, tf, "osc=rsi", f"{k}={v}"))
+        for k, v in B_ALTERNATIVES:
+            rb = B.rmi(*bars, osc="rsi", **{k: v})
+            rp = transcription(bars, osc="rsi", **{k: v})
+            check_identical(rb, rp, (symbol, tf, "osc=rsi", f"{k}={v}", "port B against port A's transcription"),
+                            LAZY_KEYS if k == "lazy_and" else A.KEYS)
+
+
+@pytest.mark.parametrize("symbol", MARKETS)
+@pass_or_fail
+def test_real_bars_truncation_at_the_cuts(symbol, real):
+    """PREREG 5.6's truncation check: each series cut after its last bar closing at or before each of PREREG 7.5's
+    cuts (2024-01-01, 2026-11-01), both ports, under the script's line and RMI-R's, with the study's volume: every key
+    of the cut series equals the full series' values on the same bars, bit for bit."""
+    data = real(symbol)
+    src = SOURCES[symbol][0]
+    for tf, b in data.bars.items():
+        vol = b.vols[src]
+        for cut in CUTS:
+            m = int(np.searchsorted(b.tc, T3.s_of(cut), side="right"))
+            part = (*(x[:m] for x in b.ohlc), vol[:m])
+            for osc, (fa, fb) in (("rsi_mfi", b.out[src]), ("rsi", b.rsi_only[src])):
+                check_identical(A.rmi(*part, osc=osc), {k: fa[k][:m] for k in A.KEYS}, (symbol, tf, cut, osc, "A"))
+                check_identical(B.rmi(*part, osc=osc), {k: fb[k][:m] for k in A.KEYS}, (symbol, tf, cut, osc, "B"))
 
 
 # ───────────────────────────── 2. the mismatches, by hand ─────────────────────────────
@@ -680,6 +902,44 @@ def test_mismatch_5_the_inputs_are_keyword_only_in_both():
                                                                                                        "c", "v"))
 
 
+def test_mismatch_6_under_osc_rsi_the_key_rsi_mfi_is_the_line():
+    """The reconciliation of record's one mismatch. PREREG 6.3's RMI-R line, ``osc="rsi"`` ("RSI(14) alone in place of
+    x"), was added to both ports after the draft reconciliation, each without the other's code. Both put the RSI in
+    the four operands of L31-L33 and L36, the bar before's included, and they agreed on every event, every state and
+    every key but one, ``rsi_mfi``. Port A made it the line, the RSI (a copy of ``rsi``). Port B kept L25's average
+    there, computed and read by no test, and kept the line in its trace (``x``).
+
+    Port A was right, and port B is fixed (under ``osc="rsi"`` its L25 is the RSI; its trace's ``x`` is unchanged):
+    - the plan replaces x itself, the line both tests read, and the contract's key for that line is ``rsi_mfi`` ("the
+      line x (L25)", ``porting/rmi.md`` section 2; port A's "the line the BUY and SELL tests read");
+    - by the rule of mismatches 2 and 3, each key is the value of its script expression as the script read that way
+      computes it, and the script read as RMI-R computes x = RSI(14) at L25;
+    - the events stay port A's closed form on the key (``events(rsi_mfi, de)``) under every input. The average would
+      be a key that moves with the volume although RMI-R reads none: under the constant volume the rule module hands
+      port A for RMI-R, a value no market has;
+    - the RMI rule module (``tradeiq3_rules_rmi``) and its tests already read ``rsi_mfi`` as RMI-R's line.
+    No event or state of any reading moved; under ``osc="rsi_mfi"`` neither port changed a bit. Hand case (port B's
+    ``hand1(1202.0)``): the average is exactly 66.0 on bar 14 and the RSI 36.0; the RSI line BUYs on bar 15 and the
+    script's does not."""
+    bars = TB.hand1(1202.0)
+    ra, rb = both_ports(bars, osc="rsi")
+    assert_identical(ra, rb, "osc=rsi")
+    script = A.rmi(*bars)
+    assert same_floats(ra["rsi_mfi"], ra["rsi"]) and ra["rsi_mfi"][14] == 36.0 and script["rsi_mfi"][14] == 66.0
+    before = (rb["rsi"] + rb["mf"]) / 2                       # port B's key under osc="rsi" before the fix: L25's mean
+    assert same_floats(before, script["rsi_mfi"]) and not same_floats(before, rb["rsi_mfi"])
+    assert identical(ra, script, OUTSIDE_LINE) == [] and events_of(ra) == [(15, 1)] and events_of(script) == []
+    ev = A.events(ra["rsi_mfi"], ra["de"])
+    assert all(np.array_equal(ra[k], ev[k]) for k in ev)
+    t = B.rmi_trace(*bars, osc="rsi")
+    assert same_floats(t["x"], t["rsi_mfi"]) and same_floats(t["x"], t["rsi"])
+    # the rule module's call: a constant volume of 1 moves the MFI's three keys only, not the line
+    one = np.ones(len(bars[3]))
+    ra1, rb1 = both_ports((*bars[:4], one), osc="rsi")
+    assert_identical(ra1, rb1, "osc=rsi, volume 1")
+    assert identical(ra1, ra, NOT_VOLUME) == [] and identical(ra1, ra) == ["upper", "lower", "mf"]
+
+
 def test_finding_the_minus_zero_loss_shows_under_the_first_value_seed():
     """Not a mismatch (both ports agree), but a correction to both ports' notes and to the spec's trap 2 ("harmless:
     the sums and averages give +0.0"). That holds under the script's SMA seed (0.0 + -0.0 is +0.0). Under
@@ -790,8 +1050,8 @@ class Spy:
 def test_the_own_test_lists_are_complete():
     """Every test of port A's file is replayed, and every test of port B's file but the real-bar one (its real bars
     are section 1's); a new or renamed test is picked up by itself."""
-    assert len(A_OWN) >= 75 and {p.values[0] for p in A_OWN} == {n for n in vars(TA) if n.startswith("test_")}
-    assert len(B_OWN) >= 42 and {n for n in vars(TB) if n.startswith("test_")} - {p.values[0] for p in B_OWN} == \
+    assert len(A_OWN) >= 100 and {p.values[0] for p in A_OWN} == {n for n in vars(TA) if n.startswith("test_")}
+    assert len(B_OWN) >= 74 and {n for n in vars(TB) if n.startswith("test_")} - {p.values[0] for p in B_OWN} == \
         {"test_real_bars"}
 
 
@@ -811,40 +1071,44 @@ def test_port_a_own_tests_give_the_same_values_in_port_b(name, params, monkeypat
 def test_port_b_own_tests_give_the_same_values_in_port_a(name, params, monkeypatch):
     """Port B's test ``name`` runs as written, while each of its ``rmi`` and ``rmi_trace`` calls is also made in port
     A and compared bit for bit on ``KEYS``. Skipped: the calls with port B's own readings (``loss``, ``lazy_and``,
-    ``start_state``); refused by port A: a fractional threshold (``test_trap_06``'s probe of the strict test)."""
+    ``start_state``; a case whose every call has one, such as those readings composed with ``osc="rsi"``, compares
+    nothing here: section 1 and the last test above compare them with port A's transcription); refused by port A: a
+    fractional threshold (``test_trap_06``'s probe of the strict test)."""
     spies = (Spy(B.rmi, A.rmi, to_a, False), Spy(B.rmi_trace, A.rmi, to_a, False))
     monkeypatch.setattr(B, "rmi", spies[0].wrapper)
     monkeypatch.setattr(B, "rmi_trace", spies[1].wrapper)
     getattr(TB, name)(**params)
-    assert sum(s.compared for s in spies) or name in ("test_call_sites_on_their_own",
-                                                      "test_oracle_imports_only_stdlib_and_numpy",
-                                                      "test_trap_16_nothing_else_no_lookahead"), name
+    compared, skipped = sum(s.compared for s in spies), sum(s.skipped for s in spies)
+    assert compared or skipped or name in ("test_call_sites_on_their_own", "test_oracle_imports_only_stdlib_and_numpy",
+                                           "test_trap_16_nothing_else_no_lookahead"), name
     assert sum(s.refused for s in spies) == (2 if name == "test_trap_06_the_buy_cross_is_strict" else 0), name
 
 
 def own_test_series():
     """The series both own test files run their readings on: port A's six (``TA.SERIES``) and two of its regime
-    series, port B's walks and hand bars."""
+    series, port B's walks and hand bars (its two ties of the RSI included)."""
     out = {f"A {k}": tuple(f()) for k, f in TA.SERIES.items()}
     out.update({"A regimes 21": tuple(TA.regime_bars(2500, 21)), "A walk 0.5 grid 22": tuple(
         TA.random_bars(2500, 22, grid=0.5, vol=0.5)), "B walk gold-like": TB.walk(1500, 41),
         "B walk BTC-like": TB.walk(1500, 42, 30000.0, 100.0), "B hand 1": TB.hand1(), "B hand 2": TB.hand2(),
-        "B hand 3": TB.hand3(), "B hand 6 flat, a tick": TB.hand6_flat(True), "B hand 6 stuck": TB.hand6_stuck()})
+        "B hand 3": TB.hand3(), "B hand 6 flat, a tick": TB.hand6_flat(True), "B hand 6 stuck": TB.hand6_stuck(),
+        "B tie66": TB.tie66(), "B tie30": TB.tie30()})
     return out
 
 
 @pytest.mark.parametrize("reading", B_ALTERNATIVES, ids=lambda r: f"{r[0]}={r[1]}")
 def test_port_b_own_readings_equal_port_a_transcription(reading):
     """Port B's three readings without a port A keyword against port A's own-test transcription with the same
-    switch (``loss_form``, ``lazy_and``, ``state0``), alone and composed with mapped readings, on the series of both
-    own test files: every key (``LAZY_KEYS`` under the lazy ``and``). The lazy ``and`` and the start states move
-    events on these series; the loss form cannot (trap 2)."""
+    switch (``loss_form``, ``lazy_and``, ``state0``), alone and composed with mapped readings and with RMI-R's line, on
+    the series of both own test files: every key (``LAZY_KEYS`` under the lazy ``and``). The lazy ``and`` and the
+    start states move events on these series; the loss form cannot (trap 2)."""
     k, v = reading
     keys = LAZY_KEYS if k == "lazy_and" else A.KEYS
     moved = 0
     for name, bars in own_test_series().items():
         for extra in ({}, {"sell_test": "cross"}, {"buy_prev": "le", "ema_seed": "sma", "rma_seed": "first"},
-                      {"div0": "na", "range_mean": "simple", "band_delay": "close"}):
+                      {"div0": "na", "range_mean": "simple", "band_delay": "close"}, {"osc": "rsi"},
+                      {"osc": "rsi", "rma_seed": "first", "sell_test": "cross"}):
             kw = {k: v, **extra}
             rb = B.rmi(*bars, **kw)
             assert_identical(rb, transcription(bars, **kw), (name, kw), keys)
@@ -917,7 +1181,7 @@ def synthetic(rng, n, kind):
 
 def random_inputs(rng):
     """The script's inputs, mostly the defaults (no input has a range in the script, L13-L15), and a random set of
-    readings in port A's names."""
+    readings in port A's names (the line ``osc`` among them)."""
     kw = {}
     if rng.random() < 0.5:
         kw["length"] = int(rng.choice([1, 2, 3, 5, 14, 21, 50, int(rng.integers(1, 61))]))
@@ -977,14 +1241,20 @@ def hand_bars():
         "A trap 11 band regimes": (tuple(TA.band_bars()), {}),
         "A trap 12 a zero range sum": (tuple(zero_rng), {}),
         "A hand 6 a flat close (de = 0)": (tuple(flat_close), {}),
+        "A osc the RSI = 66.0 on bar 3 (length 2)": (tuple(TA.bars([200.0, 166.0, 168.0, 200.0, 210.0])),
+                                                     dict(length=2)),
+        "A osc the RSI = 30.0 on bar 2 (length 2)": (tuple(TA.bars([100.0, 103.0, 96.0, 95.0])), dict(length=2)),
         "B hand 1 rsi_mfi = 66.0 on bar 14": (TB.hand1(), {}),
         "B hand 1, close 1100 from bar 15": (TB.hand1(1100.0), {}),
+        "B hand 1, close 1202 from bar 15 (the RSI crosses 66 alone)": (TB.hand1(1202.0), {}),
         "B hand 2 n_mom on five bars": (TB.hand2(), {}),
         "B hand 3 the first event a SELL": (TB.hand3(), {}),
         "B hand 5 alternating ranges": (TB.hand5()[:5], {}),
         "B hand 6 a flat 1024": (TB.hand6_flat(), {}),
         "B hand 6 a flat 1024, a tick up": (TB.hand6_flat(True), {}),
         "B hand 6 the stuck EMA": (TB.hand6_stuck(), {}),
+        "B osc the RSI = 66.0 on bar 14": (TB.tie66(), {}),
+        "B osc the RSI = 30.0 on bar 14": (TB.tie30(), {}),
         "rising closes (down = 0 < up)": (rising_bars(), {}),
         "falling closes (up = 0 < down)": (tuple(x[::-1].copy() if i < 4 else x for i, x in
                                                  enumerate(rising_bars())), {}),
@@ -1000,45 +1270,54 @@ HAND = hand_bars()
 
 @pytest.mark.parametrize("name", list(HAND))
 def test_hand_made_bars_under_every_reading_bit_for_bit(name):
-    """Each hand-made series under the script's readings and under each alternative reading, with its own inputs and
-    with lengths 1 and 2, levels 50 / 50 and a momentum of 3."""
+    """Each hand-made series under the script's readings and under each alternative reading, with each line (the
+    script's and RMI-R's), with its own inputs and with lengths 1 and 2, levels 50 / 50 and a momentum of 3."""
     bars, kw = HAND[name]
     for inputs in (kw, {**kw, "length": 1}, {**kw, "length": 2}, {**kw, "pmom": 50, "nmom": 50},
                    {**kw, "momentum": 3}):
-        for k, v in [(None, None)] + ALTERNATIVES:
-            all_kw = {**inputs, **({} if k is None else {k: v})}
-            assert_identical(*both_ports(bars, **all_kw), (name, all_kw))
+        for line in ("rsi_mfi", "rsi"):
+            for k, v in [(None, None)] + ALTERNATIVES:
+                all_kw = {**inputs, "osc": line, **({} if k is None else {k: v})}
+                assert_identical(*both_ports(bars, **all_kw), (name, all_kw))
 
 
-# hand series with exact values of rsi_mfi on known bars (the ties the thresholds can meet)
+# hand series with exact values of the line (rsi_mfi; the RSI under osc="rsi") on known bars: the ties the thresholds
+# can meet
 TIES = {
-    "A trap 6 rsi_mfi = 66.0 on bar 2 (length 2)": (2, 66.0),
-    "B hand 1 rsi_mfi = 66.0 on bar 14": (14, 66.0),
-    "B hand 2 n_mom on five bars": (14, 0.0),
-    "B hand 6 a flat 1024": (14, 50.0),
-    "B hand 6 a flat 1024, a tick up": (20, 50.0),
-    "rising closes (down = 0 < up)": (14, 100.0),
+    "A trap 6 rsi_mfi = 66.0 on bar 2 (length 2)": (2, 66.0, "rsi_mfi"),
+    "B hand 1 rsi_mfi = 66.0 on bar 14": (14, 66.0, "rsi_mfi"),
+    "B hand 2 n_mom on five bars": (14, 0.0, "rsi_mfi"),
+    "B hand 6 a flat 1024": (14, 50.0, "rsi_mfi"),
+    "B hand 6 a flat 1024, a tick up": (20, 50.0, "rsi_mfi"),
+    "rising closes (down = 0 < up)": (14, 100.0, "rsi_mfi"),
+    "A osc the RSI = 66.0 on bar 3 (length 2)": (3, 66.0, "rsi"),
+    "A osc the RSI = 30.0 on bar 2 (length 2)": (2, 30.0, "rsi"),
+    "B osc the RSI = 66.0 on bar 14": (14, 66.0, "rsi"),
+    "B osc the RSI = 30.0 on bar 14": (14, 30.0, "rsi"),
 }
 
 
 @pytest.mark.parametrize("name", list(TIES))
 def test_exact_ties_at_the_thresholds_bit_for_bit(name):
-    """Thresholds set exactly on the values rsi_mfi takes (spec hand tests 1, 2 and 6): every pair of levels from 0,
-    30, 50, 66 and 100, under both BUY tests (strict, ``ta.crossover``) and both SELL tests (level, cross)."""
+    """Thresholds set exactly on the values the line takes (spec hand tests 1, 2 and 6; the RSI's ties of both ports'
+    ``osc`` tests): every pair of levels from 0, 30, 50, 66 and 100, under both BUY tests (strict, ``ta.crossover``)
+    and both SELL tests (level, cross), with both lines."""
     bars, kw = HAND[name]
-    t, x = TIES[name]
-    got = A.rmi(*bars, **kw)["rsi_mfi"][t]
+    t, x, osc = TIES[name]
+    got = A.rmi(*bars, **kw, osc=osc)["rsi_mfi"][t]
     assert got == x or (math.isnan(x) and math.isnan(got)), (name, got)
     for pmom, nmom in itertools.product((0, 30, 50, 66, 100), repeat=2):
         for extra in ({}, {"buy_prev_strict": False}, {"sell_test": "cross"},
                       {"buy_prev_strict": False, "sell_test": "cross"}):
-            all_kw = {**kw, "pmom": pmom, "nmom": nmom, **extra}
-            assert_identical(*both_ports(bars, **all_kw), (name, all_kw))
+            for line in ("rsi_mfi", "rsi"):
+                all_kw = {**kw, "pmom": pmom, "nmom": nmom, "osc": line, **extra}
+                assert_identical(*both_ports(bars, **all_kw), (name, all_kw))
 
 
 def test_short_series_bit_for_bit():
-    """0 to 40 bars of every kind (the warm-up: dc from bar M, the RSI from M + L - 1, the MFI from L - 1, ATR30 from
-    29, rwma from 38, Band from 49), with inputs and readings that act early."""
+    """0 to 52 bars of every kind (the warm-up: dc from bar M, the RSI from M + L - 1, the MFI from L - 1, ATR30 from
+    29, rwma from 38, Band from 49; RMI-R's line from the RSI's first value, bar M under the first-value seed), with
+    inputs and readings that act early."""
     rng = np.random.default_rng(55)
     for kind in KINDS:
         bars = synthetic(rng, 52, kind)
@@ -1047,7 +1326,9 @@ def test_short_series_bit_for_bit():
             for kw in ({}, dict(length=1), dict(length=2, momentum=2), dict(length=1, rma_seed="first"),
                        dict(ema_seed="sma", band_delay="none"), dict(range_ma="simple", band_delay="close"),
                        dict(length=3, rsi_formula="pine_rsi", mfi_div0="na", sell_test="cross"),
-                       dict(length=2, pmom=50, nmom=50, buy_prev_strict=False)):
+                       dict(length=2, pmom=50, nmom=50, buy_prev_strict=False), dict(osc="rsi"),
+                       dict(osc="rsi", length=2, rma_seed="first"),
+                       dict(osc="rsi", length=3, sell_test="cross", buy_prev_strict=False, rsi_formula="pine_rsi")):
                 assert_identical(*both_ports(part, **kw), (kind, n, kw))
 
 
@@ -1058,6 +1339,8 @@ def test_short_series_bit_for_bit():
     dict(pmom=0, nmom=0), dict(pmom=100, nmom=100), dict(pmom=-5, nmom=101), dict(pmom=20, nmom=80),
     dict(length=14.0, momentum=1.0, pmom=66.0, nmom=30.0),                # integral floats for integers
     dict(length=np.int64(14), pmom=np.int32(66), nmom=np.uint8(30)),      # numpy integers
+    dict(osc="rsi"), dict(osc="rsi", length=1, rma_seed="first"),         # RMI-R's line
+    dict(osc="rsi", momentum=50, pmom=0, nmom=0), dict(osc="rsi", length=500, pmom=20, nmom=80),
 ], ids=lambda d: ",".join(f"{k}={v}" for k, v in d.items()) or "defaults")
 def test_inputs_at_their_bounds_bit_for_bit(kw):
     rng = np.random.default_rng(91)
@@ -1074,9 +1357,10 @@ def test_the_contract_keys_dtypes_signatures_and_defaults_are_the_same():
     assert A.KEYS == B.KEYS and len(A.KEYS) == 28
     assert A.BOOL_KEYS == B._BOOL_KEYS and A.FLOAT_KEYS == B._FLOAT_KEYS
     bars = synthetic(np.random.default_rng(3), 300, "walk")
-    ra, rb = A.rmi(*bars), B.rmi(*bars)
-    assert {k: v.dtype for k, v in ra.items()} == {k: v.dtype for k, v in rb.items()} == \
-        {k: np.dtype(v) for k, v in DTYPES.items()}
+    for osc in ("rsi_mfi", "rsi"):
+        ra, rb = A.rmi(*bars, osc=osc), B.rmi(*bars, osc=osc)
+        assert {k: v.dtype for k, v in ra.items()} == {k: v.dtype for k, v in rb.items()} == \
+            {k: np.dtype(v) for k, v in DTYPES.items()}
     pa, pb = inspect.signature(A.rmi).parameters, inspect.signature(B.rmi).parameters
     assert list(pa)[:5] == list(pb)[:5] == ["o", "h", "l", "c", "v"] and pa["v"].default is pb["v"].default is None
     kw_only = inspect.Parameter.KEYWORD_ONLY
@@ -1084,29 +1368,32 @@ def test_the_contract_keys_dtypes_signatures_and_defaults_are_the_same():
         assert pa[k].kind is pb[k].kind is kw_only and pa[k].default == pb[k].default == A.DEFAULTS[k], k
     assert pa["momentum"].kind is pb["momentum"].kind is kw_only
     assert pa["momentum"].default == pb["momentum"].default == 1
-    # the reading map covers every reading of both ports, value for value, the default onto the default
+    # the reading map covers every reading of both ports, value for value, the default onto the default; ``osc`` is
+    # port A's reading and port B's input of the RMI-R rows (OSCS), with the same name and values
     assert set(READING_MAP) == set(A.READINGS)
-    assert {name for name, _ in READING_MAP.values()} - {"momentum"} | set(B_ONLY) == set(B.READINGS)
+    assert {name for name, _ in READING_MAP.values()} - {"momentum", "osc"} | set(B_ONLY) == set(B.READINGS)
+    assert READING_MAP["osc"] == ("osc", {"rsi_mfi": "rsi_mfi", "rsi": "rsi"}) and "osc" not in B.READINGS
     for k, (name, values) in READING_MAP.items():
         assert pa[k].kind is pb[name].kind is kw_only and pa[k].default == A.READINGS[k], k
         if values is None:
             continue
         assert tuple(values) == (A.CHOICES[k] if k in A.CHOICES else (True, False)), k
-        assert tuple(values.values()) == B.READINGS[name] and values[A.READINGS[k]] == B.READINGS[name][0], k
-        assert pb[name].default == B.READINGS[name][0], k
+        assert tuple(values.values()) == b_values(name) and values[A.READINGS[k]] == b_values(name)[0], k
+        assert pb[name].default == b_values(name)[0], k
     for k, (switch, values) in B_ONLY.items():
         assert values == B.READINGS[k] and pb[k].default == values[0] and TA.PineScript.OPTS[switch] == values[0], k
     assert set(pa) - {"o", "h", "l", "c", "v"} == set(INPUTS) | set(A.READINGS)
-    assert set(pb) - {"o", "h", "l", "c", "v"} == set(INPUTS) | set(B.READINGS) | {"momentum"}
+    assert set(pb) - {"o", "h", "l", "c", "v"} == set(INPUTS) | set(B.READINGS) | {"momentum", "osc"}
 
 
 def test_the_two_ports_refuse_the_same_inputs_and_leave_them_alone():
-    """Bars that are not 1-D, of unequal lengths or not finite (Pine's na bars are not ported), no volume, inputs of
-    the wrong type or outside the script's integers (L13-L15: ``length`` >= 1; the thresholds any integer), readings
-    that are not one of the values: both raise ValueError (TypeError for positional or unknown inputs, such as the
-    display input ``filleshow``, L16). Outside the shared contract, by design: port A also takes a ``Fraction`` for a
-    number, port B also takes a fractional threshold (port B's own tests use one to probe the strict comparison) and
-    a negative volume; the script's inputs are integers and no market has a negative volume."""
+    """Bars that are not 1-D, of unequal lengths or not finite (Pine's na bars are not ported), no volume (under
+    either line), inputs of the wrong type or outside the script's integers (L13-L15: ``length`` >= 1; the thresholds
+    any integer), readings that are not one of the values (``osc``'s included): both raise ValueError (TypeError for
+    positional or unknown inputs, such as the display input ``filleshow``, L16). A string subclass equal to a value is
+    that value in both. Outside the shared contract, by design: port A also takes a ``Fraction`` for a number, port B
+    also takes a fractional threshold (port B's own tests use one to probe the strict comparison) and a negative
+    volume; the script's inputs are integers and no market has a negative volume."""
     rng = np.random.default_rng(8)
     o, h, lo, c, v = synthetic(rng, 120, "walk")
     keep = [x.copy() for x in (o, h, lo, c, v)]
@@ -1122,10 +1409,11 @@ def test_the_two_ports_refuse_the_same_inputs_and_leave_them_alone():
             A.rmi(*args)
         with pytest.raises(ValueError):
             B.rmi(*args)
-    with pytest.raises(ValueError):
-        A.rmi(o, h, lo, c)
-    with pytest.raises(ValueError):
-        B.rmi(o, h, lo, c)
+    for osc in ("rsi_mfi", "rsi"):
+        with pytest.raises(ValueError):
+            A.rmi(o, h, lo, c, osc=osc)
+        with pytest.raises(ValueError):
+            B.rmi(o, h, lo, c, osc=osc)
     bad = [(k, x) for k in ("length", "momentum") for x in (0, -1, 2.5, True, np.bool_(True), "14", None, math.inf,
                                                             NAN)] + \
           [(k, x) for k in ("pmom", "nmom") for x in (True, np.bool_(False), "66", None, math.inf, -math.inf, NAN)]
@@ -1144,6 +1432,13 @@ def test_the_two_ports_refuse_the_same_inputs_and_leave_them_alone():
                 A.rmi(o, h, lo, c, v, **{k: x})
             with pytest.raises(ValueError):
                 B.rmi(o, h, lo, c, v, **{name: x})
+    for x in ("RSI", "mfi", True, 1, ("rsi",), b"rsi"):
+        with pytest.raises(ValueError):
+            A.rmi(o, h, lo, c, v, osc=x)
+        with pytest.raises(ValueError):
+            B.rmi(o, h, lo, c, v, osc=x)
+    assert_identical(A.rmi(o, h, lo, c, v, osc=np.str_("rsi")), B.rmi(o, h, lo, c, v, osc=np.str_("rsi")), "np.str_")
+    assert_identical(A.rmi(o, h, lo, c, v, osc=np.str_("rsi")), A.rmi(o, h, lo, c, v, osc="rsi"), "a str subclass")
     for f in (A.rmi, B.rmi):
         with pytest.raises(TypeError):
             f(o, h, lo, c, v, 14)
@@ -1169,10 +1464,12 @@ def test_the_two_ports_refuse_the_same_inputs_and_leave_them_alone():
     assert not outside_contract((o, h, lo, c, v), dict(pmom=66.0, length=14))
     # inputs left alone, outputs fresh
     assert all(np.array_equal(x, y) for x, y in zip((o, h, lo, c, v), keep))
-    ra, rb = A.rmi(o, h, lo, c, v), B.rmi(o, h, lo, c, v)
-    for r in (ra, rb):
-        r["BUY"][:] = True
-        r["rsi"][:] = 0.0
-    assert all(np.array_equal(x, y) for x, y in zip((o, h, lo, c, v), keep))
-    assert_identical(A.rmi(o, h, lo, c, v), B.rmi(o, h, lo, c, v), "fresh outputs")
+    for osc in ("rsi_mfi", "rsi"):
+        ra, rb = A.rmi(o, h, lo, c, v, osc=osc), B.rmi(o, h, lo, c, v, osc=osc)
+        for r in (ra, rb):
+            assert r["rsi_mfi"] is not r["rsi"]
+            r["BUY"][:] = True
+            r["rsi"][:] = 0.0
+        assert all(np.array_equal(x, y) for x, y in zip((o, h, lo, c, v), keep))
+        assert_identical(A.rmi(o, h, lo, c, v, osc=osc), B.rmi(o, h, lo, c, v, osc=osc), ("fresh outputs", osc))
     assert_identical(A.rmi(*[list(x) for x in (o, h, lo, c, v)]), B.rmi(*[list(x) for x in (o, h, lo, c, v)]), "lists")

@@ -469,3 +469,134 @@ The reconciliation's scratch runs (outside the repository, in the session's scra
 
 No rule was run, no trade list was made, and no profit or loss was computed. No reading of either port was chosen on
 these counts: every reading is the spec's.
+
+## 10. Reconciliation of record (load3)
+
+Written 29 Nov 2026, once the shim existed (PREREG 3.3, 5.6), before any rule of study 4 was run for profit or loss.
+As in section 6, every count here comes from `dv`. A check that reads the whole span, the bars before 2021-01-01
+included, is reported as passed or failed only (PREREG 3.4, 11 item 9): no value, count or date of those bars is
+given here, in the tests or in their output.
+
+**What changed.**
+- **The bars come from the shim.** The real-bar fixtures of the reconciliation (`tests/test_tradeiq3_ind_ps.py`) and
+  of port B's own test (`tests/test_tradeiq3_ind_ps_b.py`) use `tradeiq3_market.load3(symbol)` and
+  `Context3(mk).bars(tf)`. `load3` loads each market from its data start (`DATA_START`, its store's first month;
+  PREREG 2.1, 5.6) to 2026-11-13 00:00 UTC.
+  - Study 2's `load(symbol, end="2026-11-13")` and `Context` are no longer called, so the static scan
+    (`tests/test_tradeiq3_static.py`) gives `ps` no draft exemption.
+  - Port A's own test (`tests/test_tradeiq3_ind_ps_a.py`) reads synthetic bars only and is unchanged.
+- **Volume.** Gold and the claim markets read their tick volume (`Context3.volume`). BTC reads the Binance BTCUSDT
+  volume of the 1h klines that `load3` sets on the market (PREREG 2.3), and its Exness tick volume through
+  `Context3.volume(tf, source="tick")` (row SNP-TICK). The test checks that BTC's klines were set by `load3`, with
+  the shim's `last_day`.
+- **Four more series:** the 4H bars of EURUSDm, GBPUSDm, USDJPYm and USTECm (PREREG 5.6, 6.11). Each has its own tick,
+  10^-digits: 0.00001, 0.00001, 0.001 and 0.01 (6.4).
+- **What a failure prints.**
+  - Assertion rewriting is off in the reconciliation module (`PYTEST_DONT_REWRITE`), so pytest prints no array of a
+    failed check, only the check's own message.
+  - Those messages name `dv` bars only (`why_dv`: the first `dv` bars where a key differs, and only whether any bar
+    outside `dv` differs).
+  - An error raised on the real bars (by a port, the shim or numpy) is reported by its type only (`real_check`).
+  - Port B's real-bar test reports only the name of the step that failed (`real_step`).
+- **Nothing else.** No port changed. No constant recorded for gold or BTC changed.
+
+**What was compared.** Port A against port B, as in section 3: all 105 outputs on every bar, from each market's data
+start to 2026-11-13, by their 64 bits, with NaN on the same bars.
+- **Gold and BTC, 1H / 4H / 1D: the 83 runs of section 3.**
+  - The PREREG's inputs, the 2020 start date, no volume and BTC's tick volume.
+  - The six readings of section 2, evidence v1, both grade filters, the 17:00 New York VWAP day (gold 1H and 4H),
+    "Conservative" on 4H, and the higher-timeframe filter in both modes and both alignments.
+  - Port B's four extra keywords were run against port A's base.
+- **The four claim markets, 4H: 4 runs.** Each has its data start, its tick and its tick volume, with the PREREG's
+  inputs otherwise. Those are the only inputs their rows V(PS) and K(PS) read (6.11).
+- **The `dv` counts, from both ports:**
+  - for gold and BTC, section 6's counts, section 4's counts of what each alternative changes, and port B's keyword
+    counts;
+  - for the claim markets, the new counts below.
+
+**The result: every check passed.**
+- **All 87 runs are identical in the two ports**, on every key and every bar.
+- **The checks over the whole span pass on all six markets:**
+  - nothing at or after 2026-11-13 00:00 UTC is in memory;
+  - each market's data start and tick are the plan's;
+  - every bar is complete, and every price is exactly k / 10^digits;
+  - every volume is finite and at least 0, and the PREREG's volume of every market but BTC is its tick volume.
+- **Port B's own real-bar test passes on `load3`'s bars:** the contract, the engine's invariants, a cut at one T, and
+  BTC's tick volume.
+- **Gold and BTC: every count recorded on study 2's loader's bars holds unchanged on `load3`'s bars.** That covers:
+  - section 6's tables, both BTC volumes included, with the labels per year and the digests of the label tables;
+  - section 4's counts of what each alternative changes, labels and series;
+  - port B's keyword counts;
+  - section 8's findings: the start date changes no label on `dv`, SNP-NY 4H gives every key as SNP, and so does
+    SNP-AA on 4H and 1D.
+- **The run.** The three test files pass together through the study's memory lock: 255 tests in 4.3 minutes, at a
+  maximum resident set of 1.9 GB, none skipped. That is 161 in port A's file, 44 in port B's and 50 in the
+  reconciliation, 24 of them on the real bars.
+
+**The claim markets on `dv`.**
+- `dv` here is gold's and BTC's span, 2021-01-01 to 2026-11-13, with the same decision bars: a bar counts if it closes
+  after 2021-01-01 00:00 UTC and its fill comes before 2026-11-13 00:00 (PREREG 4.1).
+- The claim rows are scored on `cw` (to 2026-11-01), which lies inside this span.
+- The counts are of labels and candidates only, as in section 6.
+
+**The labels, long / short (of which "RE").**
+
+| Series | Bars | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | `dv` | A year |
+|---|---|---|---|---|---|---|---|---|---|
+| EURUSDm 4H | 9,419 | 4 / 9 (1) | 9 / 10 (2) | 9 / 5 (1) | 8 / 8 (1) | 7 / 8 (3) | 7 / 8 (2) | 44 / 48 (10) | 15.7 |
+| GBPUSDm 4H | 9,434 | 7 / 12 (5) | 6 / 10 (2) | 14 / 10 (4) | 5 / 9 (0) | 11 / 7 (1) | 8 / 13 (3) | 51 / 61 (15) | 19.1 |
+| USDJPYm 4H | 9,431 | 16 / 13 (5) | 7 / 5 (1) | 10 / 9 (4) | 8 / 5 (3) | 7 / 6 (1) | 8 / 5 (0) | 56 / 43 (14) | 16.9 |
+| USTECm 4H | 9,191 | 9 / 8 (3) | 8 / 11 (2) | 13 / 8 (3) | 17 / 12 (5) | 10 / 8 (4) | 5 / 11 (3) | 62 / 58 (20) | 20.5 |
+
+**The candidates and the gate.**
+
+| Series | Crosses up / down | Candidates (of which re-entry) | Passed the gate | Labels | Dropped: already open | Rejected: high volatility / RSI / evidence | `cross_accept` long / short |
+|---|---|---|---|---|---|---|---|
+| EURUSDm 4H | 137 / 138 | 297 (22) | 106 | 92 | 28 | 11 / 0 / 180 | 44 / 52 |
+| GBPUSDm 4H | 139 / 140 | 308 (29) | 127 | 112 | 28 | 5 / 0 / 176 | 55 / 57 |
+| USDJPYm 4H | 146 / 145 | 322 (31) | 116 | 99 | 30 | 18 / 0 / 188 | 58 / 44 |
+| USTECm 4H | 133 / 133 | 301 (35) | 134 | 120 | 27 | 12 / 1 / 154 | 63 / 51 |
+
+**Notes on the counts.**
+- **The columns are section 6's.** The stop's origin at the label was not counted on these series.
+- **Every `dv` bar is ready,** and the score's maximum is 7 on every one of them (volume on, the VWAP on 4H).
+- **Only gate codes 0, 4, 6 and 8 occur, as on gold and BTC.** No candidate on `dv` fails readiness, the date window,
+  the session, momentum, the plan or the extension (codes 1-3, 5, 7 and 9-11).
+- **Evidence is again the main filter.** 61 / 57 / 58 / 51 % of the candidates fail on it (EURUSDm / GBPUSDm /
+  USDJPYm / USTECm), against 62 % on gold 4H and 54 % on BTC 4H.
+- **4H gives 15.7 to 20.5 labels a year here,** between gold's 13.3 and BTC's 27.3.
+- **Outcome-adjacent counts.** The "RE" labels and the "already open" drops depend on the model trade's stops and
+  targets (disclosure 11.9). They are given from `dv` only.
+- **The test records** every count above, with a digest of each series' `dv` label table, for both ports
+  (`_RECORDED`, volume "auto").
+
+**Readings made here** (proposed entries for `DEVIATIONS.md`, written before any PS rule result exists):
+1. **The claim markets' `dv`.**
+   - The shim's `WINDOWS["dv"]` names gold and BTC only.
+   - The counts above use the same span and decision bars on the claim markets. The claim rows' own windows (`cw`
+     and its halves) lie inside that span.
+2. **The claim markets' volume and tick.**
+   - Volume: each market's tick volume (PREREG 2.3, `Context3.volume`).
+   - Tick: 10^-digits of the shim's `CONTRACTS`, which the test checks against 6.4's list.
+3. **The claim markets' start.**
+   - Each market starts at its `DATA_START` (5.6: "the claim markets their first month").
+   - The script's entry start date is the first bar's open time. That is 6.4's declared deviation, applied to these
+     markets as to gold and BTC, since 6.11 runs PS's rows there with 6.4's settings.
+4. **The claim markets' inputs.**
+   - Only the PREREG's inputs are reconciled there.
+   - The alternative readings, the input rows of 6.4 and port B's keywords are reconciled on gold and BTC only, since
+     no claim row reads them (5.6: "every input value a row uses").
+5. **The VWAP day on the claim markets** is the UTC day of the bar's open time (6.4), as on gold. Bars on a Sunday
+   evening, where the week opens, form a day of their own, as gold's Sunday stub does.
+6. **Reporting, not a reading of the plan.**
+   - Failures of the real-bar checks print `dv` bars only, and errors print their type only, as above.
+   - A missing store or kline folder skips the real-bar tests, as the shim's own real-bar tests do. The variable
+     `ALCADEIAS_STORE_DIR` is removed while loading, so the repository's own store is read.
+
+**Disclosure: what this work printed.**
+- A scratch script outside the repository reused the test's `real_bars` to record the counts above. Per claim market,
+  it printed whether the two ports agree on every bar (they do), the tick, and the `dv` counts above.
+- The test runs printed their pass and skip summaries only.
+- Nothing about a bar before 2021-01-01 was printed or recorded.
+- The port drafts' scratch logs were not opened.
+- No rule was run, no trade list was made, and no profit or loss was computed.

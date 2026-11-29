@@ -1,14 +1,17 @@
 """
 Supertrend (KivancOzbilgic, Pine v4), port A: the ATR, both bands after their ratchet, the trend, the plotted line and
-the Buy / Sell / direction-change events, for every chart bar.
+the Buy / Sell / direction-change events, for every chart bar; and, for the plan's control ST-PINE, TradingView's
+built-in ``ta.supertrend`` (``pine_supertrend``, the last section below).
 
-    from backtesting.research import tradeiq2_market as M2, tradeiq3_ind_st as ST
-    mk = M2.load("XAUUSDm", end="2026-11-13")             # nothing after the study's development end is loaded
-    b = M2.Context(mk).bars("4H")                         # 1H, 4H and 1D
+    from backtesting.research import tradeiq3_market as T3, tradeiq3_ind_st as ST
+    mk = T3.load3("XAUUSDm")                              # the study's guarded loader (PREREG 3.3): to 2026-11-13
+    b = T3.Context3(mk).bars("4H")                        # 1H, 4H and 1D
     out = ST.st(b.o, b.h, b.l, b.c)                       # the script's defaults: ATR(10) Wilder, x3.0, hl2
     out["buy"], out["sell"]   # bool per bar: the flip bars (the "Buy" / "Sell" labels, l.22-28), known at the close
     out["trend"]              # int8: +1 up (the line under price), -1 down; +1 from bar 0
     out["line"]               # float64: the plotted Supertrend, the lower band in an up trend, the upper in a down one
+    pin = ST.pine_supertrend(b.o, b.h, b.l, b.c)          # ST-PINE: ta.supertrend(3, 10) on hl2, in the plan's sign
+    pin["buy"], pin["sell"], pin["trend"], pin["line"]    # the same meanings; a different algorithm (spec trap 4)
 
 The plan is ``backtest_results/tradeiq_supertrend/PREREG.md`` (study 4; this port does not depend on it: it ports the
 script as written and exposes every reading of the specification as a keyword whose default is the script's literal
@@ -152,7 +155,7 @@ Readings (``spec_st.md`` section 8): keywords, the default being the script as w
 The readings compose (each keyword changes only its own step), so the band and flip logic of ``ta.supertrend`` is
 approached with ``nz_fallback="zero", ratchet_strict=False, flip_band="current"``, but NOT reproduced: its direction
 rule, its start (direction 1, which means down there, while ``atr[1]`` is na) and its sign convention differ. The
-built-in control belongs to the rules, not to this port.
+built-in itself is ``pine_supertrend`` (the last section; PREREG 5.6 puts it in this port, for ST-PINE).
 
 Not readings (the script is unambiguous; each is guarded by a test, no keyword): both bands are updated on every bar
 whatever the trend and nothing resets at a flip (trap 9); the arithmetic order (the product of M and the ATR first,
@@ -177,6 +180,118 @@ the next flip on. Run from the data start, with at least 500 bars before the fir
 
 Speed: about 9 ms for 77,000 bars (BTC 1H since 2018), 7 ms of it study 1's ``rma`` (a Python loop); the numba loop
 takes under 1 ms, after a first compilation of about 0.5 s (then cached by numba).
+
+The control ST-PINE: TradingView's ``ta.supertrend`` (``pine_supertrend``)
+-------------------------------------------------------------------------
+PREREG 6.1's six ST-PINE rows trade TradingView's built-in ``ta.supertrend(3, 10)`` on hl2, a different algorithm
+from the script's (``spec_st.md`` trap 4), and PREREG 5.6 has each port A write the built-ins that ``tradeiq_ind``
+lacks in its own file: this is the ST port's. TradingView publishes no source of its native code. Its Pine reference
+manual defines the built-in by a Pine function said to compute the same thing (the example of its ``ta.supertrend``
+entry), and its help page on the Supertrend states the same rules in pseudocode (the trend is down until the ATR value
+is calculated; then the branch on the previous line, as in step 5 below). This function ports that reference,
+restated in our own words: no Pine text is copied. It was written on 29 Nov 2026, after ``st``'s reconciliation and
+without reading port B, from the reference function and the specs (``spec_st.md`` trap 4; ``spec_vstai.md`` sections
+3-8, whose script restates the same reference around another centre). The manual's page renders only in a browser and
+could not be re-read as text then, so the help page's pseudocode and ``spec_vstai.md``'s account were checked against
+it instead. It agrees bit for bit with the VST port's own ``ta.supertrend`` on hl2 (``tradeiq3_ind_vst`` with
+``centre="hl2"``, the plan's VS-H, written independently from that other script; tested). Its reconciliation with port
+B's transcription (PREREG 5.6) is still to come.
+
+``pine_supertrend(o, h, l, c, *, factor=3.0, atr_period=10)`` returns a dict with exactly the keys ``PINE_KEYS``, each
+an array of ``len(c)`` values, one per bar, oldest first, each final at its bar's close. F = ``atr_period`` - 1 is
+the first bar with an ATR.
+
+=========== ======= ===== ============================================================================================
+key         dtype   first value
+=========== ======= ===== ============================================================================================
+``trend``   int8    0     +1 up (the line is the lower band, under the price), -1 down: THE PLAN'S SIGN, the negative
+                          of the built-in's direction (-1 means up there; trap 3), so the same sign as ``st``'s
+                          ``trend``. -1 on bars 0..F (the start state, step 5); never na
+``line``    float64 F     the built-in's line: the final lower band where ``trend`` is +1, else the final upper band.
+                          Its warm-up values are the reference's: 0.0 on bar 0 and NaN on bars 1..F-1 (with positive
+                          closes; step 4); a band from bar F on
+``buy``     bool    -     ``trend`` is +1 on this bar and was -1 on the bar before (the built-in's direction turns from
+                          1 to -1). Bar F + 1 at the earliest, and the first event is always a buy
+``sell``    bool    -     ``trend`` is -1 on this bar and was +1 on the bar before
+=========== ======= ===== ============================================================================================
+
+What it computes on each bar t, in the reference's order (C the close, n = ``atr_period``, f = ``factor``):
+
+1. The source hl2 = (high + low) / 2 (the built-in takes no source argument) and the ATR, ``ta.atr(n)``: Wilder's
+   RMA of the true range (bar 0: high - low), seeded with the SMA of the first n true ranges. That is study 1's
+   verified ``tradeiq_ind.atr``, the same ATR as ``st``'s (its step 3).
+2. The raw bands: hl2 + (f * ATR) above and hl2 - (f * ATR) below, the product rounded, then the sum (no fused
+   multiply-add); NaN while the ATR is na.
+3. The previous bands: the previous bar's FINAL bands (after step 4 on that bar), or 0.0 where that is na (bar 0, the
+   warm-up): the one-argument ``nz``, not the script's fallback to this bar's raw band (trap 4c).
+4. The ratchet. The lower band is this bar's raw lower band when that is above the previous lower band of step 3, or
+   when the previous close is below that previous band; otherwise it is the previous lower band. The upper band is
+   the mirror: the raw upper band when it is below the previous upper band or the previous close is above it;
+   otherwise the previous upper band. Every comparison with na is false. So in the warm-up the lower band holds the
+   0.0 fallback (bars 0..F-1); the upper band holds it on bar 0 only (there is no previous close there) and takes its
+   na raw value on bars 1..F-1 (the previous close is above 0.0). Both bands run on every bar, whatever the
+   direction. A previous close exactly on the previous band keeps the band (the script resets it: trap 4b). A raw band
+   equal to the previous band keeps the previous band: the selected operand, bit for bit (it matters only to the sign
+   of a zero).
+5. The direction, in the built-in's sign (1 down, -1 up). It is 1 while the PREVIOUS bar's ATR is na (bars 0..F).
+   Otherwise, when the previous bar's line equals the previous upper band of step 3 (an exact float equality: the
+   previous line was the upper band), it is -1 if the close is strictly above this bar's upper band of step 4, else 1.
+   Otherwise it is 1 if the close is strictly below this bar's lower band of step 4, else -1. The close is tested
+   against THIS bar's bands after the ratchet, not the previous bar's (trap 4a).
+6. The line: the lower band of step 4 where the direction is -1, else the upper band.
+7. The outputs: ``trend`` = -direction; ``buy`` / ``sell`` where ``trend`` turns +1 / -1. Both are false on bar 0,
+   where the previous direction is na. They alternate, starting with a buy.
+
+How it differs from ``st`` (the script), all tested on hand paths:
+
+* (a) the flip tests this bar's band after the ratchet, the script the previous bar's (trap 4a). A close between the
+  two levels flips here and not there.
+* (b) a previous close exactly on the previous band keeps the band; the script resets it (trap 4b).
+* (c) the fallback where the previous band is na is 0.0; the script's is this bar's raw band (trap 4c).
+* (d) the start: down while the previous bar's ATR is na (bars 0..F); the script starts up on bar 0, and can flip on
+  bar F.
+* (e) the branch: here the previous line's equality with the previous upper band picks the test, there the previous
+  trend. They differ only where the two final bands coincide on the previous bar. That needs both raw bands to round
+  to hl2: f * ATR = 0 (``factor=0``, or bars with no range under ``atr_period=1``), or a product below half a unit in
+  the last place of hl2 (a long run of bars with no range, over which the Wilder ATR decays: of the order of 100 bars
+  at ``atr_period=4`` and 300 at 10, for an ATR of a few tenths of a percent of the price). Then a bar that does not
+  close above the upper band turns down, even after an up bar, with no price move.
+* (f) the sign: the built-in's own -1 = up is converted here, so ``trend`` reads as ``st``'s.
+
+``st``'s readings ``nz_fallback="zero", ratchet_strict=False, flip_band="current", trend0=-1`` give the same bands from
+bar F on (for F >= 1), and the same trend and events on every bar except where (d) or (e) acts. (d) acts on bar F
+when the script's combination flips there: a close above that bar's raw upper band, which needs a bar wider than 2f ATR.
+The line also differs on bar 0 (0.0 here, NaN there).
+
+Readings (where the manual is silent or a choice had to be named; each is pinned by a test, none is a keyword):
+
+1. The definition is the manual's reference function, not TradingView's native code, which is not published.
+2. The start: the trend is down while the PREVIOUS bar's ATR is na, as the reference's own test reads. The help page's
+   "until the ATR value is calculated" could also be read as this bar's ATR; with ``atr_period`` >= 3 that reading
+   flips up on bar F on almost every series (the previous line, NaN, is not the 0.0 fallback, so bar F takes the
+   lower-band test).
+3. The warm-up line: 0.0 on bar 0 and NaN on bars 1..F-1, exported as the reference computes it (the VST port's
+   reading for the same lines, ``spec_vstai.md`` trap 3). With ``atr_period=1`` the line on bar 0 is 0.0 too (the
+   upper band keeps the 0.0 fallback unless its raw value is negative). TradingView's native code may show na there;
+   no rule reads the line before bar F.
+4. The equality of step 5 is an exact float equality, and the ratchet returns its selected operand; nothing is
+   rounded.
+5. The plan's sign: ``trend`` = -direction; the events are the plan's (a buy is the trend turning +1), which are the
+   built-in's direction changes.
+6. ``factor`` is any finite number, since the reference sets no bound (TradingView's own input bounds are not
+   modelled). ``atr_period`` is an integer >= 1; an integral float is accepted, as in ``st``.
+7. ``o`` is checked (same length, finite) and never read: hl2 reads no open. No volume is taken.
+8. Non-finite intermediate values (sums that overflow near 1e308; a factor of 0 times an infinite ATR) are followed
+   literally: comparisons with NaN are false, and the 0.0 fallback replaces a NaN previous band.
+
+What is known when: every value of bar t uses bars 0..t only and is final at the close of bar t (removing later bars
+changes nothing: tested). Unlike the script's, the flip level is this bar's band. When the ratchet holds, that is the
+previous bar's band, known a bar ahead; when the raw band replaces it, it depends on bar t's own range. So the flip has
+no exact stop-order version. PREREG 3.5 gives ST-PINE ST's warm-up (W = 53) and a merge check.
+
+How it is computed here: hl2, the product and the raw bands are numpy operations in the reference's order, the ATR is
+study 1's ``tradeiq_ind.atr``, and steps 3-6 are one numba loop (``_pine_bands``) that only compares and selects floats,
+so its outputs are operands, bit for bit. About 9 ms for 78,000 bars, most of it study 1's ``rma``.
 """
 
 from __future__ import annotations
@@ -190,12 +305,16 @@ from numba import njit
 
 from . import tradeiq_ind as I
 
-__all__ = ["KEYS", "FLOAT_KEYS", "DEFAULTS", "READINGS", "CHOICES", "SOURCES", "source", "st"]
+__all__ = ["KEYS", "FLOAT_KEYS", "DEFAULTS", "READINGS", "CHOICES", "SOURCES", "source", "st",
+           "PINE_KEYS", "PINE_DEFAULTS", "pine_supertrend"]
 
 NAN = math.nan
 
 KEYS = ("atr2", "atr", "up", "dn", "up1", "dn1", "trend", "line", "buy", "sell", "change")
 FLOAT_KEYS = ("atr2", "atr", "up", "dn", "up1", "dn1", "line")
+
+PINE_KEYS = ("trend", "line", "buy", "sell")       # pine_supertrend's outputs (ST-PINE)
+PINE_DEFAULTS = {"factor": 3.0, "atr_period": 10}  # ta.supertrend(3, 10), PREREG 6.1
 
 DEFAULTS = {                       # the script's inputs that compute (line of each input)
     "periods": 10,                 # l.4: the ATR period
@@ -450,3 +569,96 @@ def st(o, h, l, c, v=None, periods=10, src="hl2", multiplier=3.0, change_atr=Tru
         "atr2": atr2, "atr": atr, "up": up, "dn": dn, "up1": up1, "dn1": dn1,
         "trend": trend, "line": line, "buy": buy, "sell": sell, "change": change,
     }
+
+
+# ───────────────────────────── ST-PINE: TradingView's ta.supertrend ─────────────────────────────
+
+@njit(cache=True)
+def _pine_bands(lo_raw, up_raw, close, atr):
+    """
+    Steps 3-6 of ``pine_supertrend`` (the module docstring's last section) per bar, given the raw bands of step 2
+    (NaN while the ATR is na) and the ATR: the final lower and upper bands, the line and the built-in's direction
+    (1 down, -1 up). Only comparisons and selections: every output float is one of the inputs or the 0.0 fallback,
+    bit for bit.
+    """
+    n = close.shape[0]
+    lo = np.empty(n)
+    up = np.empty(n)
+    line = np.empty(n)
+    direction = np.empty(n, np.int8)
+    lo_h = np.nan                  # the previous bar's final lower band (na before bar 0)
+    up_h = np.nan                  # the previous bar's final upper band
+    line_h = np.nan                # the previous bar's line
+    atr_h = np.nan                 # the previous bar's ATR
+    c1 = np.nan                    # the previous close
+    for t in range(n):
+        # step 3: the previous final bands, 0.0 where they are na
+        p_lo = lo_h if lo_h == lo_h else 0.0
+        p_up = up_h if up_h == up_h else 0.0
+        # step 4: the raw band where it moves the band inwards or the previous close broke the band, else the band
+        # (a comparison with na is false)
+        rl = lo_raw[t]
+        ru = up_raw[t]
+        if rl > p_lo or c1 < p_lo:
+            b_lo = rl
+        else:
+            b_lo = p_lo
+        if ru < p_up or c1 > p_up:
+            b_up = ru
+        else:
+            b_up = p_up
+        # step 5: down while the previous ATR is na; then the branch on the previous line, the tests on this bar's
+        # bands
+        ct = close[t]
+        if atr_h != atr_h:
+            d = 1
+        elif line_h == p_up:
+            d = -1 if ct > b_up else 1
+        else:
+            d = 1 if ct < b_lo else -1
+        # step 6: the line
+        s = b_lo if d == -1 else b_up
+        lo[t] = b_lo
+        up[t] = b_up
+        line[t] = s
+        direction[t] = d
+        lo_h = b_lo
+        up_h = b_up
+        line_h = s
+        atr_h = atr[t]
+        c1 = ct
+    return lo, up, line, direction
+
+
+def pine_supertrend(o, h, l, c, *, factor=3.0, atr_period=10) -> Dict[str, np.ndarray]:
+    """
+    TradingView's built-in ``ta.supertrend(factor, atr_period)`` on hl2, as its Pine reference manual defines it: the
+    control ST-PINE of PREREG 6.1. One chart's bars (bid OHLC, oldest first, no na) in; a dict with the keys
+    ``PINE_KEYS`` out: ``trend`` (int8, +1 up = the line under the price, the plan's sign), ``line`` (float64), ``buy``
+    and ``sell`` (bool). The module docstring's last section has the steps, the readings and the differences from
+    ``st``. Inputs are copied, never modified; ``o`` is checked and not read.
+    """
+    o, h, l, c = (_series(x, k) for x, k in ((o, "o"), (h, "h"), (l, "l"), (c, "c")))
+    n = len(c)
+    if not len(o) == len(h) == len(l) == n:
+        raise ValueError(f"o, h, l, c: series of equal length are expected, got {len(o)}, {len(h)}, {len(l)}, {n}")
+    for x, k in ((o, "o"), (h, "h"), (l, "l"), (c, "c")):
+        if not np.isfinite(x).all():
+            raise ValueError(f"{k}: na or an infinite value at bar {int(np.argmax(~np.isfinite(x)))}; bars are "
+                             "expected to be complete")
+    p = _int(atr_period, "atr_period")
+    f = _num(factor, "factor")
+
+    src = source(o, h, l, c, "hl2")                                    # step 1: hl2
+    atr = I.atr(h, l, c, p)                                            # step 1: ta.atr(atr_period)
+    prod = f * atr                                                     # step 2: the factor times the ATR
+    up_raw = src + prod
+    lo_raw = src - prod
+    _, _, line, direction = _pine_bands(lo_raw, up_raw, c, atr)        # steps 3-6
+    trend = (-direction).astype(np.int8)                               # step 7: the plan's sign, +1 up
+    buy = np.zeros(n, np.bool_)
+    sell = np.zeros(n, np.bool_)
+    if n > 1:
+        buy[1:] = (trend[1:] == 1) & (trend[:-1] == -1)
+        sell[1:] = (trend[1:] == -1) & (trend[:-1] == 1)
+    return {"trend": trend, "line": line, "buy": buy, "sell": sell}

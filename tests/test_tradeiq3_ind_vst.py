@@ -35,21 +35,28 @@ shapes; floats with the same 64 bits wherever there is a number (so +0.0 and -0.
    - random walks of seven kinds with random inputs inside the script's bounds and random readings;
    - series cut to 0-130 bars; inputs at their bounds; values that overflow; NaN volume (refused by both);
    - port B's misreadings against port A's transcription of them.
-4. Real bars (skipped when the tick store is absent). XAUUSDm and BTCUSDm 1H / 4H / 1D from
-   ``tradeiq2_market.load(symbol, end="2026-11-13")`` and ``Context(mk).bars(tf)`` (study 2's loader: study 4's shim
-   ``load3`` does not exist yet; PREREG 3.3 asks the reconciliation of record to run on it), from each data start
-   (gold 2016-01-03, BTC 2018-01-01) to 2026-11-13 00:00 UTC, and nothing after it. Gold with its tick volume, BTC
-   with the Binance volume (``Context.volume``) and with its tick volume (VS-T-TICK). Asserted:
-   - every key identical under the defaults, under each shared reading and under the other ``maSrc`` options;
+4. Real bars: the reconciliation of record (PREREG 3.3, 5.6; skipped when the tick store is absent). Every market's
+   bars come through study 4's shim, ``tradeiq3_market.load3(symbol, end="2026-11-13")`` (the end is exclusive and
+   is load3's own default before both freezes; nothing at or after 2026-11-13 00:00 UTC is loaded), then
+   ``Context3(mk).bars(tf)``: XAUUSDm and BTCUSDm at 1H / 4H / 1D, and the 4H bars of the claim markets EURUSDm,
+   GBPUSDm, USDJPYm and USTECm (PREREG 6.11), each from its data start (load3's ``DATA_START``: its store's first
+   month). The volumes are those ``Context3`` serves: every market's tick volume, and BTC's Binance volume from the
+   klines ``load3`` sets (PREREG 2.3; BTC's tick volume is VS-T-TICK's). Asserted:
+   - every key identical under the defaults, under each shared reading (VS-H's hl2 centre included) and under the
+     other ``maSrc`` options, on every bar from the data start;
    - the event tables identical (flips, triangles, circles);
+   - removing later bars changes no earlier value (5.6's truncation check), both ports, at 2021-01-01 and at PREREG
+     7.5's cuts 2024-01-01 and 2026-11-01;
    - the event counts on ``dv`` (PREREG 3.1: the decision bars closing after 2021-01-01 00:00 whose fill comes before
-     2026-11-13 00:00) equal to the values recorded at the reconciliation, for both ports. Counts only: no rule is run
-     and no profit or loss is computed;
-   - what the readings change on these bars (``porting/vst.md`` section 4 has the counts);
-   - the zero-volume windows (Binance outages on BTC 1H, all before ``dv``) and where the centre is na;
-   - cutting the bars at 2021-01-01 changes nothing before the cut, in either port;
+     2026-11-13 00:00; on the claim markets the same span and rule) equal to the values recorded, for both ports, and
+     VS-H's. Counts only: no rule is run and no profit or loss is computed;
+   - what the readings change on these bars (``porting/vst.md`` section 4), anchored on ``dv``;
+   - the zero-volume windows: the same in both ports, the centre na exactly there and the line never, none on ``dv``,
+     and the runs those windows make the ones ``DATA.md`` lists (PREREG 2.4, 6.7);
    - a third opinion for VS-H: study 4's Supertrend port with its ``ta.supertrend``-like readings gives the same
      direction on every bar, and the same bands and line from bar 10.
+   Every real-bar check reports pass or fail only (``check``): a failure names the series, the reading and the keys
+   or counts at stake, never a value, a bar, a date or a count outside ``dv`` (PREREG 3.4; 11, item 9).
 
 Line numbers l.N are those of the plain-text copy of the owner's script (``textutil -convert txt -stdout "Volume
 SuperTrend AI Indicator.rtf"``; third-party code, cited, never copied). Run with NUMBA_CACHE_DIR set (port A's loops
@@ -58,6 +65,7 @@ compile with ``cache=True``).
 
 from __future__ import annotations
 
+import csv
 import functools
 import inspect
 import itertools
@@ -71,7 +79,9 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from backtesting.data import store
 from backtesting.research import tradeiq3_ind_vst as A
+from backtesting.research import tradeiq3_market as T3
 from backtesting.research import tradeiq_ind as I
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -797,128 +807,254 @@ def test_port_b_misreadings_equal_port_a_transcription_of_them():
 
 # ───────────────────────────── 4. the real bars (to 2026-11-13) ─────────────────────────────
 
-SYMS = ("XAUUSDm", "BTCUSDm")
+GOLD, BTC = "XAUUSDm", "BTCUSDm"
+SYMS = (GOLD, BTC)
+CLAIMS = ("EURUSDm", "GBPUSDm", "USDJPYm", "USTECm")              # PREREG 6.11: the claim markets, at 4H (5.6)
+MARKETS = SYMS + CLAIMS
 TFS = ("1H", "4H", "1D")
-END = "2026-11-13"                                          # PREREG 3.3: nothing at or after it is loaded
-DV = ("2021-01-01", END)                                    # PREREG 3.1: the window event counts may come from
+SERIES = {**{s: TFS for s in SYMS}, **{s: ("4H",) for s in CLAIMS}}
+END = "2026-11-13"            # PREREG 3.3: the load end, exclusive (load3's default before both freezes, written out)
+DV = ("2021-01-01", END)      # PREREG 3.1's dv: the only window counted here
+CUTS = (DV[0], "2024-01-01", "2026-11-01")         # 5.6's truncation check: dv's start and PREREG 7.5's two cuts
 YEARS = tuple(range(2021, 2027))
-STARTS = {"XAUUSDm": "2016-01-01", "BTCUSDm": "2018-01-01"}  # tradeiq2_market.data_start (gold with its 2016 months)
-SOURCES = {"XAUUSDm": ("tick",), "BTCUSDm": ("binance", "tick")}
+SOURCES = {**{s: ("tick",) for s in MARKETS}, BTC: ("binance", "tick")}    # PREREG 2.3; BTC's tick is VS-T-TICK's
+DATA_ZERO = Path(__file__).resolve().parents[1] / "backtest_results" / "tradeiq_supertrend" / "data_zero_volume.csv"
+DATA_SOURCE = {"binance": "Binance BTCUSDT", "tick": "Exness tick"}      # DATA.md's names of the two volumes
 REAL_CASES = [dict(centre="hl2"), dict(nz_fallback="raw"), dict(flip_band="previous"), dict(start_atr="current"),
               dict(wma_na="skip"), dict(wma_na="fill"), dict(wma_weights="plain"), dict(ties="oldest"),
               dict(na_distance="last"), dict(ma_src="SMA"), dict(ma_src="EMA"), dict(ma_src="EMA", ema_seed="sma"),
               dict(ma_src="RMA"), dict(ma_src="VWMA")]
 
-# Recorded at the reconciliation (29 Nov 2026) on the study's bars, both ports equal. Per symbol, timeframe and volume
-# source: the bars from the data start to 2026-11-13; the dv decision bars; then over dv: the flips up and down (dir
-# turning -1 / +1, l.76-81), the buy and sell triangles (l.180-181), the bullish and bearish circles (l.178-179), the
-# bars in each AI state (+1, -1, 0; l.146), the bars whose 3rd and 4th distances tie; and the buy and the sell
-# triangles per decision year (the UTC year of the bar's close, a close at exactly 00:00 on 1 January counting for the
-# year before) 2021 .. 2026 (2026 to 13 November). Counts only.
+# The dv counts (dv_counts), both ports equal. Gold and BTC: recorded at the draft reconciliation (29 Nov 2026, on
+# study 2's loader bars; porting/vst.md section 6) and unchanged on load3's bars at the reconciliation of record. The
+# claim markets: recorded at the reconciliation of record, on load3's 4H bars of the same span. Per symbol, timeframe
+# and volume source, over dv: the decision bars; the flips up and down (dir turning -1 / +1, l.76-81: VS-F's events);
+# the buy and sell triangles (l.180-181: VS-T's); the bullish and bearish circles (l.178-179: VS-C's); the bars in
+# each AI state (+1, -1, 0; l.146); the bars whose 3rd and 4th distances tie; the VS-G events up and down (a flip
+# whose own bar's label agrees: up with 1, down with 0); then per decision year 2021 .. 2026 (the UTC year the bar's
+# period ends in, its close minus one second; 2026 to 13 November) the buy and the sell triangles, the flips up and
+# down, and the bullish and bearish circles. Counts only.
 RECORDED = {
-    ("XAUUSDm", "1H", "tick"): (63998, 34626, 359, 360, 66, 55, 263, 264, 17555, 15966, 1105, 19665,
-                                  (8, 10, 11, 11, 19, 7), (10, 6, 11, 8, 9, 11)),
-    ("XAUUSDm", "4H", "tick"): (17297, 9368, 95, 96, 17, 18, 64, 63, 4813, 4284, 271, 5221,
-                                  (4, 4, 3, 3, 3, 0), (5, 4, 2, 2, 1, 4)),
-    ("XAUUSDm", "1D", "tick"): (2796, 1512, 12, 12, 2, 3, 9, 9, 877, 599, 36, 875,
-                                  (0, 0, 1, 0, 1, 0), (2, 1, 0, 0, 0, 0)),
-    ("BTCUSDm", "1H", "binance"): (77495, 51235, 470, 471, 81, 77, 347, 347, 24819, 24938, 1478, 29160,
-                                  (11, 12, 11, 22, 14, 11), (6, 15, 15, 16, 16, 9)),
-    ("BTCUSDm", "1H", "tick"): (77495, 51235, 461, 462, 82, 73, 343, 347, 24705, 25059, 1471, 29223,
-                                  (10, 11, 12, 22, 15, 12), (6, 16, 12, 16, 16, 7)),
-    ("BTCUSDm", "4H", "binance"): (19390, 12815, 123, 124, 26, 25, 80, 77, 6126, 6365, 324, 7220,
-                                  (4, 4, 4, 6, 3, 5), (1, 7, 2, 3, 5, 7)),
-    ("BTCUSDm", "4H", "tick"): (19390, 12815, 123, 124, 26, 27, 79, 79, 6237, 6245, 333, 7269,
-                                  (4, 4, 4, 6, 3, 5), (1, 7, 3, 3, 6, 7)),
-    ("BTCUSDm", "1D", "binance"): (3233, 2136, 19, 20, 3, 5, 12, 14, 1114, 970, 52, 1195,
-                                  (1, 0, 1, 1, 0, 0), (0, 4, 0, 0, 0, 1)),
-    ("BTCUSDm", "1D", "tick"): (3233, 2136, 18, 19, 3, 3, 14, 15, 1124, 953, 59, 1232,
-                                  (1, 0, 1, 1, 0, 0), (0, 2, 0, 0, 0, 1)),
+    (GOLD, "1H", "tick"): (34626, 359, 360, 66, 55, 263, 264, 17555, 15966, 1105, 19665, 81, 66,
+                           (8, 10, 11, 11, 19, 7), (10, 6, 11, 8, 9, 11), (56, 64, 62, 62, 60, 55),
+                           (56, 64, 63, 61, 61, 55), (40, 57, 43, 46, 37, 40), (43, 54, 46, 46, 36, 39)),
+    (GOLD, "4H", "tick"): (9368, 95, 96, 17, 18, 64, 63, 4813, 4284, 271, 5221, 20, 21,
+                           (4, 4, 3, 3, 3, 0), (5, 4, 2, 2, 1, 4), (17, 21, 14, 15, 16, 12),
+                           (17, 21, 14, 16, 16, 12), (10, 15, 10, 9, 13, 7), (9, 14, 9, 11, 11, 9)),
+    (GOLD, "1D", "tick"): (1512, 12, 12, 2, 3, 9, 9, 877, 599, 36, 875, 2, 3,
+                           (0, 0, 1, 0, 1, 0), (2, 1, 0, 0, 0, 0), (4, 3, 2, 0, 2, 1),
+                           (4, 2, 2, 1, 1, 2), (2, 3, 2, 0, 1, 1), (2, 2, 2, 1, 0, 2)),
+    (BTC, "1H", "binance"): (51235, 470, 471, 81, 77, 347, 347, 24819, 24938, 1478, 29160, 99, 91,
+                             (11, 12, 11, 22, 14, 11), (6, 15, 15, 16, 16, 9), (68, 84, 79, 87, 87, 65),
+                             (69, 84, 78, 87, 88, 65), (54, 64, 58, 59, 64, 48), (54, 70, 58, 53, 63, 49)),
+    (BTC, "1H", "tick"): (51235, 461, 462, 82, 73, 343, 347, 24705, 25059, 1471, 29223, 100, 90,
+                          (10, 11, 12, 22, 15, 12), (6, 16, 12, 16, 16, 7), (67, 80, 77, 85, 88, 64),
+                          (68, 80, 76, 85, 89, 64), (58, 58, 58, 59, 62, 48), (55, 64, 56, 55, 65, 52)),
+    (BTC, "4H", "binance"): (12815, 123, 124, 26, 25, 80, 77, 6126, 6365, 324, 7220, 28, 27,
+                             (4, 4, 4, 6, 3, 5), (1, 7, 2, 3, 5, 7), (17, 21, 19, 23, 22, 21),
+                             (18, 21, 19, 23, 21, 22), (12, 12, 17, 15, 13, 11), (13, 11, 16, 14, 13, 10)),
+    (BTC, "4H", "tick"): (12815, 123, 124, 26, 27, 79, 79, 6237, 6245, 333, 7269, 29, 28,
+                          (4, 4, 4, 6, 3, 5), (1, 7, 3, 3, 6, 7), (17, 21, 20, 22, 22, 21),
+                          (18, 21, 20, 22, 21, 22), (12, 12, 17, 14, 13, 11), (14, 12, 17, 13, 13, 10)),
+    (BTC, "1D", "binance"): (2136, 19, 20, 3, 5, 12, 14, 1114, 970, 52, 1195, 3, 5,
+                             (1, 0, 1, 1, 0, 0), (0, 4, 0, 0, 0, 1), (2, 5, 4, 3, 2, 3),
+                             (3, 5, 3, 3, 3, 3), (1, 1, 3, 2, 3, 2), (2, 1, 3, 2, 4, 2)),
+    (BTC, "1D", "tick"): (2136, 18, 19, 3, 3, 14, 15, 1124, 953, 59, 1232, 3, 3,
+                          (1, 0, 1, 1, 0, 0), (0, 2, 0, 0, 0, 1), (2, 4, 4, 3, 2, 3),
+                          (3, 4, 3, 3, 3, 3), (1, 2, 3, 4, 2, 2), (2, 2, 2, 4, 3, 2)),
+    ("EURUSDm", "4H", "tick"): (9419, 99, 99, 22, 18, 68, 71, 4416, 4704, 299, 5427, 24, 22,
+                                (2, 4, 9, 2, 3, 2), (3, 3, 4, 4, 2, 2), (16, 17, 21, 14, 17, 14),
+                                (15, 17, 21, 15, 16, 15), (11, 12, 12, 9, 13, 11), (10, 11, 11, 12, 13, 14)),
+    ("GBPUSDm", "4H", "tick"): (9434, 106, 107, 22, 24, 71, 70, 4569, 4575, 290, 5406, 24, 24,
+                                (6, 2, 2, 3, 7, 2), (6, 1, 7, 3, 3, 4), (21, 13, 20, 17, 21, 14),
+                                (21, 14, 19, 17, 21, 15), (13, 9, 14, 13, 14, 8), (10, 11, 13, 12, 15, 9)),
+    ("USDJPYm", "4H", "tick"): (9431, 109, 108, 33, 18, 69, 64, 5553, 3595, 283, 5130, 39, 22,
+                                (6, 6, 9, 3, 5, 4), (2, 5, 2, 2, 4, 3), (21, 19, 20, 13, 20, 16),
+                                (20, 20, 20, 13, 20, 15), (16, 10, 10, 8, 13, 12), (13, 11, 9, 7, 13, 11)),
+    ("USTECm", "4H", "tick"): (9191, 119, 119, 33, 19, 81, 78, 5117, 3742, 332, 4915, 35, 22,
+                               (6, 4, 10, 7, 3, 3), (3, 5, 3, 2, 2, 4), (20, 22, 23, 21, 17, 16),
+                               (20, 23, 22, 22, 17, 15), (15, 14, 14, 17, 13, 8), (14, 16, 12, 15, 12, 9)),
+}
+
+# VS-H, the control (centre="hl2", PREREG 6.7), over dv, both ports equal: the flips up and down, the buy and sell
+# triangles, the bullish and bearish circles. It reads no volume, so each series has one entry. Recorded as RECORDED
+# is (gold and BTC: porting/vst.md section 6, the VS-H table).
+VS_H = {
+    (GOLD, "1H"): (429, 430, 89, 83, 288, 280), (GOLD, "4H"): (119, 120, 33, 23, 69, 73),
+    (GOLD, "1D"): (19, 20, 8, 5, 7, 7), (BTC, "1H"): (574, 575, 121, 113, 360, 371),
+    (BTC, "4H"): (147, 148, 30, 34, 98, 97), (BTC, "1D"): (27, 28, 6, 7, 14, 17),
+    ("EURUSDm", "4H"): (127, 127, 30, 31, 79, 76), ("GBPUSDm", "4H"): (133, 134, 31, 35, 75, 76),
+    ("USDJPYm", "4H"): (127, 126, 42, 17, 78, 77), ("USTECm", "4H"): (143, 143, 40, 29, 80, 82),
 }
 
 # ties="oldest" (trap 9; PREREG reading 18's "ties go stably to the more recent bar"), over dv: the bars whose AI
-# state changes, the triangles and the circles not shared with the script's order (bars where either signal differs)
+# state changes, the triangles and the circles not shared with the script's order (bars where either signal
+# differs). Recorded as RECORDED is.
 TIES_OLDEST = {
-    ("XAUUSDm", "1H", "tick"): (759, 8, 302), ("XAUUSDm", "4H", "tick"): (210, 1, 91),
-    ("XAUUSDm", "1D", "tick"): (32, 0, 10), ("BTCUSDm", "1H", "binance"): (1040, 17, 392),
-    ("BTCUSDm", "1H", "tick"): (1076, 11, 396), ("BTCUSDm", "4H", "binance"): (172, 1, 65),
-    ("BTCUSDm", "4H", "tick"): (207, 3, 79), ("BTCUSDm", "1D", "binance"): (26, 0, 12),
-    ("BTCUSDm", "1D", "tick"): (23, 0, 15),
+    (GOLD, "1H", "tick"): (759, 8, 302), (GOLD, "4H", "tick"): (210, 1, 91), (GOLD, "1D", "tick"): (32, 0, 10),
+    (BTC, "1H", "binance"): (1040, 17, 392), (BTC, "1H", "tick"): (1076, 11, 396),
+    (BTC, "4H", "binance"): (172, 1, 65), (BTC, "4H", "tick"): (207, 3, 79),
+    (BTC, "1D", "binance"): (26, 0, 12), (BTC, "1D", "tick"): (23, 0, 15),
+    ("EURUSDm", "4H", "tick"): (232, 7, 87), ("GBPUSDm", "4H", "tick"): (273, 3, 97),
+    ("USDJPYm", "4H", "tick"): (220, 5, 80), ("USTECm", "4H", "tick"): (211, 6, 82),
 }
-# readings that change nothing from a bar in the warm-up on (the bar from which every key is the same)
-WARM_UP_ONLY = ((dict(nz_fallback="raw"), 9), (dict(start_atr="current"), 136), (dict(wma_na="skip"), 111),
-                (dict(wma_na="fill"), 111), (dict(na_distance="last"), 10))
+# The bars that close inside (2021-01-01 00:00, 2026-11-13 00:00) but are not dv decision bars, because no M1 bar
+# lies between their close and the cut, so their fill would come after it (dv's own rule, at its end). Only USTECm 4H
+# has one: its store holds no M1 bar from 2026-11-12 00:00 to the cut (DATA.md's holes), so the bar that closes at
+# 2026-11-12 00:00 would fill after 2026-11-13 00:00 (recorded at the reconciliation of record; every other series:
+# none).
+DV_EDGE = {("USTECm", "4H"): 1}
 
-# The runs of 10 or more bars without volume (bar open times, UTC): Binance's outages on BTC 1H, before dv
-ZERO_RUNS = {("BTCUSDm", "1H", "binance"): [("2018-02-08 01:00", "2018-02-09 08:00"),
-                                             ("2018-06-26 02:00", "2018-06-26 11:00"),
-                                             ("2019-05-15 03:00", "2019-05-15 12:00")]}
+# readings that change something on the whole span and nothing on any bar from the first dv bar on (porting/vst.md
+# section 4, rows 3, 5, 6 and 10: they act in the warm-up, which nothing here counts or names)
+WARM_UP_ONLY = (dict(nz_fallback="raw"), dict(start_atr="current"), dict(wma_na="skip"), dict(wma_na="fill"),
+                dict(na_distance="last"))
+
+
+def check(ok, what) -> None:
+    """One check on the real bars, reported as pass or fail only (PREREG 3.4; 11, item 9). ``what`` names the series,
+    the reading and the keys or the dv counts at stake; it holds no value, bar, date or count outside dv. (A bare
+    ``assert`` on an expression holding arrays would let pytest print them, from the data start, when it fails.)"""
+    if not bool(ok):
+        pytest.fail(f"real bars, failed: {what}", pytrace=False)
+
+
+def check_identical(x, y, *what) -> None:
+    """``differences`` on the real bars: pass or fail, naming the keys that differ only."""
+    bad = differences(x, y)
+    check(not bad, (*what, "keys that differ", bad))
+
+
+def safe(what, fn, *args, **kw):
+    """``fn(*args, **kw)`` on the real bars. An exception is reported by its type only: its message could name a
+    value or a bar outside dv."""
+    err = None
+    try:
+        return fn(*args, **kw)
+    except Exception as e:  # noqa: BLE001 - reported by its type, below, outside the handler
+        err = type(e).__name__
+    pytest.fail(f"real bars, failed: {what} raised {err}", pytrace=False)
+
+
+def head(r, k) -> dict:
+    return {key: x[:k] for key, x in r.items()}
+
+
+def tail(r, k) -> dict:
+    return {key: x[k:] for key, x in r.items()}
+
+
+def first_dv(b) -> int:
+    """The first dv bar: every later bar is a dv bar, but for the last ones whose fill would follow the cut."""
+    return int(np.flatnonzero(b.dv)[0])
+
+
+def zero_runs(v, n=10) -> list:
+    """(first, last) bar of every maximal run of at least ``n`` bars without volume (DATA.md's rule, PREREG 2.4)."""
+    z = np.asarray(v, np.float64) == 0.0
+    d = np.diff(np.r_[0, z.astype(np.int8), 0])
+    return [(int(a), int(e) - 1) for a, e in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if e - a >= n]
 
 
 def dv_counts(r, b) -> tuple:
-    """The recorded tuple of one output (``RECORDED``)."""
-    d, dv, yr = r["dir"], b.dv, year_of(b.tc)
-    up = np.r_[False, (d[1:] == -1) & (d[:-1] == 1)]
-    dn = np.r_[False, (d[1:] == 1) & (d[:-1] == -1)]
-    s = r["state"]
-    return (len(b.c), int(dv.sum()), int((up & dv).sum()), int((dn & dv).sum()), int((r["tri_up"] & dv).sum()),
-            int((r["tri_dn"] & dv).sum()), int((r["start_up"] & dv).sum()), int((r["start_dn"] & dv).sum()),
-            int(((s == 1) & dv).sum()), int(((s == -1) & dv).sum()), int(((s == 0) & dv).sum()),
-            int((r["tie"] & dv).sum()), tuple(int((r["tri_up"] & dv & (yr == y)).sum()) for y in YEARS),
-            tuple(int((r["tri_dn"] & dv & (yr == y)).sum()) for y in YEARS))
+    """The recorded tuple of one output over dv (``RECORDED``)."""
+    d, dv, yr, lab = r["dir"], b.dv, year_of(b.tc), r["lab"]
+    up = np.r_[False, (d[1:] == -1) & (d[:-1] == 1)] & dv
+    dn = np.r_[False, (d[1:] == 1) & (d[:-1] == -1)] & dv
+    tu, td, cu, cd = (r[k] & dv for k in ("tri_up", "tri_dn", "start_up", "start_dn"))
+    s = r["state"][dv]
+
+    def per_year(m):
+        return tuple(int((m & (yr == y)).sum()) for y in YEARS)
+
+    return (int(dv.sum()), int(up.sum()), int(dn.sum()), int(tu.sum()), int(td.sum()), int(cu.sum()), int(cd.sum()),
+            int((s == 1).sum()), int((s == -1).sum()), int((s == 0).sum()), int((r["tie"] & dv).sum()),
+            int((up & (lab == 1)).sum()), int((dn & (lab == 0)).sum()), per_year(tu), per_year(td), per_year(up),
+            per_year(dn), per_year(cu), per_year(cd))
+
+
+def vs_h_counts(r, b) -> tuple:
+    """VS-H's tuple over dv (``VS_H``): flips up and down, triangles buy and sell, circles bullish and bearish."""
+    c = dv_counts(r, b)
+    return c[1:7]
+
+
+def ties_oldest_counts(old, r, dv) -> tuple:
+    """``TIES_OLDEST``'s tuple: over dv, the bars whose state differs, and the bars where a triangle or a circle of
+    one output is not one of the other."""
+    return (int(((old["state"] != r["state"]) & dv).sum()),
+            int(((old["tri_up"] != r["tri_up"]) & dv).sum() + ((old["tri_dn"] != r["tri_dn"]) & dv).sum()),
+            int(((old["start_up"] != r["start_up"]) & dv).sum() + ((old["start_dn"] != r["start_dn"]) & dv).sum()))
+
+
+def between_bands(r, c) -> np.ndarray:
+    """The bars whose close lies between its bar's final band and the previous bar's on the branch l.78 takes (the
+    band its test reads, this bar's, against the previous bar's): where ``flip_band="previous"`` could act."""
+    p_lo, p_hi = np.r_[0.0, r["lo"][:-1]], np.r_[0.0, r["hi"][:-1]]
+    up_branch = np.r_[False, r["st"][:-1] == r["hi"][:-1]]
+    return np.where(up_branch, (c > r["hi"]) != (c > p_hi), (c < r["lo"]) != (c < p_lo))
 
 
 @pytest.fixture(scope="module")
 def real():
-    """Per symbol, the 1H / 4H / 1D bars from the data start to 2026-11-13 00:00 UTC (exclusive), from
-    ``tradeiq2_market.load(symbol, end="2026-11-13")`` and ``Context(mk).bars(tf)``, with the dv decision mask, the
-    tick volume and (BTC) the Binance volume; the M1 bars are released at once (one symbol's in memory at a time).
-    ``run(symbol, tf, source, port, **kw)`` caches the ports' outputs (port A's keywords)."""
-    from backtesting.data import store
-    from backtesting.research import tradeiq2_market as M2
-    from backtesting.research import tradeiq_market as TM
+    """Per market, its bars from its data start to 2026-11-13 00:00 UTC (exclusive), through study 4's shim:
+    ``tradeiq3_market.load3(symbol, end="2026-11-13")`` and ``Context3(mk).bars(tf)`` (gold and BTC 1H / 4H / 1D, the
+    claim markets 4H), with the dv decision mask and the volumes ``Context3`` serves: every market's tick volume
+    (``source="tick"``) and BTC's Binance volume of the klines load3 set (the default source, PREREG 2.3). The M1
+    bars are released at once (one market's bars and outputs in memory at a time). ``run(symbol, tf, source, port,
+    **kw)`` gives one port's output (port A's keywords) and keeps the defaults' (about 13 MB each on 1H)."""
     cache, outs = {}, {}
 
     def get(symbol):
         if symbol not in cache:
-            for other in list(cache):                         # one symbol's bars and outputs at a time
+            for other in list(cache):                         # one market's bars and outputs at a time
                 del cache[other]
                 for key in [k for k in outs if k[0] == other]:
                     del outs[key]
-            start = M2.data_start(symbol)
-            months = set(store.available_months(symbol))
-            if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
-                pytest.skip(f"the tick store of {symbol} is not on this machine")
-            try:
-                mk = M2.load(symbol, end=END)
-            except M2.HoldOutError as e:                       # study 2 not frozen on this machine
-                pytest.skip(str(e))
-            n_m1, m1_last = len(mk.t), int(mk.t[-1])
-            iz = int(np.searchsorted(mk.t, TM.s_of(DV[1]), side="left"))
-            ctx = M2.Context(mk)
-            rows = {}
-            for tf in TFS:
-                bb = ctx.bars(tf)
-                vols = {"tick": np.array(bb.vol, np.float64)}
-                if symbol.startswith("BTC"):
-                    try:
-                        vols["binance"] = np.array(ctx.volume(tf), np.float64)
-                    except FileNotFoundError as e:             # the klines are not on this machine
-                        pytest.skip(f"the Binance klines are not on this machine: {e}")
-                rows[tf] = NS(t=bb.t.copy(), tc=bb.tc.copy(), o=bb.o.copy(), h=bb.h.copy(), l=bb.l.copy(),
-                              c=bb.c.copy(), complete=bb.complete.copy(), vols=vols,
-                              dv=(bb.tc > TM.s_of(DV[0])) & (bb.ex < iz))
-            del ctx, mk
-            cache[symbol] = NS(start=start, n_m1=n_m1, m1_last=m1_last, iz=iz, bars=rows, TM=TM)
+            with pytest.MonkeyPatch.context() as mp:
+                mp.delenv("ALCADEIAS_STORE_DIR", raising=False)        # the repository's own store
+                start = T3.DATA_START[symbol]
+                months = set(store.available_months(symbol))
+                if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
+                    pytest.skip(f"the tick store of {symbol} is not on this machine")
+                err = None
+                try:
+                    mk = T3.load3(symbol, end=END)
+                except FileNotFoundError:
+                    err = "missing"
+                except Exception as e:  # noqa: BLE001 - reported by its type, below, outside the handler
+                    err = type(e).__name__
+                if err == "missing":
+                    pytest.skip(f"the store or the Binance klines of {symbol} are not complete on this machine")
+                if err is not None:
+                    pytest.fail(f"real bars, failed: load3 {symbol} raised {err}", pytrace=False)
+                ctx = safe((symbol, "Context3"), T3.Context3, mk)
+                iz = int(np.searchsorted(mk.t, T3.s_of(DV[1]), side="left"))   # the first M1 bar at or after the cut
+                rows = {}
+                for tf in SERIES[symbol]:
+                    bb = ctx.bars(tf)
+                    vols = {"tick": np.array(ctx.volume(tf, source="tick"), np.float64)}
+                    if symbol == BTC:
+                        vols["binance"] = np.array(ctx.volume(tf), np.float64)     # load3's klines (Context3)
+                    rows[tf] = NS(t=bb.t.copy(), tc=bb.tc.copy(), ex=bb.ex.copy(), o=bb.o.copy(), h=bb.h.copy(),
+                                  l=bb.l.copy(), c=bb.c.copy(), complete=bb.complete.copy(), vols=vols,
+                                  dv=(bb.tc > T3.s_of(DV[0])) & (bb.ex < iz))
+                info = NS(start=start, n_m1=len(mk.t), m1_first=int(mk.t[0]), m1_last=int(mk.t[-1]),
+                          end_s=int(mk.end_s), iz=iz, klines=None if mk.klines is None else dict(mk.klines),
+                          klines_ok=mk.klines is not None and mk.klines["last_day"] == T3.kline_last_day(mk),
+                          bars=rows)
+                del ctx, mk
+            cache[symbol] = info
         return cache[symbol]
 
     def run(symbol, tf, source, port, **kw):
-        """One port's output (port A's keywords); only the defaults' outputs are kept (about 13 MB each on 1H)."""
+        """One port's output on one series (port A's keywords); only the defaults' outputs are kept."""
         key = (symbol, tf, source, port)
         if kw or key not in outs:
             b = get(symbol).bars[tf]
-            v = b.vols[source]
-            r = A.vst(b.o, b.h, b.l, b.c, v, **kw) if port == "A" else B.vst(b.o, b.h, b.l, b.c, v, **to_b(kw))
+            bars = (b.o, b.h, b.l, b.c, b.vols[source])
+            what = ("port", port, symbol, tf, source, kw)
+            r = safe(what, A.vst, *bars, **kw) if port == "A" else safe(what, B.vst, *bars, **to_b(kw))
             if kw:
                 return r
             outs[key] = r
@@ -928,174 +1064,224 @@ def real():
 
 
 def series(symbol, data):
-    for tf in TFS:
+    for tf in SERIES[symbol]:
         for source in SOURCES[symbol]:
             yield tf, source, data.bars[tf]
 
 
-@pytest.mark.parametrize("symbol", SYMS)
-def test_real_bars_from_the_data_start_and_nothing_after_the_end(symbol, real):
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
+def test_real_bars_come_from_the_shim_and_nothing_at_or_after_2026_11_13_is_loaded(symbol, real):
+    """load3's market (PREREG 2.1, 3.3, 5.6): read from the data start (the first M1 bar, and every timeframe's first
+    bar, in the market's first store month) to 2026-11-13 00:00 UTC, exclusive; BTC's klines set by load3 with
+    PREREG 2.3's last_day, and no other market's; complete, finite bars; every volume finite and at least 0, BTC's
+    two different; dv the bars closing inside (2021-01-01 00:00, 2026-11-13 00:00) whose fill comes before the cut,
+    which is all of them but, at the end, those of ``DV_EDGE``."""
     data = real.get(symbol)
-    TM = data.TM
-    z = TM.s_of(END)
-    assert data.start == STARTS[symbol] and data.m1_last + 60 <= z and data.iz == data.n_m1
+    z = T3.s_of(END)
+    month = (int(data.start[:4]), int(data.start[5:7]))
+    check(CLAIMS == T3.CLAIM_SYMBOLS and data.start == T3.DATA_START[symbol],
+          (symbol, "the shim's claim markets and data start"))
+    check(data.end_s == z and data.m1_last + 60 <= z and data.iz == data.n_m1,
+          (symbol, "nothing at or after 2026-11-13 00:00 UTC is loaded"))
+    first = T3.utc(data.m1_first)
+    check((first.year, first.month) == month, (symbol, "the first M1 bar lies in the first store month"))
+    check((data.klines is not None) == (symbol == BTC) and (symbol != BTC or data.klines_ok),
+          (symbol, "BTC's klines set by load3 with PREREG 2.3's last_day, and no one else's"))
     for tf, b in data.bars.items():
-        assert bool(b.complete.all()) and int(b.tc[-1]) <= z and np.isfinite(b.c).all(), tf
-        assert TM.s_of(data.start) <= int(b.t[0]) < TM.s_of(data.start) + 3 * 86400, tf
-        assert int(b.tc[b.dv][0]) > TM.s_of(DV[0]) and int(b.tc[b.dv][-1]) <= z, tf
+        what = (symbol, tf)
+        check(bool(b.complete.all()) and int(b.tc[-1]) <= z and bool(np.isfinite(np.c_[b.o, b.h, b.l, b.c]).all()),
+              (*what, "complete, finite bars to the cut"))
+        t0 = T3.utc(int(b.t[0]))
+        check((t0.year, t0.month) == month, (*what, "the bars start in the first store month"))
+        check(set(b.vols) == set(SOURCES[symbol]), (*what, "the volume sources"))
         for source, v in b.vols.items():
-            assert len(v) == len(b.c) and np.isfinite(v).all() and (v >= 0).all(), (tf, source)
-        if symbol.startswith("BTC"):
-            assert not np.array_equal(b.vols["binance"], b.vols["tick"]), tf
+            check(v.shape == b.c.shape and bool(np.isfinite(v).all()) and bool((v >= 0).all()),
+                  (*what, source, "a finite volume of at least 0 on every bar"))
+        if symbol == BTC:
+            check(not np.array_equal(b.vols["binance"], b.vols["tick"]), (*what, "BTC's two volumes differ"))
+        inside = (b.tc > T3.s_of(DV[0])) & (b.tc < z)
+        edge = np.flatnonzero(inside & ~b.dv)
+        check(b.dv.any() and not (b.dv & ~inside).any() and (edge.size == 0 or edge[0] > np.flatnonzero(b.dv)[-1]),
+              (*what, "dv: the bars inside the span, but for the last ones whose fill would follow the cut"))
+        check(edge.size == DV_EDGE.get(what, 0), (*what, "dv's edge bars", int(edge.size)))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
 def test_real_bars_every_key_bit_for_bit(symbol, real):
     data = real.get(symbol)
     for tf, source, b in series(symbol, data):
         ra, rb = real.run(symbol, tf, source, "A"), real.run(symbol, tf, source, "B")
-        assert_identical(ra, rb, symbol, tf, source)
-        assert (np.r_[False, ra["dir"][1:] != ra["dir"][:-1]] & b.dv).sum() >= 20, (symbol, tf, source)
+        check_identical(ra, rb, symbol, tf, source)
+        check((np.r_[False, ra["dir"][1:] != ra["dir"][:-1]] & b.dv).sum() >= 20, (symbol, tf, source, "dv flips"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
 def test_real_bars_every_reading_and_centre_bit_for_bit(symbol, real):
     """Each shared reading alone (VS-H's hl2 centre included) and the other ``maSrc`` options (l.39; the spec's
-    sensitivity centres, EMA with both seeds)."""
+    sensitivity centres, EMA with both seeds), on every series. The claim markets' rows read the script's readings
+    only (PREREG 6.11); every alternative is compared there too."""
     data = real.get(symbol)
     for tf, source, b in series(symbol, data):
         for kw in REAL_CASES:
-            assert_identical(real.run(symbol, tf, source, "A", **kw), real.run(symbol, tf, source, "B", **kw),
-                             symbol, tf, source, kw)
+            check_identical(real.run(symbol, tf, source, "A", **kw), real.run(symbol, tf, source, "B", **kw),
+                            symbol, tf, source, kw)
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
 def test_real_bars_event_tables_are_identical(symbol, real):
     """The flips (bar, new dir, the line's bits, open time), and port B's own event tables (``flips``, ``triangles``,
     ``circles``) against the same tables built from port A's arrays."""
     data = real.get(symbol)
     for tf, source, b in series(symbol, data):
+        what = (symbol, tf, source)
         ra, rb = real.run(symbol, tf, source, "A"), real.run(symbol, tf, source, "B")
-        assert flip_rows(ra, b.t) == flip_rows(rb, b.t), (symbol, tf, source)
+        check(flip_rows(ra, b.t) == flip_rows(rb, b.t), (*what, "the flip tables"))
         d = ra["dir"]
         fl = [(int(t), int(d[t]), float(ra["st"][t])) for t in np.flatnonzero(d[1:] != d[:-1]) + 1]
-        assert fl == B.flips(rb), (symbol, tf, source)
+        check(fl == B.flips(rb), (*what, "port B's flips"))
         tri = [(int(t), 1 if ra["tri_up"][t] else -1, float(ra["st"][t]))
                for t in np.flatnonzero(ra["tri_up"] | ra["tri_dn"])]
-        assert tri == B.triangles(rb), (symbol, tf, source)
+        check(tri == B.triangles(rb), (*what, "port B's triangles"))
         cir = [(int(t), 1 if ra["start_up"][t] else -1) for t in np.flatnonzero(ra["start_up"] | ra["start_dn"])]
-        assert cir == B.circles(rb), (symbol, tf, source)
+        check(cir == B.circles(rb), (*what, "port B's circles"))
         # every triangle is a flip of its side whose own vote agrees (l.180-181), drawn at the line (l.185-186)
         up = {(t, s) for t, s, _ in fl}
-        assert all((t, -s) in up for t, s, _ in tri), (symbol, tf, source)
-        assert np.all(ra["state"][ra["tri_up"]] == 1) and np.all(ra["state"][ra["tri_dn"]] == -1)
+        check(all((t, -s) in up for t, s, _ in tri), (*what, "every triangle is a flip of its side"))
+        check(np.all(ra["state"][ra["tri_up"]] == 1) and np.all(ra["state"][ra["tri_dn"]] == -1),
+              (*what, "every triangle has its own bar's full vote"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
 def test_real_bars_recorded_dv_counts(symbol, real):
-    """The dv counts recorded at the reconciliation, for both ports: a guard against either port changing (counts, no
-    profit or loss)."""
+    """The dv counts recorded (``RECORDED``), for both ports: a guard against either port, or the bars, changing
+    (counts only, no profit or loss)."""
     data = real.get(symbol)
     for tf, source, b in series(symbol, data):
         want = RECORDED[(symbol, tf, source)]
         for port in ("A", "B"):
             got = dv_counts(real.run(symbol, tf, source, port), b)
-            assert got == want, (symbol, tf, source, port, got)
-        assert sum(want[12]) == want[4] and sum(want[13]) == want[5]
-        assert want[8] + want[9] + want[10] == want[1]
+            check(got == want, (symbol, tf, source, port, "the dv counts", got))
+        check(want[7] + want[8] + want[9] == want[0] and want[11] >= want[3] and want[12] >= want[4]
+              and [sum(x) for x in want[13:]] == [want[3], want[4], want[1], want[2], want[5], want[6]],
+              (symbol, tf, source, "the recorded counts add up"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
-def test_real_bars_zero_volume_windows(symbol, real):
-    """PREREG 6.7 / 3.5 Part 3: the runs of ten or more bars without volume are Binance's three outages on BTC 1H, all
-    before dv; the centre is na exactly on the bars whose window lies inside one (both ports), the line never is."""
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
+def test_real_bars_recorded_vs_h_dv_counts(symbol, real):
+    """VS-H's dv counts (``VS_H``), both ports, with the first volume source (VS-H reads none; the third-opinion test
+    shows it for each source)."""
     data = real.get(symbol)
-    TM = data.TM
+    for tf in SERIES[symbol]:
+        b = data.bars[tf]
+        source = SOURCES[symbol][0]
+        for port in ("A", "B"):
+            got = vs_h_counts(real.run(symbol, tf, source, port, centre="hl2"), b)
+            check(got == VS_H[(symbol, tf)], (symbol, tf, port, "VS-H's dv counts", got))
+
+
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
+def test_real_bars_zero_volume_windows(symbol, real):
+    """PREREG 6.7 / 3.5 Part 3: the bars whose ten-bar window holds no volume (``zero_volume_bars``) are the same in
+    both ports, and exactly the bars that end a ten-bar stretch of a run of ten or more bars without volume; none is
+    a dv bar or follows the first one; the centre is na exactly on them (from bar 9, both ports), the line never is
+    (from bar 9), nor the vote (from bar 11). Which series have such runs, and when, is DATA.md's to print (the next
+    test compares them with its list); nothing here names them."""
+    data = real.get(symbol)
     for tf, source, b in series(symbol, data):
+        what = (symbol, tf, source)
         v = b.vols[source]
         zb = A.zero_volume_bars(v)
-        assert zb.tolist() == B.zero_volume_bars(v), (tf, source)
-        runs = []
-        i = 0
-        while i < len(v):
-            if v[i] == 0.0:
-                s = i
-                while i < len(v) and v[i] == 0.0:
-                    i += 1
-                if i - s >= 10:
-                    runs.append((str(TM.utc(int(b.t[s])))[:16], str(TM.utc(int(b.t[i - 1])))[:16]))
-            else:
-                i += 1
-        assert runs == ZERO_RUNS.get((symbol, tf, source), []), (tf, source, runs)
-        assert not b.dv[zb].any(), (tf, source)                        # none inside dv
+        check(zb.tolist() == B.zero_volume_bars(v), (*what, "the two ports' zero-volume windows"))
+        check(zb.tolist() == [t for s, e in zero_runs(v) for t in range(s + 9, e + 1)],
+              (*what, "the windows are those of the runs of ten or more bars without volume"))
+        check(not b.dv[zb].any() and (zb.size == 0 or int(zb.max()) < first_dv(b)),
+              (*what, "no zero-volume window on dv or after its first bar"))
         for port in ("A", "B"):
             r = real.run(symbol, tf, source, port)
-            assert (np.flatnonzero(np.isnan(r["vw"][9:])) + 9).tolist() == zb.tolist(), (tf, source, port)
-            assert not np.isnan(r["st"][9:]).any() and np.isfinite(r["knn"][11:]).all(), (tf, source, port)
+            check((np.flatnonzero(np.isnan(r["vw"][9:])) + 9).tolist() == zb.tolist()
+                  and not np.isnan(r["st"][9:]).any() and bool(np.isfinite(r["knn"][11:]).all()),
+                  (*what, port, "the centre na exactly on those windows; the line and the vote never"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
-def test_real_bars_a_cut_at_the_window_start_changes_nothing_before_it(symbol, real):
-    """No look-ahead: both ports on the bars up to the last one closing by 2021-01-01 give the full run's values."""
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
+def test_real_bars_zero_volume_runs_are_data_md_s(symbol, real):
+    """The runs of ten or more bars without volume of every series here are exactly those that DATA.md part 1 lists
+    (``data_zero_volume.csv``: per symbol, timeframe and volume source, the first bar's open and the last bar's close
+    and the bars; PREREG 2.4, 3.5 Part 3, 6.7), where their dates are printed. Pass or fail only; skipped when that
+    file is not written yet."""
+    if not DATA_ZERO.exists():
+        pytest.skip("DATA.md part 1's data_zero_volume.csv is not written yet")
+    with DATA_ZERO.open(newline="", encoding="utf-8") as f:
+        listed = list(csv.DictReader(f))
     data = real.get(symbol)
-    TM = data.TM
     for tf, source, b in series(symbol, data):
-        k = int(np.searchsorted(b.tc, TM.s_of(DV[0]), side="right"))
+        want = sorted((int(x["start_s"]), int(x["end_s"]), int(x["bars"])) for x in listed
+                      if x["symbol"] == symbol and x["tf"] == tf and x["source"] == DATA_SOURCE[source])
+        got = sorted((int(b.t[s]), int(b.tc[e]), e - s + 1) for s, e in zero_runs(b.vols[source]))
+        check(got == want, (symbol, tf, source, "the zero-volume runs are DATA.md's"))
+
+
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
+def test_real_bars_removing_later_bars_changes_no_earlier_value(symbol, real):
+    """5.6's truncation check (no look-ahead), both ports, the script's readings: each series cut after its last bar
+    that closes at or before each of ``CUTS`` (dv's start, and PREREG 7.5's look-ahead cuts 2024-01-01 and
+    2026-11-01) gives, on every bar it keeps, the bits of the full series."""
+    data = real.get(symbol)
+    for tf, source, b in series(symbol, data):
         v = b.vols[source]
-        ra, rb = A.vst(b.o[:k], b.h[:k], b.l[:k], b.c[:k], v[:k]), B.vst(b.o[:k], b.h[:k], b.l[:k], b.c[:k], v[:k])
-        assert_identical(ra, rb, tf, source)
-        full = real.run(symbol, tf, source, "A")
-        assert_identical(ra, {key: x[:k] for key, x in full.items()}, tf, source)
+        for cut in CUTS:
+            k = int(np.searchsorted(b.tc, T3.s_of(cut), side="right"))
+            check(0 < k < len(b.c), (symbol, tf, source, cut, "the cut lies inside the series"))
+            part = (b.o[:k], b.h[:k], b.l[:k], b.c[:k], v[:k])
+            for port, fn in (("A", A.vst), ("B", B.vst)):
+                check_identical(safe(("port", port, symbol, tf, source, cut), fn, *part),
+                                head(real.run(symbol, tf, source, port), k), symbol, tf, source, cut, port)
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
 def test_real_bars_what_the_readings_change_here(symbol, real):
-    """``porting/vst.md`` section 4. On these bars no close lies between its bar's final band and the previous bar's
-    on the branch the direction tests, so ``flip_band="previous"`` changes nothing at all; four readings change only
-    the warm-up (``WARM_UP_ONLY``); the EMA centre's SMA seed changes nothing from bar 273; the plain WMA weights move
-    last bits but no direction, label, state or signal; the oldest-first tie order moves states, circles and a few
-    triangles on dv (``TIES_OLDEST``). The exact tests are never near a tie: no close equals the band it is tested
-    against, price never equals sT on dv, and no mixed vote is within 1e-12 of 0 or 1."""
+    """``porting/vst.md`` section 4, on every series, pass or fail. ``flip_band="previous"`` changes nothing at all;
+    the readings of ``WARM_UP_ONLY`` and the EMA centre's SMA seed change something, but nothing on any bar from the
+    first dv bar on; the plain WMA weights move last bits but no direction, label, state or signal; the oldest-first
+    tie order leaves the line alone and moves states, circles and a few triangles on dv (``TIES_OLDEST``). On dv no
+    close lies between its bar's final band and the previous bar's on the branch the direction tests (why
+    ``flip_band="previous"`` cannot act there). The exact tests are never near a tie: no close equals a band, price
+    never equals sT on dv, and no mixed vote of dv lies within 1e-12 of 0 or 1."""
     data = real.get(symbol)
     for tf, source, b in series(symbol, data):
         r = real.run(symbol, tf, source, "A")
         what = (symbol, tf, source)
-        assert not differences(real.run(symbol, tf, source, "A", flip_band="previous"), r), what
-        for kw, first in WARM_UP_ONLY:
+        k0, dv, c = first_dv(b), b.dv, b.c
+        check(not differences(real.run(symbol, tf, source, "A", flip_band="previous"), r),
+              (*what, "flip_band='previous' changes nothing"))
+        for kw in WARM_UP_ONLY:
             q = real.run(symbol, tf, source, "A", **kw)
-            assert differences(q, r), (what, kw)
-            assert not differences({k: x[first:] for k, x in q.items()}, {k: x[first:] for k, x in r.items()}), \
-                (what, kw)
+            check(differences(q, r) and not differences(tail(q, k0), tail(r, k0)),
+                  (*what, kw, "a change, and none from the first dv bar on"))
         e1, e2 = (real.run(symbol, tf, source, "A", ma_src="EMA", ema_seed=s) for s in ("first", "sma"))
-        assert differences(e2, e1) and not differences({k: x[273:] for k, x in e2.items()},
-                                                       {k: x[273:] for k, x in e1.items()}), what
+        check(differences(e2, e1) and not differences(tail(e2, k0), tail(e1, k0)),
+              (*what, "the EMA centre's SMA seed: a change, and none from the first dv bar on"))
         plain = real.run(symbol, tf, source, "A", wma_weights="plain")
-        assert {"price", "vw"} <= set(differences(plain, r)), what
-        for k in ("dir", "lab", "state") + EVENT_KEYS:
-            assert np.array_equal(plain[k], r[k]), (what, k)
+        check({"price", "vw"} <= set(differences(plain, r))
+              and all(np.array_equal(plain[k], r[k]) for k in ("dir", "lab", "state") + EVENT_KEYS),
+              (*what, "the plain WMA weights: last bits, and no direction, label, state or signal"))
         old = real.run(symbol, tf, source, "A", ties="oldest")
-        dv = b.dv
-        got = (int(((old["state"] != r["state"]) & dv).sum()),
-               int(((old["tri_up"] != r["tri_up"]) & dv).sum() + ((old["tri_dn"] != r["tri_dn"]) & dv).sum()),
-               int(((old["start_up"] != r["start_up"]) & dv).sum() + ((old["start_dn"] != r["start_dn"]) & dv).sum()))
-        assert got == TIES_OLDEST[what], (what, got)
-        assert np.array_equal(old["dir"], r["dir"]) and same_floats(old["st"], r["st"]), what   # the line is not read
-        # the branch l.78 takes on each dv bar, and the band its test reads (this bar's) against the previous bar's
-        c = b.c
-        p_lo, p_hi = np.r_[0.0, r["lo"][:-1]], np.r_[0.0, r["hi"][:-1]]
-        up_branch = np.r_[False, r["st"][:-1] == r["hi"][:-1]]
-        between = np.where(up_branch, (c > r["hi"]) != (c > p_hi), (c < r["lo"]) != (c < p_lo))
-        assert not between[dv].any(), what                            # why flip_band="previous" changes nothing
-        # how close the data come to the exact tests: never on a tie
-        assert not np.any((c == r["lo"]) | (c == r["hi"])), what
+        got = ties_oldest_counts(old, r, dv)
+        check(got == TIES_OLDEST[what], (*what, "ties='oldest': the dv counts", got))
+        check(np.array_equal(old["dir"], r["dir"]) and same_floats(old["st"], r["st"]),
+              (*what, "ties='oldest' leaves the line alone"))
+        check(not between_bands(r, c)[dv].any(), (*what, "no close of dv between its bar's band and the previous one"))
+        check(not np.any((c == r["lo"]) | (c == r["hi"])), (*what, "no close equals a band"))
         with np.errstate(invalid="ignore"):
-            assert not np.any((r["price"] == r["st_wma"])[dv]), what
+            on_st = bool(np.any((r["price"] == r["st_wma"])[dv]))
             kn = r["knn"][dv]
             mixed = kn[(kn > 0) & (kn < 1)]
-            assert mixed.size and mixed.min() > 1e-12 and (1 - mixed).min() > 1e-12, what
+        check(not on_st, (*what, "price never equals sT on dv"))
+        check(mixed.size and mixed.min() > 1e-12 and (1 - mixed).min() > 1e-12,
+              (*what, "no mixed vote of dv within 1e-12 of 0 or 1"))
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", MARKETS, scope="module")
 def test_real_bars_third_opinion_vs_h_is_study_4s_supertrend(symbol, real):
     """A third opinion for the VS-H control (``centre="hl2"``, PREREG 6.7) on these bars: study 4's Supertrend port
     (``tradeiq3_ind_st``, Kivanc's script, reconciled on its own) run with its ``ta.supertrend``-like readings (the
@@ -1104,21 +1290,29 @@ def test_real_bars_third_opinion_vs_h_is_study_4s_supertrend(symbol, real):
     because no close of these bars lies where the two rules part. On these bars it gives VS-H's direction, in the
     opposite sign, on every bar, and its bands and line bit for bit from bar 10 (before it the two scripts' na
     conventions differ). As written (the previous band in the flip test, an up start) it has the same bands from bar
-    10 and a different direction only before bar 40. VS-H reads no volume, so this holds for both BTC volumes."""
+    10, and a different direction only before its own first flip. VS-H reads no volume: the same output with each
+    volume source, ``wcv`` and ``wv`` aside."""
     from backtesting.research import tradeiq3_ind_st as ST
     combo = dict(nz_fallback="zero", ratchet_strict=False, flip_band="current", trend0=-1)
     data = real.get(symbol)
-    for tf in TFS:
+    for tf in SERIES[symbol]:
         b = data.bars[tf]
-        h = A.vst(b.o, b.h, b.l, b.c, None, centre="hl2")
-        assert not differences({k: x for k, x in h.items()},
-                               {k: (h[k] if k in ("wcv", "wv") else x)
-                                for k, x in real.run(symbol, tf, SOURCES[symbol][0], "A", centre="hl2").items()})
-        s = ST.st(b.o, b.h, b.l, b.c, **combo)
-        assert np.array_equal(h["dir"].astype(np.int64), -s["trend"].astype(np.int64)), (symbol, tf)
-        for mine, theirs in (("lo", "up"), ("hi", "dn"), ("st", "line")):
-            assert same_floats(h[mine][10:], s[theirs][10:]), (symbol, tf, mine)
-        w = ST.st(b.o, b.h, b.l, b.c)
+        what = (symbol, tf)
+        bars = (b.o, b.h, b.l, b.c)
+        h = safe(("port A, no volume",) + what, A.vst, *bars, None, centre="hl2")
+        for source in SOURCES[symbol]:
+            q = real.run(symbol, tf, source, "A", centre="hl2")
+            check(not differences(h, {k: (h[k] if k in ("wcv", "wv") else x) for k, x in q.items()}),
+                  (*what, source, "VS-H reads no volume"))
+        s = safe(("tradeiq3_ind_st, ta.supertrend-like",) + what, ST.st, *bars, **combo)
+        check(np.array_equal(h["dir"].astype(np.int64), -s["trend"].astype(np.int64)),
+              (*what, "VS-H's direction is the ta.supertrend-like ST's on every bar"))
+        check(all(same_floats(h[m][10:], s[t][10:]) for m, t in (("lo", "up"), ("hi", "dn"), ("st", "line"))),
+              (*what, "VS-H's bands and line are the ta.supertrend-like ST's from bar 10"))
+        w = safe(("tradeiq3_ind_st, as written",) + what, ST.st, *bars)
         apart = np.flatnonzero(h["dir"].astype(np.int64) != -w["trend"].astype(np.int64))
-        assert apart.size and apart[-1] < 40, (symbol, tf)                # only the start differs
-        assert same_floats(h["lo"][10:], w["up"][10:]) and same_floats(h["hi"][10:], w["dn"][10:]), (symbol, tf)
+        flips = np.flatnonzero(w["trend"][1:] != w["trend"][:-1]) + 1
+        check(apart.size and flips.size and int(apart.max()) < int(flips[0]),
+              (*what, "ST as written has another direction only before its own first flip"))
+        check(same_floats(h["lo"][10:], w["up"][10:]) and same_floats(h["hi"][10:], w["dn"][10:]),
+              (*what, "ST as written has VS-H's bands from bar 10"))

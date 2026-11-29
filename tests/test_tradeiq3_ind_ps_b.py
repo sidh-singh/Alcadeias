@@ -16,10 +16,12 @@ key ``ps``; the spec is ``backtest_results/tradeiq_supertrend/survey/spec_sniper
    the re-entries, the trap-1 stream); and the alternative readings' keywords.
 4. Truncation invariance: the outputs up to bar T are unchanged when the bars after T are removed.
 5. Real bars (skipped when the tick store is absent; run through the study's heavy-run wrapper): XAUUSDm and BTCUSDm,
-   1H / 4H / 1D, ``tradeiq2_market.load(symbol, end="2026-11-13")`` and ``Context(mk).bars(tf)`` (nothing after
-   2026-11-13 is loaded), with the volume of ``Context.volume`` (gold tick volume, BTC Binance volume; BTC's tick
-   volume as the second reading): it runs, the contract and the invariants hold, a cut at one T changes nothing
-   before it. Indicator values and event counts only: no profit or loss is computed.
+   1H / 4H / 1D, from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol)`` and ``Context3(mk).bars(tf)``, from each
+   data start (nothing at or after 2026-11-13 00:00 UTC is loaded), with the volume of ``Context3.volume`` (gold tick
+   volume, BTC Binance volume from the klines load3 set; BTC's tick volume as the second reading): it runs, the
+   contract and the invariants hold, a cut at one T changes nothing before it. Indicator values and event counts
+   only: no profit or loss is computed. The test reads bars before 2021-01-01, so it reports pass or fail only, with
+   the name of the step that failed (PREREG 3.4, 11 item 9; ``real_step``).
 
 Port A (``backtesting/research/tradeiq3_ind_ps.py``) is not imported; its code was not read, only its module
 docstring's contract (the key names, their dtypes, the keyword names), which port B follows; the two are compared
@@ -29,6 +31,7 @@ Line numbers L... are those of the plain-text copy of the owner's script (third-
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import math
 import sys
@@ -1101,32 +1104,52 @@ TFS = {"1H": 3600, "4H": 14400, "1D": 86400}
 REAL_END = "2026-11-13"
 
 
+@contextlib.contextmanager
+def real_step(symbol, tf, step):
+    """A step of the real-bar test, which reads bars before 2021-01-01: it reports pass or fail only, with the step's
+    name and the error's type (PREREG 3.4, 11 item 9). Neither an assertion's message nor pytest's introspection of
+    it is printed, since either could name a bar or a value of the whole span."""
+    try:
+        yield
+    except Exception as e:                       # noqa: BLE001 - pass or fail only (PREREG 3.4, 11 item 9)
+        pytest.fail(f"{symbol} {tf}: {step} failed ({type(e).__name__})", pytrace=False)
+
+
 @pytest.fixture(scope="module")
 def real():
-    """The study's 1H / 4H / 1D bars of one symbol to 2026-11-13 00:00 UTC (exclusive), with the PREREG volume of
-    ``Context.volume`` and the tick volume; only the arrays the script reads are kept (one symbol in memory)."""
+    """The study's 1H / 4H / 1D bars of one symbol from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol)``, from
+    its data start to 2026-11-13 00:00 UTC (exclusive), and ``Context3``, with the PREREG volume of
+    ``Context3.volume`` (gold tick volume, BTC Binance volume from the klines load3 set) and the tick volume; only
+    the arrays the script reads are kept (one symbol in memory)."""
     from backtesting.data import store
-    from backtesting.research import tradeiq2_market as M2
+    from backtesting.research import tradeiq3_market as T3
     cache = {}
 
     def get(symbol):
         if symbol not in cache:
             cache.clear()
-            months = store.available_months(symbol)
-            if (2026, 11) not in months or (int(M2.DATA_START[symbol][:4]), 1) not in months:
-                pytest.skip(f"the tick store of {symbol} is not on this machine")
-            mk = M2.load(symbol, end=REAL_END)
-            assert int(mk.t[-1]) < M2.s_of(REAL_END)
-            ctx = M2.Context(mk)
+            start = T3.DATA_START[symbol]
+            with pytest.MonkeyPatch.context() as mp:
+                mp.delenv("ALCADEIAS_STORE_DIR", raising=False)  # the repository's own store, as the shim's tests do
+                months = store.available_months(symbol)
+                if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
+                    pytest.skip(f"the tick store of {symbol} is not on this machine")
+                try:
+                    mk = T3.load3(symbol)
+                except FileNotFoundError:
+                    pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
             out = {}
-            for tf in TFS:
-                b = ctx.bars(tf)
-                keep = np.asarray(b.complete, bool)
-                vol = np.asarray(ctx.volume(tf), np.float64)
-                out[tf] = NS(t=b.t[keep].copy(), tc=b.tc[keep].copy(), o=b.o[keep].copy(), h=b.h[keep].copy(),
-                             l=b.l[keep].copy(), c=b.c[keep].copy(), v=vol[keep].copy(),
-                             tick_v=np.asarray(b.vol, np.float64)[keep].copy(), tick=float(mk.tick))
-            del ctx, mk
+            with real_step(symbol, "1H / 4H / 1D", "building the bars"):
+                ctx = T3.Context3(mk)
+                for tf in TFS:
+                    b = ctx.bars(tf)
+                    keep = np.asarray(b.complete, bool)
+                    out[tf] = NS(t=b.t[keep].copy(), tc=b.tc[keep].copy(), o=b.o[keep].copy(), h=b.h[keep].copy(),
+                                 l=b.l[keep].copy(), c=b.c[keep].copy(),
+                                 v=np.asarray(ctx.volume(tf), np.float64)[keep].copy(),
+                                 tick_v=np.asarray(ctx.volume(tf, source="tick"), np.float64)[keep].copy(),
+                                 tick=float(mk.tick), m1_end=int(mk.t[-1]) + 60, klines=mk.klines is not None)
+                del ctx, mk
             cache[symbol] = out
         return cache[symbol]
     return get
@@ -1139,26 +1162,33 @@ def test_real_bars_smoke(symbol, real):
     T = O.parse_time("2023-06-15 12:00")
     for tf, sec in TFS.items():
         b = bars[tf]
-        assert int(b.tc[-1]) <= cut, tf                                 # nothing after 2026-11-13
-        scale = round(1 / b.tick)
-        for x in (b.o, b.h, b.l, b.c):                                 # the store's prices are k / 10^digits
-            assert np.array_equal(np.round(x * scale) / scale, x), tf
-        r = O.ps(b.o, b.h, b.l, b.c, b.v, t=b.t, tc=b.tc, tf_seconds=sec, mintick=b.tick)
-        assert tuple(r) == O.KEYS and all(r[k].dtype == O.DTYPES[k] and r[k].size == b.c.size for k in O.KEYS)
-        check_engine_invariants(r, b.o, b.h, b.l, b.c, b.t, start=O.START_DEFAULT)
-        after = b.t >= O.START_DEFAULT
-        assert (r["signal"][after] == 1).sum() >= 5 and (r["signal"][after] == -1).sum() >= 5, tf
-        assert np.all(r["warmed"][after]), tf                          # the data start leaves the warm-up done
-        assert np.all(r["score_max"][after] == (6.0 if tf == "1D" else 7.0)), tf
-        assert np.all(r["pending_dir"] == 0) and np.all(r["htf_bias"] == 0), tf
-        for k in ("ema_fast", "atr", "rsi", "hist", "adx", "atr_mean", "vol_mean"):
-            assert np.all(np.isfinite(r[k][after])), (tf, k)
-        i = int(np.searchsorted(b.tc, T, side="right")) - 1            # a cut at one T
-        part = O.ps(b.o[:i + 1], b.h[:i + 1], b.l[:i + 1], b.c[:i + 1], b.v[:i + 1], t=b.t[:i + 1],
-                    tc=b.tc[:i + 1], tf_seconds=sec, mintick=b.tick)
-        for k in O.KEYS:
-            assert same(part[k], r[k][:i + 1]), (tf, k)
+        with real_step(symbol, tf, "the cut, the tick grid and the volume source"):
+            assert int(b.tc[-1]) <= cut and b.m1_end <= cut                 # nothing after 2026-11-13
+            scale = round(1 / b.tick)
+            for x in (b.o, b.h, b.l, b.c):                             # the store's prices are k / 10^digits
+                assert np.array_equal(np.round(x * scale) / scale, x)
+            assert b.klines == symbol.startswith("BTC")                 # BTC's Binance volume: load3's klines
+        with real_step(symbol, tf, "the contract"):
+            r = O.ps(b.o, b.h, b.l, b.c, b.v, t=b.t, tc=b.tc, tf_seconds=sec, mintick=b.tick)
+            assert tuple(r) == O.KEYS and all(r[k].dtype == O.DTYPES[k] and r[k].size == b.c.size for k in O.KEYS)
+        with real_step(symbol, tf, "the engine's invariants"):
+            check_engine_invariants(r, b.o, b.h, b.l, b.c, b.t, start=O.START_DEFAULT)
+        with real_step(symbol, tf, "the labels, the warm-up and the series after the start date"):
+            after = b.t >= O.START_DEFAULT
+            assert (r["signal"][after] == 1).sum() >= 5 and (r["signal"][after] == -1).sum() >= 5
+            assert np.all(r["warmed"][after])                          # the data start leaves the warm-up done
+            assert np.all(r["score_max"][after] == (6.0 if tf == "1D" else 7.0))
+            assert np.all(r["pending_dir"] == 0) and np.all(r["htf_bias"] == 0)
+            for k in ("ema_fast", "atr", "rsi", "hist", "adx", "atr_mean", "vol_mean"):
+                assert np.all(np.isfinite(r[k][after])), k
+        with real_step(symbol, tf, "a cut at one T"):
+            i = int(np.searchsorted(b.tc, T, side="right")) - 1
+            part = O.ps(b.o[:i + 1], b.h[:i + 1], b.l[:i + 1], b.c[:i + 1], b.v[:i + 1], t=b.t[:i + 1],
+                        tc=b.tc[:i + 1], tf_seconds=sec, mintick=b.tick)
+            for k in O.KEYS:
+                assert same(part[k], r[k][:i + 1]), k
         if symbol.startswith("BTC"):                                   # the second volume reading runs as well
-            q = O.ps(b.o, b.h, b.l, b.c, b.tick_v, t=b.t, tc=b.tc, tf_seconds=sec, mintick=b.tick)
-            check_engine_invariants(q, b.o, b.h, b.l, b.c, b.t, start=O.START_DEFAULT)
-            assert same(q["ema_fast"], r["ema_fast"]) and same(q["adx"], r["adx"])
+            with real_step(symbol, tf, "the tick volume reading"):
+                q = O.ps(b.o, b.h, b.l, b.c, b.tick_v, t=b.t, tc=b.tc, tf_seconds=sec, mintick=b.tick)
+                check_engine_invariants(q, b.o, b.h, b.l, b.c, b.t, start=O.START_DEFAULT)
+                assert same(q["ema_fast"], r["ema_fast"]) and same(q["adx"], r["adx"])

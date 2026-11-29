@@ -19,6 +19,14 @@ Port A of the Supertrend (``backtesting/research/tradeiq3_ind_st.py``): its own 
    warm-up, at flips, at the end; every series of 0-30 bars).
 5. Third opinions: study 1's verified helpers (``tradeiq_ind.atr`` / ``sma``) and ``external._supertrend`` (the
    classic Supertrend FINAL10, the ladder and the silver studies used), on flip bars, with its documented differences.
+6. ST-PINE, ``pine_supertrend`` (TradingView's ``ta.supertrend`` as its reference manual defines it; the module
+   docstring's last section): hand paths worked out in the docstrings (the warm-up, a buy and a sell, a close between
+   the current and the previous band, ties on both bands, coinciding bands, the start, signed zeros, the sign), each
+   also run under a misreading through ``PineReference``, a plain-Python bar-by-bar transcription of the reference
+   with its own ATR; the event structure; the port against the transcription and against the VST port's own
+   ``ta.supertrend`` on hl2 (``tradeiq3_ind_vst``, ``centre="hl2"``, written independently from another script), bit
+   for bit; the script's port under its ``ta.supertrend``-like readings, with the documented differences; short
+   series, truncation, copies and input validation.
 
 Line numbers l. are those of the plain-text copy of the owner's script. No market data is loaded.
 """
@@ -33,6 +41,7 @@ import pytest
 
 from backtesting.research import external as X
 from backtesting.research import tradeiq3_ind_st as ST
+from backtesting.research import tradeiq3_ind_vst as VST
 from backtesting.research import tradeiq_ind as I
 
 NAN = math.nan
@@ -962,3 +971,625 @@ def test_external_wilder_atr_differs_in_the_last_bits_and_moves_no_flip():
         assert not same(out["atr"], wa)
         ext = X._supertrend(h, lo, c, wa, 3.0)
         assert np.array_equal(ext[9:], out["trend"][9:].astype(np.int64))
+
+
+# ───────────────────────────── 6. ST-PINE: pine_supertrend (TradingView's ta.supertrend) ─────────────────────────────
+
+def bits_same(a, b) -> bool:
+    """Bit for bit: the same shape, NaN on the same bars, and elsewhere equal values with the same sign (so +0.0 and
+    -0.0 differ)."""
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    if a.shape != b.shape:
+        return False
+    na, nb = np.isnan(a), np.isnan(b)
+    ok = ~na
+    return bool(np.array_equal(na, nb) and np.all(a[ok] == b[ok]) and np.array_equal(np.signbit(a[ok]),
+                                                                                     np.signbit(b[ok])))
+
+
+def pine_equal(x, y, upto=None) -> bool:
+    """Every key of ``PINE_KEYS`` equal (the line bit for bit, the trend and the events exactly), on bars [0, upto)."""
+    for k in ST.PINE_KEYS:
+        a, b = np.asarray(x[k]), np.asarray(y[k])
+        if upto is not None:
+            a, b = a[:upto], b[:upto]
+        if k == "line":
+            if not bits_same(a, b):
+                return False
+        elif not (a.dtype == b.dtype and np.array_equal(a, b)):
+            return False
+    return True
+
+
+def pine_events(out):
+    """(bar, "buy" / "sell") of every event of ``pine_supertrend``'s output."""
+    return [(int(t), "buy" if out["buy"][t] else "sell") for t in np.flatnonzero(out["buy"] | out["sell"])]
+
+
+class PineReference:
+    """
+    TradingView's ``ta.supertrend(factor, atrPeriod)`` as its Pine reference manual defines it (the reference function
+    of the entry), transcribed bar by bar in plain Python floats with its own true range and ``ta.atr`` (``pine_sma``
+    seeding ``pine_rma``). ``run`` returns ``pine_supertrend``'s keys plus the final bands (``lo``, ``up``), the
+    built-in's own ``direction`` (-1 up) and the ``atr``. The switches default to the reference; each other value is a
+    misreading, used to show that a hand test is sharp:
+
+    * ``fallback``: ``"zero"``: a previous band that is na counts as 0.0; ``"raw"``: this bar's raw band (the
+      script's fallback, trap 4c);
+    * ``tie``: ``"keep"``: a band is replaced only after a previous close strictly beyond it; ``"reset"``: also after
+      a close on it (the script's rule, trap 4b);
+    * ``flip_band``: ``"current"``: the close against this bar's bands; ``"previous"``: against the previous bar's
+      (the script's way, trap 4a);
+    * ``flip_strict``: ``True``; ``False``: ``>=`` / ``<=``;
+    * ``start_atr``: ``"previous"``: down while the previous bar's ATR is na; ``"current"``: while this bar's is;
+    * ``start_dir``: ``1`` (down, the built-in's sign); ``-1`` (up);
+    * ``branch``: ``"line"``: the previous line equals the previous upper band; ``"direction"``: the previous
+      direction is down;
+    * ``operand``: ``"literal"``: the selected operand; ``"orderfree"``: on a tie of the raw and the previous band,
+      the greater / smaller, of two zeros +0.0 / -0.0 (the script's ``max`` / ``min``);
+    * ``atr_kind``: ``"rma"``; ``"sma"``: an SMA of the true range;
+    * ``sign``: ``"plan"``: ``trend`` = -direction; ``"builtin"``: ``trend`` = direction (the sign misread).
+    """
+
+    OPTS = dict(fallback="zero", tie="keep", flip_band="current", flip_strict=True, start_atr="previous", start_dir=1,
+                branch="line", operand="literal", atr_kind="rma", sign="plan")
+    KEYS = ("trend", "line", "buy", "sell", "lo", "up", "direction", "atr")
+
+    def __init__(self, **kw):
+        self.o = dict(self.OPTS)
+        for k, v in kw.items():
+            if k not in self.o:
+                raise TypeError(k)
+            self.o[k] = v
+
+    def run(self, o, h, l, c, factor=3.0, atr_period=10):
+        h, l, c = ([float(x) for x in np.asarray(a, np.float64)] for a in (h, l, c))
+        S = self.o
+        n, f = int(atr_period), float(factor)
+        cols = {k: [] for k in self.KEYS}
+        trs = []
+        rma = NAN
+        lo_h = up_h = line_h = atr_h = NAN     # the previous bar's final bands, line and ATR (na before bar 0)
+        dir_h = None                           # the previous bar's direction (None: na, on bar 0)
+        for t in range(len(c)):
+            # ta.atr(n): the true range (bar 0: high - low); pine_rma seeded with pine_sma
+            tr = h[0] - l[0] if t == 0 else max(max(h[t] - l[t], abs(h[t] - c[t - 1])), abs(l[t] - c[t - 1]))
+            trs.append(tr)
+            alpha = 1.0 / n
+            rma = _sma(trs, n) if rma != rma else alpha * tr + (1 - alpha) * rma
+            atr = rma if S["atr_kind"] == "rma" else _sma(trs, n)
+            # hl2 and the raw bands: the product first
+            src = (h[t] + l[t]) / 2
+            up_raw = src + (f * atr)
+            lo_raw = src - (f * atr)
+            # the previous final bands; where na, 0.0 (or, misread, this bar's raw band)
+            p_lo = lo_h if lo_h == lo_h else (0.0 if S["fallback"] == "zero" else lo_raw)
+            p_up = up_h if up_h == up_h else (0.0 if S["fallback"] == "zero" else up_raw)
+            # the ratchet: the raw band where it moves inwards or the previous close broke the band, else the band
+            c1 = c[t - 1] if t > 0 else NAN
+            if S["tie"] == "keep":
+                broke_lo, broke_up = c1 < p_lo, c1 > p_up
+            else:
+                broke_lo, broke_up = c1 <= p_lo, c1 >= p_up
+            lo = lo_raw if (lo_raw > p_lo or broke_lo) else p_lo
+            up = up_raw if (up_raw < p_up or broke_up) else p_up
+            if S["operand"] == "orderfree":
+                if not broke_lo and lo_raw == p_lo:
+                    lo = _pmax(lo_raw, p_lo)
+                if not broke_up and up_raw == p_up:
+                    up = _pmin(up_raw, p_up)
+            # the direction, in the built-in's sign (1 down, -1 up)
+            gate = atr_h if S["start_atr"] == "previous" else atr
+            t_lo, t_up = (lo, up) if S["flip_band"] == "current" else (p_lo, p_up)
+            if gate != gate:
+                d = S["start_dir"]
+            else:
+                upper = (line_h == p_up) if S["branch"] == "line" else (dir_h == 1)
+                if upper:
+                    d = -1 if ((c[t] > t_up) if S["flip_strict"] else (c[t] >= t_up)) else 1
+                else:
+                    d = 1 if ((c[t] < t_lo) if S["flip_strict"] else (c[t] <= t_lo)) else -1
+            line = lo if d == -1 else up
+            trend = -d if S["sign"] == "plan" else d
+            if dir_h is None:                  # the previous direction is na on bar 0
+                buy = sell = False
+            else:
+                prev = -dir_h if S["sign"] == "plan" else dir_h
+                buy, sell = trend == 1 and prev == -1, trend == -1 and prev == 1
+            for k, v in zip(self.KEYS, (trend, line, buy, sell, lo, up, d, atr)):
+                cols[k].append(v)
+            lo_h, up_h, line_h, atr_h, dir_h = lo, up, line, atr, d
+        out = {k: np.array(cols[k], np.float64) for k in ("line", "lo", "up", "atr")}
+        for k in ("trend", "direction"):
+            out[k] = np.array(cols[k], np.int8)
+        for k in ("buy", "sell"):
+            out[k] = np.array(cols[k], np.bool_)
+        return out
+
+
+P41 = dict(atr_period=4, factor=1.0)    # the dyadic hand settings: with CALM bars the ATR is exactly 2
+ST41 = dict(periods=4, multiplier=1.0)  # the same for the script's port
+ST_COMBO = dict(nz_fallback="zero", ratchet_strict=False, flip_band="current", trend0=-1)   # ta.supertrend's, roughly
+
+
+def pine_buy_sell_bars():
+    """P = 4, f = 1. Bars 0-9 calm: ATR 2 from bar 3, raw bands 98 / 102; the start state is down, the line the upper
+    band 102. Bar 10 (104 / 102, close 103.5): TR 4, ATR 0.25 x 4 + 0.75 x 2 = 2.5, hl2 103: the raw upper band 105.5
+    is not below 102 and the previous close 100 is not above it, so the band stays 102, and the close is above it: BUY;
+    the lower band rises to its raw 100.5, the line. Bar 11 (calm): TR 4.5, ATR 3; the raw lower band 97 does not rise
+    and the previous close 103.5 is not below 100.5, so it stays 100.5, and the close 100 is below it: SELL; the upper
+    band takes its raw 103 (the previous close 103.5 was above 102), the line. Bars 12-13 (calm): ATR 2.75, 2.5625;
+    the upper band falls to 102.75, 102.5625."""
+    return bars([CALM] * 10 + [(104.0, 102.0, 103.5)] + [CALM] * 3)
+
+
+def pine_between_bars():
+    """P = 4, f = 1. Bars 0-9 calm (down, upper band 102). Bar 10 (102 / 94, close 101.75): TR 8, ATR 3.5, hl2 98: the
+    raw upper band 101.5 is below 102, so the band falls to 101.5, and the close 101.75 lies between it and the
+    previous bar's 102: BUY here (the current band), none for the script (the previous band). The lower band stays 98
+    (the raw 94.5 does not rise above it), the line. Bars 11-12 (calm) close at 100, above 98: still up."""
+    return bars([CALM] * 10 + [(102.0, 94.0, 101.75)] + [CALM] * 2)
+
+
+def pine_upper_tie_bars():
+    """P = 4, f = 1. Bars 0-9 calm (down, upper band 102). Bar 10 (102 / 98, close 102): ATR 2.5; the raw 102.5 does not
+    fall below 102, so the band stays 102, and the close lies EXACTLY on it: no flip (strict). Bar 11 (calm): ATR
+    2.625, raw 102.625; the previous close 102 is not ABOVE the band 102, so the band is kept at 102 (the script
+    resets it to 102.625). Bar 12 (102.5 / 100.5, close 102.25): ATR 2.59375, raw 104.09375: the band stays 102 and
+    the close is above it: BUY; the line is the lower band, risen to its raw 98.90625."""
+    return bars([CALM] * 10 + [(102.0, 98.0, 102.0), CALM, (102.5, 100.5, 102.25)])
+
+
+def pine_lower_tie_bars():
+    """P = 4, f = 1. The BUY of ``pine_buy_sell_bars`` at bar 10 (lower band 100.5, upper 102). Bar 11 (102.5 / 100.5,
+    close 100.5): ATR 2.625, the raw lower band 98.875 does not rise, the previous close 103.5 is above 100.5: the band
+    stays 100.5 and the close lies EXACTLY on it: no flip. Bar 12 (101.5 / 99.5, close 100.5): ATR 2.46875, raw
+    98.03125; the previous close 100.5 is not BELOW the band, so it is kept at 100.5 (the script resets it), and the
+    close is on it again: no flip. Bar 13 (101.5 / 99.5, close 100.25): ATR 2.3515625, the band kept at 100.5, the
+    close below it: SELL; the line is the upper band, 102.8515625."""
+    return bars([CALM] * 10 + [(104.0, 102.0, 103.5), (102.5, 100.5, 100.5), (101.5, 99.5, 100.5),
+                               (101.5, 99.5, 100.25)])
+
+
+def pine_frozen_bars():
+    """P = 1, f = 0.25 (the ATR is the bar's true range). Bar 0 (101 / 99, close 100): ATR 2, raw bands 99.5 / 100.5;
+    the upper band keeps the 0.0 fallback (no previous close), the line 0.0, down. Bar 1 (103 / 101, close 103): TR 3,
+    raw bands 101.25 / 102.75, the previous ATR exists, the previous line 0.0 equals the previous upper band 0.0, and
+    the close is above 102.75: BUY, line 101.25. Bars 2-4 frozen at 103 (no range, no gap): ATR 0, both raw bands 103.
+    Bar 2: both bands become 103, the previous line (101.25) is not the previous upper band (102.75): the lower-band
+    test, 103 is not below 103: up, line 103. Bar 3: the bands are kept at 103 and COINCIDE, so the previous line 103
+    equals the previous upper band 103: the upper-band test, 103 is not above 103: SELL with no price move. Bar 4:
+    down."""
+    return bars([(101.0, 99.0, 100.0), (103.0, 101.0, 103.0)] + [(103.0, 103.0, 103.0)] * 3)
+
+
+def pine_paths():
+    """The hand paths with their settings, and two random walks."""
+    return [(pine_buy_sell_bars(), P41), (pine_between_bars(), P41), (pine_upper_tie_bars(), P41),
+            (pine_lower_tie_bars(), P41), (pine_frozen_bars(), dict(atr_period=1, factor=0.25)),
+            (bars([CALM] * 8), P41), (hand12()[0], dict(atr_period=3, factor=3.0)),
+            (random_bars(400, 61), {}), (random_bars(400, 62, grid=0.5, vol=0.7), dict(atr_period=1, factor=0.5))]
+
+
+def test_pine_hand_warm_up_values():
+    """P = 4, f = 1 on calm bars (high 101, low 99, close 100: TR = ATR = 2 from bar 3). Bar 0: the raw bands are na
+    and the previous bands na, so both bands keep the 0.0 fallback (a comparison with na is false, and there is no
+    previous close): the line, the upper band (the start is down), is +0.0. Bars 1-2: the previous close 100 is above
+    the 0.0 fallback, so the upper band takes its na raw value: the line is NaN. Bar 3 (F): the upper band is its raw
+    102; still down (the previous bar's ATR is na). Then 102 for good, down, no event. With P = 1 or 2 the line is
+    0.0 on bar 0 too, then 102. The script's own fallback (this bar's raw band) would leave bar 0 NaN."""
+    b = bars([CALM] * 8)
+    out = ST.pine_supertrend(*b, **P41)
+    assert out["line"][0] == 0.0 and not np.signbit(out["line"][0])
+    assert np.isnan(out["line"][1:3]).all() and out["line"][3:].tolist() == [102.0] * 5
+    assert out["trend"].tolist() == [-1] * 8 and pine_events(out) == []
+    for p in (1, 2):
+        o = ST.pine_supertrend(*b, atr_period=p, factor=1.0)
+        assert o["line"][0] == 0.0 and o["line"][1:].tolist() == [102.0] * 7 and o["trend"].tolist() == [-1] * 8, p
+    assert np.isnan(PineReference(fallback="raw").run(*b, **P41)["line"][0])
+    ref = PineReference().run(*b, **P41)
+    assert pine_equal(out, ref) and ref["lo"][:3].tolist() == [0.0] * 3 and ref["lo"][3] == 98.0
+    assert ref["up"][0] == 0.0 and np.isnan(ref["up"][1:3]).all()
+    for n in (1, 2, 3, 4):                                 # the warm-up values do not depend on the bars that follow
+        assert pine_equal(ST.pine_supertrend(*[x[:n] for x in b], **P41), out, n)
+
+
+def test_pine_hand_bands_on_the_12_hand_bars():
+    """``hand12``: close and hl2 100 on every bar, true range r[t], P = 3, f = 3. The ATR is ``pine_rma``'s (the SMA
+    seed (3/3 + 4/3) + 2/3 at bar 2, then alpha 1/3), as in trap 2. The close 100 never rises above the upper band
+    100 + 3 ATR, so the trend is down throughout, and the band only falls: from bar 2 (F) the line is the running
+    minimum of the raw upper band, 0.0 on bar 0 and NaN on bar 1. An SMA ATR (a misreading) gives another line."""
+    b, r = hand12()
+    out = ST.pine_supertrend(*b, atr_period=3, factor=3.0)
+    atr = [NAN, NAN, (3.0 / 3 + 4.0 / 3) + 2.0 / 3]
+    for x in r[3:]:
+        atr.append((1.0 / 3) * x + (1 - 1.0 / 3) * atr[-1])
+    raw_up = 100.0 + (3.0 * np.array(atr))
+    assert out["line"][0] == 0.0 and np.isnan(out["line"][1])
+    assert bits_same(out["line"][2:], np.minimum.accumulate(raw_up[2:]))
+    assert out["trend"].tolist() == [-1] * 12 and pine_events(out) == []
+    assert bits_same(PineReference().run(*b, atr_period=3, factor=3.0)["atr"], atr)
+    assert not bits_same(PineReference(atr_kind="sma").run(*b, atr_period=3, factor=3.0)["line"], out["line"])
+
+
+def test_pine_hand_a_buy_then_a_sell():
+    """``pine_buy_sell_bars`` (the docstring there works it out): BUY on bar 10, SELL on bar 11, with the exact line."""
+    b = pine_buy_sell_bars()
+    out = ST.pine_supertrend(*b, **P41)
+    assert pine_events(out) == [(10, "buy"), (11, "sell")]
+    assert out["trend"].tolist() == [-1] * 10 + [1] + [-1] * 3
+    assert out["line"][3:].tolist() == [102.0] * 7 + [100.5, 103.0, 102.75, 102.5625]
+    ref = PineReference().run(*b, **P41)
+    assert pine_equal(out, ref) and ref["atr"][10:].tolist() == [2.5, 3.0, 2.75, 2.5625]
+    assert ref["lo"][10:12].tolist() == [100.5, 100.5] and ref["up"][10:12].tolist() == [102.0, 103.0]
+
+
+def test_pine_hand_the_flip_tests_the_current_band():
+    """Trap 4a, ``pine_between_bars``: the close of bar 10 (101.75) lies between this bar's upper band (101.5, after
+    the ratchet) and the previous bar's (102). The built-in tests the current band: BUY on bar 10. Testing the
+    previous band (the script's way, a misreading here) gives no event, and so does the script's port started down;
+    the script's port with its current-band reading buys on bar 10 too."""
+    b = pine_between_bars()
+    out = ST.pine_supertrend(*b, **P41)
+    ref = PineReference().run(*b, **P41)
+    assert pine_events(out) == [(10, "buy")] and out["trend"][10:].tolist() == [1, 1, 1]
+    assert ref["up"][9:11].tolist() == [102.0, 101.5] and out["line"][10:].tolist() == [98.0, 98.0, 98.0]
+    assert pine_equal(out, ref)
+    assert pine_events(PineReference(flip_band="previous").run(*b, **P41)) == []
+    assert events(ST.st(*b, **ST41, trend0=-1)) == []
+    assert events(ST.st(*b, **ST41, trend0=-1, flip_band="current")) == [(10, "buy")]
+
+
+def test_pine_hand_ties_on_the_upper_band():
+    """Traps 4b and 7 on the upper band, ``pine_upper_tie_bars``: the close of bar 10 lies exactly on the band, no
+    flip; the band is KEPT after that close (the reset needs a previous close strictly above it), and the close of
+    bar 12 above the kept band buys. Misread, a non-strict flip buys on bar 10, and a reset at the tie (the script's
+    rule) moves the band to 102.625 and removes the buy. The script's port, started down, has no buy; with its ``>=``
+    ratchet it buys on bar 12."""
+    b = pine_upper_tie_bars()
+    out = ST.pine_supertrend(*b, **P41)
+    ref = PineReference().run(*b, **P41)
+    assert b[3][10] == ref["up"][10] == 102.0 and ref["up"][11] == ref["up"][12] == 102.0
+    assert ref["atr"][10:].tolist() == [2.5, 2.625, 2.59375]
+    assert pine_events(out) == [(12, "buy")] and out["line"][12] == 98.90625 and pine_equal(out, ref)
+    assert pine_events(PineReference(flip_strict=False).run(*b, **P41)) == [(10, "buy")]
+    reset = PineReference(tie="reset").run(*b, **P41)
+    assert reset["up"][11] == 102.625 and pine_events(reset) == []
+    assert events(ST.st(*b, **ST41, trend0=-1)) == []
+    assert events(ST.st(*b, **ST41, trend0=-1, ratchet_strict=False)) == [(12, "buy")]
+
+
+def test_pine_hand_ties_on_the_lower_band():
+    """The mirror on the lower band, ``pine_lower_tie_bars``: after the BUY of bar 10 the closes of bars 11 and 12 lie
+    exactly on the lower band 100.5 (no flip), the band is kept after them, and the close 100.25 of bar 13 sells.
+    Misread, a non-strict flip sells on bar 11, and a reset at the tie moves the band to 98.03125 on bar 12 and
+    removes the sell. The script's port, started down, buys on bar 10 and never sells; with its ``>=`` ratchet it
+    sells on bar 13."""
+    b = pine_lower_tie_bars()
+    out = ST.pine_supertrend(*b, **P41)
+    ref = PineReference().run(*b, **P41)
+    assert b[3][11] == b[3][12] == 100.5 and ref["lo"][10:].tolist() == [100.5] * 4
+    assert ref["atr"][11:].tolist() == [2.625, 2.46875, 2.3515625]
+    assert pine_events(out) == [(10, "buy"), (13, "sell")] and out["line"][13] == 102.8515625
+    assert out["line"][10:13].tolist() == [100.5] * 3 and pine_equal(out, ref)
+    assert pine_events(PineReference(flip_strict=False).run(*b, **P41)) == [(10, "buy"), (11, "sell")]
+    reset = PineReference(tie="reset").run(*b, **P41)
+    assert reset["lo"][12] == 98.03125 and pine_events(reset) == [(10, "buy")]
+    assert events(ST.st(*b, **ST41, trend0=-1)) == [(10, "buy")]
+    assert events(ST.st(*b, **ST41, trend0=-1, ratchet_strict=False)) == [(10, "buy"), (13, "sell")]
+
+
+def test_pine_hand_coinciding_bands_turn_the_direction_down():
+    """``pine_frozen_bars`` (P = 1, f = 0.25): the bands coincide at 103 on a frozen bar, so the previous line equals
+    the previous upper band and the next frozen bar takes the upper-band test: BUY on bar 1, SELL on bar 3 with no
+    price move. Branching on the previous direction (a misreading), or the script's port under its
+    ``ta.supertrend``-like readings, stays up."""
+    b = pine_frozen_bars()
+    kw = dict(atr_period=1, factor=0.25)
+    out = ST.pine_supertrend(*b, **kw)
+    ref = PineReference().run(*b, **kw)
+    assert ref["atr"].tolist() == [2.0, 3.0, 0.0, 0.0, 0.0]
+    assert ref["lo"][1:].tolist() == [101.25, 103.0, 103.0, 103.0] and ref["up"][1:].tolist() == [102.75] + [103.0] * 3
+    assert pine_events(out) == [(1, "buy"), (3, "sell")] and out["trend"].tolist() == [-1, 1, 1, -1, -1]
+    assert out["line"].tolist() == [0.0, 101.25, 103.0, 103.0, 103.0] and pine_equal(out, ref)
+    assert pine_events(PineReference(branch="direction").run(*b, **kw)) == [(1, "buy")]
+    assert events(ST.st(*b, periods=1, multiplier=0.25, **ST_COMBO)) == [(1, "buy")]
+
+
+def test_pine_hand_the_start_state():
+    """The direction is down while the PREVIOUS bar's ATR is na (bars 0..F), so the first event can come on bar
+    F + 1 at the earliest, and it is a buy. P = 4 (F = 3), f = 1: on calm bars nothing ever flips; a jump on bar 4
+    (104 / 102, close 103.5, above the kept upper band 102) buys there, the first possible bar. Misread with this
+    bar's ATR as the gate, calm bars buy on bar 3, the first bar with an ATR (the lower-band test, since the previous
+    line, NaN, is not the 0.0 fallback). Started up (a misreading), the trend is +1 on bars 0..F. With f = 0.25 a
+    close above bar 3's own raw upper band (103.625) is ignored, and on bar 4 the band has reset above the close
+    (the previous close was above it): no event; the gate misread buys on bar 3."""
+    calm = bars([CALM] * 8)
+    assert pine_events(ST.pine_supertrend(*calm, **P41)) == []
+    assert pine_events(PineReference(start_atr="current").run(*calm, **P41)) == [(3, "buy")]
+    up0 = PineReference(start_dir=-1).run(*calm, **P41)
+    assert up0["trend"][:4].tolist() == [1] * 4 and pine_events(up0) == []
+    jump = bars([CALM] * 4 + [(104.0, 102.0, 103.5)] + [CALM])
+    out = ST.pine_supertrend(*jump, **P41)
+    assert pine_events(out) == [(4, "buy"), (5, "sell")] and out["line"][4] == 100.5
+    early = bars([CALM] * 3 + [(104.0, 102.0, 104.0), (104.5, 103.5, 104.0)])
+    kw = dict(atr_period=4, factor=0.25)
+    e = ST.pine_supertrend(*early, **kw)
+    assert e["line"][3:].tolist() == [103.625, 104.53125] and early[3][3] > e["line"][3] and pine_events(e) == []
+    assert pine_events(PineReference(start_atr="current").run(*early, **kw)) == [(3, "buy")]
+    for b in (random_bars(600, 63), regime_bars(600, 64), random_bars(600, 65, grid=0.5, vol=0.7)):
+        for p in (1, 4, 10):
+            o = ST.pine_supertrend(*b, atr_period=p)
+            ev = pine_events(o)
+            assert np.all(o["trend"][:p] == -1) and ev and ev[0][0] >= p and ev[0][1] == "buy", p
+
+
+def test_pine_hand_signed_zeros_keep_the_previous_band():
+    """The ratchet returns the band it selects, bit for bit: a raw band EQUAL to the previous band keeps the previous
+    one, whatever its sign. P = 1, f = 0 (the bands are hl2). Bar 0 (-0.5 / -1.5, close -1): the upper band is its raw
+    -1 (below the 0.0 fallback), the line, down. Bar 1 (all -0.0): the previous close -1 is below the lower band's
+    0.0 fallback, so it takes its raw -0.0; the close -0.0 is above the upper band, kept at -1: BUY, line -0.0. Bar 2
+    (all +0.0): the raw lower band +0.0 equals the previous -0.0 and does not rise above it, and the previous close
+    is not below it, so the band stays -0.0; the close +0.0 is not below it: up, line -0.0. Returning the greater of
+    the two zeros (the script's ``max``) would give +0.0."""
+    z = -0.0
+    b = [np.array([-1.0, z, 0.0]), np.array([-0.5, z, 0.0]), np.array([-1.5, z, 0.0]), np.array([-1.0, z, 0.0])]
+    kw = dict(atr_period=1, factor=0.0)
+    out = ST.pine_supertrend(*b, **kw)
+    assert out["line"].tolist() == [-1.0, 0.0, 0.0] and np.signbit(out["line"]).tolist() == [True, True, True]
+    assert out["trend"].tolist() == [-1, 1, 1] and pine_events(out) == [(1, "buy")]
+    assert pine_equal(out, PineReference().run(*b, **kw))
+    free = PineReference(operand="orderfree").run(*b, **kw)
+    assert free["line"][2] == 0.0 and not np.signbit(free["line"][2]) and not pine_equal(free, out)
+
+
+def test_pine_hand_the_sign_plus_one_is_up():
+    """+1 is up, the line under the price (the built-in's own direction is -1 there; trap 3). A steady rise (close
+    +0.5 a bar, high / low = close +- 0.5, P = 10, f = 3) starts down, the upper band kept at bar 9's 104.5 + 3 x ATR
+    while the closes climb to it (bar 15 closes exactly on it: no flip), and turns up once, on bar 16: after that BUY
+    the trend is +1 and the line (the lower band) is below every low; before it the line is at or above every close.
+    A steady fall stays down: trend -1 on every bar, no event, and from bar F the line (the upper band) is above every
+    high. Keeping the built-in's sign (a misreading) inverts the trend."""
+    t = np.arange(80, dtype=np.float64)
+    c = 100.0 + 0.5 * t
+    rise = [np.concatenate((c[:1], c[:-1])), c + 0.5, c - 0.5, c]
+    r = ST.pine_supertrend(*rise)
+    ev = pine_events(r)
+    assert ev == [(16, "buy")]
+    k = ev[0][0]
+    assert np.all(r["trend"][:k] == -1) and np.all(r["trend"][k:] == 1) and np.all(r["line"][k:] < rise[2][k:])
+    assert np.all(r["line"][9:k] >= rise[3][9:k]) and r["line"][15] == rise[3][15] < rise[3][16]
+    fall = mirror(rise)
+    f = ST.pine_supertrend(*fall)
+    assert np.all(f["trend"] == -1) and pine_events(f) == [] and np.all(f["line"][9:] > fall[1][9:])
+    assert np.array_equal(PineReference(sign="builtin").run(*rise)["trend"], -r["trend"])
+
+
+def test_pine_event_structure():
+    """On random walks, coarse grids, trending / flat / gapped stretches: buy and sell never on one bar, alternating
+    from a buy; the trend changes exactly at them, is -1 on bars 0..F and in {-1, +1}; the line is a number from bar
+    F. Where the bands never coincide (f > 0 here), a bar that holds an up trend closes at or above the line (the
+    lower band) and a bar that holds a down trend from bar F + 1 closes at or below it (the upper band)."""
+    for b in (random_bars(5000, 66), random_bars(5000, 67, grid=0.5, vol=0.7), regime_bars(5000, 68)):
+        for p, f in ((10, 3.0), (3, 1.0), (14, 2.5)):
+            out = ST.pine_supertrend(*b, atr_period=p, factor=f)
+            c, tr, buy, sell = b[3], out["trend"], out["buy"], out["sell"]
+            ch = np.zeros(len(c), bool)
+            ch[1:] = tr[1:] != tr[:-1]
+            assert np.array_equal(ch, buy | sell) and not (buy & sell).any() and ch.sum() > 30
+            idx = np.flatnonzero(ch)
+            assert buy[idx[0]] and np.all(buy[idx][1:] != buy[idx][:-1])
+            assert set(np.unique(tr)) <= {-1, 1} and np.all(tr[:p] == -1)
+            assert np.isfinite(out["line"][p - 1:]).all()
+            hold_up = ~ch & (tr == 1)
+            hold_dn = ~ch & (tr == -1)
+            hold_dn[:p] = False
+            assert np.all(c[hold_up] >= out["line"][hold_up]) and np.all(c[hold_dn] <= out["line"][hold_dn])
+            assert hold_up.any() and hold_dn.any()
+
+
+def zero_bars(n, seed):
+    """A walk around 0 on a 0.5 grid: prices cross zero, with zeros of both signs (``np.round`` gives -0.0)."""
+    return random_bars(n, seed, grid=0.5, start=0.0, vol=0.7)
+
+
+PINE_SERIES = dict(SERIES, zero=lambda: zero_bars(2000, 69), zero2=lambda: zero_bars(1500, 70))
+
+
+@pytest.mark.parametrize("name", sorted(PINE_SERIES))
+def test_pine_equals_the_transcription_with_the_defaults(name):
+    b = PINE_SERIES[name]()
+    out = ST.pine_supertrend(*b)
+    ref = PineReference().run(*b)
+    assert pine_equal(out, ref) and bits_same(ref["atr"], I.atr(b[1], b[2], b[3], 10))
+    assert (out["buy"] | out["sell"]).sum() > 10
+
+
+@pytest.mark.parametrize("atr_period", [1, 2, 3, 10, 50])
+@pytest.mark.parametrize("factor", [0.0, 0.5, 3.0, 10.0, -1.5])
+def test_pine_equals_the_transcription_over_the_input_grid(atr_period, factor):
+    """Every ``atr_period`` and ``factor`` (0 makes both raw bands hl2, so the final bands coincide often; a negative
+    factor swaps the bands' sides), on a walk, a coarse grid, frozen stretches and prices through zero."""
+    for b in (random_bars(1500, 71), random_bars(1200, 72, grid=0.5, vol=0.7), regime_bars(1500, 73),
+              zero_bars(1200, 74)):
+        kw = dict(atr_period=atr_period, factor=factor)
+        assert pine_equal(ST.pine_supertrend(*b, **kw), PineReference().run(*b, **kw)), kw
+
+
+def test_pine_every_misreading_of_the_transcription_moves_something():
+    """Each switch of ``PineReference`` is live on the hand paths or the walks: a port that misread it could not pass
+    the bit-for-bit comparisons above."""
+    alternatives = dict(fallback="raw", tie="reset", flip_band="previous", flip_strict=False, start_atr="current",
+                        start_dir=-1, branch="direction", operand="orderfree", atr_kind="sma", sign="builtin")
+    z = -0.0
+    zeros = [np.array([-1.0, z, 0.0]), np.array([-0.5, z, 0.0]), np.array([-1.5, z, 0.0]), np.array([-1.0, z, 0.0])]
+    paths = pine_paths() + [(zeros, dict(atr_period=1, factor=0.0))]
+    for k, v in alternatives.items():
+        moved = [not pine_equal(PineReference(**{k: v}).run(*b, **kw), ST.pine_supertrend(*b, **kw))
+                 for b, kw in paths]
+        assert any(moved), k
+
+
+@pytest.mark.parametrize("atr_period,factor", [(10, 3.0), (1, 0.25), (4, 1.0), (14, 0.0), (50, 10.0), (2, -1.0)])
+def test_pine_equals_the_vst_ports_ta_supertrend(atr_period, factor):
+    """A third opinion: the VST port (``tradeiq3_ind_vst``, written independently from another script that restates
+    the same reference around a volume-weighted centre) with ``centre="hl2"`` is ``ta.supertrend`` on hl2 (the plan's
+    VS-H). Its direction is -1 up: ``trend`` = -dir, the line is its ``st`` bit for bit (warm-up values and signed
+    zeros included), and the events are its direction changes; its band helper ``bands`` agrees too."""
+    for b in (random_bars(3000, 75), random_bars(2000, 76, grid=0.5, vol=0.7), regime_bars(3000, 77),
+              zero_bars(1500, 78)) + tuple(p for p, _ in pine_paths()[:5]):
+        o, h, lo, c = b
+        out = ST.pine_supertrend(*b, atr_period=atr_period, factor=factor)
+        v = VST.vst(o, h, lo, c, None, centre="hl2", length=atr_period, factor=factor)
+        d = np.asarray(v["dir"], np.int64)
+        assert np.array_equal(out["trend"].astype(np.int64), -d) and bits_same(out["line"], v["st"])
+        flip_up = np.zeros(len(c), bool)
+        flip_dn = np.zeros(len(c), bool)
+        flip_up[1:] = (d[1:] == -1) & (d[:-1] == 1)
+        flip_dn[1:] = (d[1:] == 1) & (d[:-1] == -1)
+        assert np.array_equal(out["buy"], flip_up) and np.array_equal(out["sell"], flip_dn)
+        atr = I.atr(h, lo, c, atr_period)
+        src = (h + lo) / 2.0
+        blo, bup, bdir, bst = VST.bands(src - factor * atr, src + factor * atr, c, atr)
+        ref = PineReference().run(*b, atr_period=atr_period, factor=factor)
+        assert bits_same(blo, ref["lo"]) and bits_same(bup, ref["up"]) and bits_same(bst, out["line"])
+
+
+def test_pine_against_the_scripts_port_with_its_ta_supertrend_readings():
+    """Spec trap 4: the script's port with ``nz_fallback="zero", ratchet_strict=False, flip_band="current",
+    trend0=-1`` has the same bands from bar F on (F >= 1), and the same trend and events on every bar, unless (d) it
+    flips on bar F (a close above that bar's raw upper band) or (e) the two bands coincide on the bar before; its line
+    differs on bar 0 only (NaN against 0.0). On walks neither happens with f > 0: everything agrees. On frozen
+    stretches (``regime_bars``) a fast ATR (P = 2, 4) decays below half a unit in the last place of the price, both
+    bands round to it and coincide, and the two may part there, but never before: the first bar where they differ
+    follows a bar with coinciding bands. A 7-ATR bar on F closing on its high shows (d); f = 0 shows (e) on a walk.
+    With the script's own readings the first event is a sell (it starts up), here a buy."""
+    parted = 0
+    for name, b in (("walk", random_bars(4000, 79)), ("cent", random_bars(3000, 80, grid=0.01)),
+                    ("regimes", regime_bars(3000, 81))):
+        for p, f in ((10, 3.0), (4, 1.0), (14, 2.0), (2, 0.5)):
+            F = p - 1
+            pin = ST.pine_supertrend(*b, atr_period=p, factor=f)
+            kiv = ST.st(*b, periods=p, multiplier=f, **ST_COMBO)
+            ref = PineReference().run(*b, atr_period=p, factor=f)
+            assert bits_same(ref["lo"][F:], kiv["up"][F:]) and bits_same(ref["up"][F:], kiv["dn"][F:]), (name, p, f)
+            assert kiv["trend"][F] == -1, (name, p, f)                     # (d) does not act
+            coincide = np.flatnonzero(ref["lo"][F:] == ref["up"][F:]) + F
+            diff = np.flatnonzero(pin["trend"] != kiv["trend"])
+            stop = int(diff[0]) if diff.size else len(b[3])
+            if name != "regimes":
+                assert coincide.size == 0 and diff.size == 0, (name, p, f)
+            if diff.size:
+                parted += 1
+                assert ref["lo"][stop - 1] == ref["up"][stop - 1], (name, p, f)
+            for k in ("buy", "sell"):
+                assert np.array_equal(pin[k][:stop], kiv[k][:stop]), (name, p, f, k)
+            assert bits_same(pin["line"][1:stop], kiv["line"][1:stop]), (name, p, f)
+            assert pin["line"][0] == 0.0 and np.isnan(kiv["line"][0])
+            assert pine_events(pin)[0][1] == "buy" and events(ST.st(*b, periods=p, multiplier=f))[0][1] == "sell"
+    assert parted >= 1                                                     # the frozen stretches do part them
+    # (d): bars 0-8 calm (TR 1), bar 9 21 wide closing on its high, above its own raw upper band 100 + 3 ATR
+    wide = bars([(100.5, 99.5, 100.0)] * 9 + [(110.5, 89.5, 110.5), (110.5, 109.5, 110.0), (110.5, 109.5, 110.0)])
+    pin = ST.pine_supertrend(*wide)
+    kiv = ST.st(*wide, **ST_COMBO)
+    assert kiv["trend"][9] == 1 and events(kiv)[0] == (9, "buy")
+    assert pin["trend"][9] == -1 and wide[3][9] > pin["line"][9] and pine_events(pin) == []
+    # (e): f = 0 on a walk whose bars 2 and 9 close on their lows, at or below hl2, so that the script's combination
+    # cannot flip on bar F (its raw upper band is hl2 there) and (d) stays out of the way
+    b = random_bars(3000, 82)
+    b[3][[2, 9]] = b[2][[2, 9]]
+    for p in (3, 10):
+        F = p - 1
+        pin = ST.pine_supertrend(*b, atr_period=p, factor=0.0)
+        kiv = ST.st(*b, periods=p, multiplier=0.0, **ST_COMBO)
+        ref = PineReference().run(*b, atr_period=p, factor=0.0)
+        assert kiv["trend"][F] == -1 and np.array_equal(pin["trend"][:F + 1], kiv["trend"][:F + 1])
+        diff = np.flatnonzero(pin["trend"] != kiv["trend"])
+        assert diff.size and ref["lo"][diff[0] - 1] == ref["up"][diff[0] - 1], p
+
+
+@pytest.mark.parametrize("name", ["walk", "walk_half", "regimes", "zero"])
+def test_pine_truncation_invariance(name):
+    """The outputs up to bar T do not change when the bars after T are removed: cuts in the warm-up, at F and F + 1,
+    at the first and last events, and at the end."""
+    b = PINE_SERIES[name]()
+    for kw in ({}, dict(atr_period=1, factor=0.25), P41, dict(atr_period=10, factor=0.0)):
+        full = ST.pine_supertrend(*b, **kw)
+        p = kw.get("atr_period", 10)
+        ev = np.flatnonzero(full["buy"] | full["sell"])
+        cuts = [0, 1, 2, p - 1, p, p + 1, 30, 500, int(ev[0]), int(ev[0]) + 1, int(ev[-1]), len(b[3]) - 1]
+        for T in cuts:
+            part = ST.pine_supertrend(*[x[:T + 1] for x in b], **kw)
+            assert pine_equal(part, full, T + 1), (kw, T)
+
+
+def test_pine_short_series():
+    """Every series of 0-30 bars, under four input sets: the right shapes and dtypes, and the prefix of the full run.
+    One bar: down, line 0.0, no event. No bar: four empty arrays."""
+    walk = random_bars(300, 83)
+    for b in (walk, pine_buy_sell_bars()):
+        for kw in ({}, P41, dict(atr_period=1, factor=0.5), dict(atr_period=2, factor=3.0)):
+            full = ST.pine_supertrend(*b, **kw)
+            for n in range(0, min(31, len(b[3]) + 1)):
+                tiny = ST.pine_supertrend(*[x[:n] for x in b], **kw)
+                assert all(tiny[k].shape == (n,) for k in ST.PINE_KEYS) and pine_equal(tiny, full, n), (kw, n)
+    one = ST.pine_supertrend(*[x[:1] for x in walk])
+    assert one["trend"].tolist() == [-1] and one["line"].tolist() == [0.0] and not (one["buy"][0] or one["sell"][0])
+    empty = ST.pine_supertrend([], [], [], [])
+    assert tuple(empty) == ST.PINE_KEYS and all(v.shape == (0,) for v in empty.values())
+    assert [empty[k].dtype for k in ST.PINE_KEYS] == [np.int8, np.float64, np.bool_, np.bool_]
+
+
+def test_pine_keys_dtypes_inputs_unmodified_and_fresh_outputs():
+    b = random_bars(300, 84)
+    copies = [x.copy() for x in b]
+    out = ST.pine_supertrend(*b)
+    assert tuple(out) == ST.PINE_KEYS == ("trend", "line", "buy", "sell")
+    for k, v in out.items():
+        assert isinstance(v, np.ndarray) and v.shape == (300,), k
+    assert [out[k].dtype for k in ST.PINE_KEYS] == [np.int8, np.float64, np.bool_, np.bool_]
+    assert all(np.array_equal(a, x) for a, x in zip(b, copies))           # the inputs are left alone
+    ro = [x.copy() for x in b]
+    for x in ro:
+        x.flags.writeable = False
+    assert pine_equal(ST.pine_supertrend(*ro), out)                        # read-only arrays are fine
+    assert pine_equal(ST.pine_supertrend(*[list(x) for x in b]), out)      # and lists
+    assert pine_equal(ST.pine_supertrend(b[0] * 0.0 - 5.0, *b[1:]), out)    # the open is not read
+    out["line"][:] = 1.0                                                   # nothing is shared between calls
+    out["trend"][:] = 1
+    again = ST.pine_supertrend(*b)
+    assert np.isnan(again["line"][1]) and again["trend"][0] == -1
+
+
+def test_pine_input_validation():
+    b = random_bars(200, 85)
+    with pytest.raises(ValueError):
+        ST.pine_supertrend(b[0], b[1], b[2], b[3][:-1])
+    for i in range(4):
+        for bad_value in (np.nan, np.inf, -np.inf):
+            bad = [x.copy() for x in b]
+            bad[i][50] = bad_value
+            with pytest.raises(ValueError):
+                ST.pine_supertrend(*bad)
+    with pytest.raises(ValueError):
+        ST.pine_supertrend(*[np.vstack([x, x]) for x in b])
+    refused = {
+        "atr_period": (0, -3, 2.5, True, np.bool_(True), "10", None, math.inf, math.nan),
+        "factor": (math.inf, -math.inf, math.nan, True, np.bool_(False), "3", None),
+    }
+    for k, values in refused.items():
+        for v in values:
+            with pytest.raises(ValueError):
+                ST.pine_supertrend(*b, **{k: v})
+    with pytest.raises(TypeError):
+        ST.pine_supertrend(*b, 3.0)                                        # the inputs are keywords only
+    for kw in ({"v": np.ones(200)}, {"src": "close"}, {"multiplier": 3.0}, {"periods": 10}):
+        with pytest.raises(TypeError):
+            ST.pine_supertrend(*b, **kw)
+    base = ST.pine_supertrend(*b)
+    for kw in ({"atr_period": 10.0}, {"atr_period": np.int64(10)}, {"factor": 3}, {"factor": np.float32(3.0)},
+               ST.PINE_DEFAULTS):
+        assert pine_equal(ST.pine_supertrend(*b, **kw), base), kw
+    assert ST.PINE_DEFAULTS == {"factor": 3.0, "atr_period": 10}
+    ST.pine_supertrend(*b, factor=0.0)                                     # the reference sets no bound
+    ST.pine_supertrend(*b, factor=-2.0)

@@ -542,3 +542,164 @@ These are written before any AT rule result exists. Nothing here changes the sig
      dates, the zero line's last bar, the zero-volume runs, and the merge bars of each key; and one failing run of the
      test (`pytest_recon_real.log`, a threshold since corrected) printed gold 1D's label count from the data start;
    - port B's docstring now gives `dv` facts only.
+
+## 10. Reconciliation of record (load3)
+
+Written 29 Nov 2026, after the plan's freeze, once the shim existed (PREREG 3.3, 5.6), and before any rule of study 4
+was run for profit or loss. Sections 1-9 describe the draft reconciliation on study 2's loader bars and stay as written.
+Everything below is about indicator values and event counts: no AT rule was run, no trade list was made and no profit
+or loss was computed. Every count here comes from `dv`. Every check that reads the bars before 2021-01-01 is reported
+as passed or failed only: no value, count or date of those bars is given here, in the tests or in their output
+(PREREG 3.4; 11, item 9).
+
+**What changed in the tests.**
+- **The bars come from the shim.** The real-bar fixtures of the reconciliation (`tests/test_tradeiq3_ind_at.py`) and
+  of port B's own test (`tests/test_tradeiq3_ind_at_b.py`) load each symbol with
+  `tradeiq3_market.load3(symbol, end="2026-11-13")` and build its bars with `Context3(mk).bars(tf)`.
+  - The end is exclusive. It is `load3`'s own default before both freezes, written out so that the tests read the
+    same bars after the freezes.
+  - Study 2's `load` and `Context` are no longer called. The static scan (`tests/test_tradeiq3_static.py`) finds
+    nothing in the three test files and gives `at` no draft tolerance.
+  - Port A's own test (`tests/test_tradeiq3_ind_at_a.py`) reads synthetic bars only. Nothing in it had to move, and
+    it is unchanged.
+- **Volume.** Gold reads its tick volume. BTC reads the Binance BTCUSDT volume of the 1h klines that `load3` sets on
+  the market (`Context3.volume(tf)`, PREREG 2.3), and its Exness tick volume (`Context3.volume(tf, source="tick")`,
+  row AT-TICK). The test checks that BTC's klines were set by `load3`, with PREREG 2.3's last day.
+- **What a failure prints.**
+  - Every real-bar check goes through `check`. A failure names the series, the reading, the check and the keys that
+    differ; for the recorded counts it also gives the `dv` counts.
+  - Each real-bar test is wrapped (`real_bar_test`). Any other error, from an assert inside a helper, a port, numpy or
+    the shim, is reported by its type alone.
+  - So no array, value, bar, date or count from outside `dv` can be printed. A plain `assert` on an expression that
+    holds arrays would let pytest print them, from the data start. A scratch probe on synthetic arrays confirmed that
+    the wrapped failures print the message only.
+- **Every constant the tests record now comes from `dv`.**
+  - `RECORDED` no longer holds each series' bar count from the data start. It keeps the `dv` decision bars, the nine
+    `dv` event counts and the `dv` labels per year.
+  - `MERGE`, the merge bars of two later starts, is gone. The test now checks, pass or fail, that both later starts
+    give every key but the RSI on every `dv` bar, and that the line and the discrete keys merge before `dv`.
+  - The bit-for-bit test's floor on the labels counts them on `dv`: more than 30 (gold 1D has the fewest, 31).
+  - In port B's real-bar test, the labels a year, the share of raw signals after a flat stretch, the alternation of
+    the labels and the bars with both MFI sums 0 are now taken on `dv`. The last is 0 on every series. The draft's
+    count of such bars from the data start is gone, and so are its bounds, in bars, on the merge of a start one year
+    later. That start is now checked, pass or fail, as the two later starts are.
+- **Two checks were extended or redefined.**
+  - PREREG 5.6's truncation check runs at three cuts: 2021-01-01, as in the draft, and PREREG 7.5's 2024-01-01 and
+    2026-11-01. Each cut is checked for both ports and every series. The draft compared port A's cut run with the full
+    run; now each port's cut run is compared with its full run, and the two cut runs with each other.
+  - The two later starts begin at the first bar of the timeframe that opens at or after the data start plus 7 or 182
+    days, as PREREG 3.5 Part 2 defines run B. The data start is the market's first M1 bar, as `DATA.md`'s module
+    (`tradeiq3_data.py`, its reading 5) reads 3.5's "gold's data start plus 182 days is 2016-07-03". The draft
+    started them at the timeframe's first bar plus the offset (section 6).
+
+**The series: fifteen**, as in section 3.
+- Gold 1H, 4H and 1D, with its tick volume and with the RSI switch (AT-R).
+- BTC 1H, 4H and 1D, with its Binance volume, with its tick volume (AT-TICK) and with the RSI switch.
+- Each runs from its data start (gold 2016-01-03, BTC 2018-01-01) to 2026-11-13 00:00 UTC, exclusive.
+- No claim market. AT has no claim-market rows (PREREG 6.11 names ST and the six), and no row reads AT's line on one.
+
+**What was compared, and the result.** Port A was compared with port B on every bar from each data start: all 31 keys,
+floats by their 64 bits with NaN on the same bars, the integers and flags exactly.
+
+| Check | Series | Result |
+|---|---|---|
+| The bars: `load3`'s, from the data start (each timeframe's first bar, and the first M1 bar, on 5.6's day), complete and finite, nothing at or after 2026-11-13 00:00 UTC; BTC's klines set by `load3` with 2.3's last day, and no klines on gold; every volume finite and at least 0, BTC's two sources different; `dv` exactly the bars that close inside its span | gold and BTC, 1H / 4H / 1D | pass |
+| All 31 keys under the script's readings, port A against port B; one side per bar; more than 30 labels on `dv` | all 15 | pass |
+| The same under each of the 15 alternative readings both ports share, with the MFI switch; and under the 10 the RSI switch can meet, with it | the 6 MFI series (gold's tick volume, BTC's Binance volume); the 6 RSI series | pass |
+| The recorded `dv` counts (`RECORDED`), both ports | all 15 | pass: section 7's counts, unchanged |
+| What never happens on `dv`: no MFI or RSI of exactly 50; no close, low or high on the line; no opposite raw signals one bar apart; no label repeating a side; no bar with both MFI sums 0 (the MFI series). And more than 99 % of the raw signals follow a flat stretch of the line | all 15 | pass |
+| The readings that change nothing on `dv` change nothing there (`>` at 50 and the w >= v + 1 filter on no bar at all); the last-bit readings move their last bits but no event and no counter on `dv`; the Confirmed alarm is the label one bar later on every `dv` bar but the recorded 0-2; port B's RSI guard changes nothing | all 15 (the guard: BTC's 3 RSI series) | pass, unchanged |
+| The third opinion: the RMI port's `ta.mfi` gives both ports' sums and MFI | the 9 MFI series (both BTC volumes) | pass |
+| Two later starts, run B from the first M1 bar + 7 and + 182 days: every key but the RSI on every `dv` bar, and the merge before `dv` | all 15 | pass |
+| Truncation (5.6): cuts at 2021-01-01, 2024-01-01 and 2026-11-01, each port's cut run against its full run, and the two cut runs against each other | all 15 | pass |
+| Port B's own real-bar test: the vectorised formulation and the invariants on every bar, the first values, a cut inside `dv`, a start one year later (every key but the RSI on `dv`, the merge before `dv`), `from_one` moving the four counters only; on `dv` the labels a year inside the sanity band, their alternation, the flat stretches, and both MFI sums never 0 | all 15 | pass |
+
+- **Identical.** Every comparison passed on the first run of these tests on `load3`'s bars. No mismatch was found,
+  nothing was fixed in either port, and no tolerance was used.
+- The synthetic, hand-made, overflow and extreme-magnitude parts (sections 0-2 of the reconciliation) and the two
+  ports' own synthetic tests read no market bars. They were rerun with the rest and pass.
+- **Running it.** The three files together ran 294 tests: 62 in the reconciliation, 181 in port A's file and 51 in
+  port B's, 20 of them on the real bars. None was skipped. They took 134 s at a maximum resident set of 1.85 GB,
+  through the agents' memory lock.
+
+**The `dv` counts on `load3`'s bars.** Both ports give these counts, and they are section 7's, unchanged. The window
+is `dv` as section 7 counts it: the decision bars that close after 2021-01-01 00:00 and fill before 2026-11-13 00:00.
+On gold and BTC these are exactly the bars that close inside the span (the test checks it). The 2026 column ends on
+13 November. The last column counts the Confirmed alarms that are not the label one bar later (section 9, item 4).
+
+| Series | `dv` bars | Raw buys / sells | BUY / SELL | Confirmed BUY / SELL | Price crosses | Candle over / under | Labels 2021 / 2022 / 2023 / 2024 / 2025 / 2026 | Confirmed, not the label one bar later |
+|---|---|---|---|---|---|---|---|---|
+| Gold 1H | 34,626 | 1,456 / 1,270 | 421 / 422 | 419 / 422 | 3,975 | 1,861 / 1,705 | 142 / 152 / 141 / 145 / 145 / 118 | 2 |
+| Gold 4H | 9,368 | 434 / 369 | 120 / 121 | 119 / 121 | 1,039 | 556 / 518 | 44 / 42 / 41 / 44 / 36 / 34 | 1 |
+| Gold 1D | 1,512 | 69 / 46 | 15 / 16 | 15 / 16 | 175 | 77 / 86 | 7 / 7 / 8 / 4 / 2 / 3 | 0 |
+| Gold 1H, RSI switch (AT-R) | 34,626 | 1,504 / 1,309 | 431 / 432 | 430 / 432 | 4,015 | 1,869 / 1,737 | 144 / 154 / 147 / 145 / 149 / 124 | 1 |
+| Gold 4H, RSI switch (AT-R) | 9,368 | 453 / 385 | 127 / 128 | 126 / 128 | 1,049 | 556 / 523 | 48 / 44 / 43 / 46 / 36 / 38 | 1 |
+| Gold 1D, RSI switch (AT-R) | 1,512 | 73 / 49 | 16 / 17 | 16 / 17 | 171 | 77 / 87 | 7 / 7 / 8 / 6 / 2 / 3 | 0 |
+| BTC 1H, Binance volume | 51,235 | 1,945 / 1,896 | 539 / 540 | 539 / 540 | 5,845 | 2,619 / 2,428 | 181 / 178 / 173 / 179 / 206 / 162 | 0 |
+| BTC 4H, Binance volume | 12,815 | 523 / 515 | 152 / 153 | 152 / 153 | 1,397 | 641 / 660 | 53 / 56 / 44 / 46 / 50 / 56 | 0 |
+| BTC 1D, Binance volume | 2,136 | 85 / 89 | 26 / 27 | 26 / 27 | 233 | 111 / 107 | 7 / 10 / 7 / 13 / 8 / 8 | 0 |
+| BTC 1H, tick volume (AT-TICK) | 51,235 | 1,923 / 1,850 | 529 / 530 | 529 / 529 | 5,745 | 2,614 / 2,424 | 179 / 176 / 169 / 175 / 198 / 162 | 1 |
+| BTC 4H, tick volume (AT-TICK) | 12,815 | 520 / 499 | 152 / 153 | 152 / 153 | 1,383 | 644 / 651 | 51 / 58 / 44 / 46 / 50 / 56 | 0 |
+| BTC 1D, tick volume (AT-TICK) | 2,136 | 87 / 89 | 26 / 27 | 26 / 27 | 233 | 111 / 107 | 5 / 12 / 7 / 13 / 8 / 8 | 0 |
+| BTC 1H, RSI switch (AT-R) | 51,235 | 2,007 / 1,956 | 551 / 552 | 551 / 552 | 5,893 | 2,638 / 2,447 | 181 / 186 / 173 / 183 / 210 / 170 | 0 |
+| BTC 4H, RSI switch (AT-R) | 12,815 | 547 / 530 | 156 / 157 | 155 / 157 | 1,393 | 654 / 671 | 53 / 58 / 48 / 46 / 52 / 56 | 1 |
+| BTC 1D, RSI switch (AT-R) | 2,136 | 91 / 92 | 27 / 28 | 27 / 28 | 233 | 115 / 107 | 7 / 12 / 7 / 13 / 8 / 8 | 0 |
+
+**Is the new test sharp?** The spec's six deliberate misreadings of port B (its section 10) were planted one at a time
+as changed defaults of port B, by scratch code outside the repository; port A was not touched.
+- **On `load3`'s bars.** The bars were loaded once, and the reconciliation's own real-bar test functions were run
+  against each planted port B: every key, the `dv` counts, the readings that change nothing on `dv`, and truncation.
+  With nothing planted, all of them pass.
+
+| Misreading of port B | Caught by the real-bar tests |
+|---|---|
+| Wilder's ATR (trap 1) | on both symbols: every key, the `dv` counts and truncation |
+| High - low on bar 0 (trap 2) | on both symbols, by the comparisons over the whole span (every key, truncation). The `dv` counts do not move |
+| `>` at 50 (trap 4) | no. It changes nothing on any real bar (section 4) |
+| The first level for `nz` (trap 10) | on BTC, by the comparisons over the whole span. The `dv` counts do not move |
+| The w >= v + 1 label filter (trap 15) | no. It changes nothing on any real bar (section 4) |
+| The Confirmed alarm as the label one bar later (trap 16) | on both symbols: every key, the `dv` counts and truncation |
+
+- **The synthetic part catches all six.** That is the reconciliation's and port B's 93 tests that read no market bars.
+  Between 23 and 57 of them fail for each misreading, and with nothing planted all 93 pass. The two that the real bars
+  cannot show (traps 4 and 15) are caught there, as in section 3.
+
+**Readings this pass made** (proposed for `DEVIATIONS.md`; none changes a number of the study).
+1. **The load end is written out** as 2026-11-13, which is `load3`'s default before both freezes. So these tests read
+   the span of record (PREREG 5.6: from the data start to 2026-11-13) once both freezes exist as well.
+2. **No claim market for AT.** PREREG 5.6 asks for agreement on the 4H bars of the claim markets too, for "every
+   series a rule reads". No AT row is a claim-market row: 6.11's are ST's and the six's, and AT is not one of the six
+   (1.2). Nor does any row read AT's line (XTL, XAT, XAX) on a claim market. So AT's reconciliation of record covers
+   gold and BTC only.
+3. **"Both BTC volume sources where volume is read"** (5.6) are the Binance volume of `load3`'s klines
+   (`Context3.volume(tf)`) and the tick volume (`Context3.volume(tf, source="tick")`).
+4. **5.6's truncation check on the real bars** cuts each series after its last bar that closes at or before
+   2021-01-01, 2024-01-01 and 2026-11-01, under the script's readings, for both ports and every series. Port B's own
+   test keeps its cut inside `dv`, after the bar that closes at or before 2021-06-15 12:00.
+5. **Run B of the two later starts** counts its offset from the market's first M1 bar, PREREG 3.5's data start as
+   `tradeiq3_data.py` reads it, and no longer from the timeframe's first bar as in the draft. The check is pass or
+   fail only; the merge checks of record are `DATA.md`'s.
+6. **Constants from `dv` only.** What the draft's tests recorded or bounded about the bars before 2021-01-01 was
+   dropped: `RECORDED`'s bar counts from the data start, `MERGE`, the floor on the labels counted from the data
+   start, and port B's count of bars with both MFI sums 0 and its bounds on the merge of a start one year later. Their
+   checks were replaced by pass-or-fail checks, or by the same count on `dv`. Port B's labels a year, flat stretches
+   and alternation of the labels now read `dv` too. The dropped values are not repeated here; PREREG 11 item 9 lists
+   their kinds.
+7. **Real-bar checks report pass or fail only**, as described above. A `dv` count may be shown in a failure message.
+8. **When a fixture skips.** It skips when the store lacks the symbol's first month or 2026-11, or when `load3`
+   raises `FileNotFoundError` (a store month or a kline file is missing). Any other error of `load3` fails the test.
+   The run of record had no skip.
+9. **Claims about every bar that are not counts stay over the whole span, as pass or fail.** They are: the
+   vectorised formulation, the invariants, the first values, `from_one`, and no MFI or RSI exactly 50 on any bar (the
+   claim of port B's docstring) in port B's test; `>` at 50 and the w >= v + 1 filter changing nothing on any bar, and
+   the last-bit readings moving some bit, in the reconciliation.
+
+**Open.**
+- Port A's module docstring (`backtesting/research/tradeiq3_ind_at.py`, its usage example) and port B's docstring
+  (`tests/tradeiq3_oracle_at.py`, "What the readings change on our bars") still name study 2's loader. That was the
+  loader of the draft reconciliation. Both are strings, which the static scan does not flag, and neither file was
+  part of this pass.
+- `DATA.md` (PREREG 2.4, 3.5) prints the merge checks of record: Part 2's two starts and Part 3's zero-volume run on
+  BTC 1H. This pass checks only that the two later starts merge before `dv`.
+- The readings above, and section 9's, are proposed entries. Logging them in `DEVIATIONS.md` before `run` (PREREG 5.6)
+  is not part of this pass.

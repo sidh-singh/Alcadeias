@@ -29,19 +29,27 @@ array ``src``; those are each port's own.
    pair of readings; series cut to 0-30 bars; volumes with zeros, runs of zeros, constant and integer volumes, and NaN
    volume with the RSI switch; exact ties of the close, the low and the high with the line; prices crossing zero
    (zeros of both signs); magnitudes from 1e-310 to 8e307.
-3. Real bars (skipped when the tick store is absent). XAUUSDm and BTCUSDm 1H / 4H / 1D from
-   ``tradeiq2_market.load(symbol, end="2026-11-13")`` and ``Context(mk).bars(tf)``: from each data start (gold
-   2016-01-03, BTC 2018-01-01) to 2026-11-13 00:00 UTC, and nothing after it. Gold with its tick volume, BTC with the
-   Binance volume (``Context.volume``, PREREG 2.3) and with its tick volume (row AT-TICK), and both with the RSI switch
-   (row AT-R). Asserted:
+3. Real bars: the reconciliation of record (PREREG 3.3, 5.6; skipped when the tick store is absent). XAUUSDm and
+   BTCUSDm 1H / 4H / 1D through study 4's shim, ``tradeiq3_market.load3(symbol, end="2026-11-13")`` (the end is
+   exclusive and is load3's own default before both freezes, written out) and ``Context3(mk).bars(tf)``: from each
+   data start (gold 2016-01-03, BTC 2018-01-01) to 2026-11-13 00:00 UTC, and nothing after it. Gold with its tick
+   volume; BTC with the Binance volume of the klines load3 sets (``Context3.volume``, PREREG 2.3) and with its tick
+   volume (``Context3.volume(tf, source="tick")``, row AT-TICK); both with the RSI switch (row AT-R). AT has no
+   claim-market rows (PREREG 6.11 names ST and the six), so no claim market is loaded. Asserted:
+   - the bars are load3's: from the data start, complete, nothing at or after the cut, BTC's klines set by load3;
    - every key identical with the defaults, and with each shared reading;
    - the event counts on ``dv`` (PREREG 3.1: 2021-01-01 -> 2026-11-13; the harness's decision bars, which close after
-     the start and fill before the end) equal to the values recorded at the reconciliation, for both ports. Counts
-     only: no rule is run and no profit or loss is computed;
+     the start and fill before the end) equal to the values recorded, for both ports. Counts only: no rule is run and
+     no profit or loss is computed;
    - the readings that change nothing on ``dv``, change nothing there;
    - the third opinion, the RMI port's ``ta.mfi`` (``tradeiq3_ind_rmi.mfi``), equals both ports' sums and MFI;
-   - two later starts (7 and 182 days, PREREG 3.5 Part 2) give the same values of every key but the RSI on ``dv``;
-   - cutting the bars at 2021-01-01 changes nothing before the cut.
+   - two later starts (the data start, the market's first M1 bar, + 7 and + 182 days: PREREG 3.5 Part 2) give the same
+     values of every key but the RSI on ``dv``, and their line and discrete keys merge before ``dv``;
+   - removing later bars changes no earlier value (PREREG 5.6's truncation check), both ports: cuts at 2021-01-01 and
+     at PREREG 7.5's 2024-01-01 and 2026-11-01.
+   Every real-bar check reports pass or fail only (``check``, ``real_bar_test``): a failure names the series, the
+   reading, the check and the keys that differ, and shows no value, bar, date or count from outside ``dv`` (PREREG
+   3.4; 11, item 9). Every constant recorded below comes from ``dv``.
 
 Outside the contract: bars whose hlc3, ranges or sums exceed the double range (about 1e308). There an na appears inside
 a series and the ports part ways (``test_beyond_the_double_range_the_ports_part``): port A refuses (study 1's helpers
@@ -53,6 +61,7 @@ Indicator.rtf"``, L1-L56; third-party code, cited, never copied).
 
 from __future__ import annotations
 
+import functools
 import inspect
 import itertools
 import math
@@ -63,9 +72,10 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from backtesting.data import store
 from backtesting.research import tradeiq3_ind_at as A
+from backtesting.research import tradeiq3_market as T3
 from backtesting.research import tradeiq_ind as I
-from backtesting.research import tradeiq_market as TM
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tradeiq3_oracle_at as B  # noqa: E402
@@ -750,62 +760,92 @@ def test_beyond_the_double_range_the_ports_part():
     assert np.isnan(rb["upper"][5:19]).all() and not rb["up_mode"].any() and np.all(rb["at"][14:] == 0.0)
 
 
-# ───────────────────────────── 3. the real bars (to 2026-11-13) ─────────────────────────────
+# ───────────────────────────── 3. the real bars: the reconciliation of record (load3) ─────────────────────────────
 
-SYMS = ("XAUUSDm", "BTCUSDm")
+SYMS = (T3.GOLD, T3.BTC)
 TFS = ("1H", "4H", "1D")
-END = "2026-11-13"                                          # PREREG 3.3: nothing at or after it is loaded
-DV = ("2021-01-01", END)                                    # PREREG 3.1: the window event counts may come from
-STARTS = {"XAUUSDm": "2016-01-01", "BTCUSDm": "2018-01-01"}  # tradeiq2_market.data_start (gold with its 2016 months)
-VARIANTS = {"XAUUSDm": ("mfi", "rsi"), "BTCUSDm": ("mfi", "tick", "rsi")}   # mfi: gold tick, BTC Binance volume
+END = "2026-11-13"                         # PREREG 3.3: nothing at or after it is loaded. load3's default end before
+                                           # both freezes, written out so that these tests read the same bars after
+DV = ("2021-01-01", END)                   # PREREG 3.1: the window event counts may come from
+DATA_START = {T3.GOLD: "2016-01-01", T3.BTC: "2018-01-01"}    # PREREG 2.1: the store month load3 reads from
+FIRST_DAY = {T3.GOLD: "2016-01-03", T3.BTC: "2018-01-01"}     # PREREG 5.6: the day each port starts on
+OFFSETS = (7, 182)                         # PREREG 3.5 Part 2: run B's offsets from the first M1 bar, in days
+CUTS = (DV[0], "2024-01-01", "2026-11-01")  # PREREG 5.6's truncation check: dv's start and 7.5's look-ahead cuts
+VARIANTS = {T3.GOLD: ("mfi", "rsi"), T3.BTC: ("mfi", "tick", "rsi")}   # mfi: gold tick, BTC Binance volume
 SIGNALS = ("raw_buy", "raw_sell", "BUY", "SELL", "confirmed_buy", "confirmed_sell", "price_cross", "candle_over",
            "candle_under")
 RSI_READINGS = ("atr_ma", "tr0", "sma_order", "switch_strict", "nz_prev", "cross_prev_strict", "barssince_base",
                 "barssince_none", "label_filter", "confirmed")      # the readings the RSI switch's path can meet
 
-# Recorded at the reconciliation (29 Nov 2026), both ports equal. Per symbol, timeframe and variant ("mfi": the script's
-# MFI switch with gold's tick volume / BTC's Binance volume; "tick": BTC's tick volume; "rsi": the RSI switch): the bars
-# from the data start to 2026-11-13; the dv decision bars; then on dv the counts of SIGNALS (raw buys, raw sells, BUY
-# labels, SELL labels, Confirmed BUY / SELL alarms, price crosses, candle crossovers, candle crossunders); and the
-# labels (BUY + SELL) per year of the decision (the UTC year of the bar's close, a close at exactly 00:00 on 1 January
-# counting for the year before) 2021 .. 2026 (2026 to 13 November). Counts only.
+# Recorded over dv, both ports equal: at the draft reconciliation (29 Nov 2026, on study 2's loader bars) and unchanged
+# at the reconciliation of record on load3's bars. Per symbol, timeframe and variant ("mfi": the script's MFI switch
+# with gold's tick volume / BTC's Binance volume; "tick": BTC's tick volume; "rsi": the RSI switch): the dv decision
+# bars; then on dv the counts of SIGNALS (raw buys, raw sells, BUY labels, SELL labels, Confirmed BUY / SELL alarms,
+# price crosses, candle crossovers, candle crossunders); and the labels (BUY + SELL) per year of the decision (the UTC
+# year of the bar's close, a close at exactly 00:00 on 1 January counting for the year before) 2021 .. 2026 (2026 to
+# 13 November). Counts only, from dv only.
 RECORDED = {
-    ("XAUUSDm", "1H", "mfi"): (63998, 34626, (1456, 1270, 421, 422, 419, 422, 3975, 1861, 1705),
+    ("XAUUSDm", "1H", "mfi"): (34626, (1456, 1270, 421, 422, 419, 422, 3975, 1861, 1705),
                                (142, 152, 141, 145, 145, 118)),
-    ("XAUUSDm", "1H", "rsi"): (63998, 34626, (1504, 1309, 431, 432, 430, 432, 4015, 1869, 1737),
+    ("XAUUSDm", "1H", "rsi"): (34626, (1504, 1309, 431, 432, 430, 432, 4015, 1869, 1737),
                                (144, 154, 147, 145, 149, 124)),
-    ("XAUUSDm", "4H", "mfi"): (17297, 9368, (434, 369, 120, 121, 119, 121, 1039, 556, 518), (44, 42, 41, 44, 36, 34)),
-    ("XAUUSDm", "4H", "rsi"): (17297, 9368, (453, 385, 127, 128, 126, 128, 1049, 556, 523), (48, 44, 43, 46, 36, 38)),
-    ("XAUUSDm", "1D", "mfi"): (2796, 1512, (69, 46, 15, 16, 15, 16, 175, 77, 86), (7, 7, 8, 4, 2, 3)),
-    ("XAUUSDm", "1D", "rsi"): (2796, 1512, (73, 49, 16, 17, 16, 17, 171, 77, 87), (7, 7, 8, 6, 2, 3)),
-    ("BTCUSDm", "1H", "mfi"): (77495, 51235, (1945, 1896, 539, 540, 539, 540, 5845, 2619, 2428),
+    ("XAUUSDm", "4H", "mfi"): (9368, (434, 369, 120, 121, 119, 121, 1039, 556, 518), (44, 42, 41, 44, 36, 34)),
+    ("XAUUSDm", "4H", "rsi"): (9368, (453, 385, 127, 128, 126, 128, 1049, 556, 523), (48, 44, 43, 46, 36, 38)),
+    ("XAUUSDm", "1D", "mfi"): (1512, (69, 46, 15, 16, 15, 16, 175, 77, 86), (7, 7, 8, 4, 2, 3)),
+    ("XAUUSDm", "1D", "rsi"): (1512, (73, 49, 16, 17, 16, 17, 171, 77, 87), (7, 7, 8, 6, 2, 3)),
+    ("BTCUSDm", "1H", "mfi"): (51235, (1945, 1896, 539, 540, 539, 540, 5845, 2619, 2428),
                                (181, 178, 173, 179, 206, 162)),
-    ("BTCUSDm", "1H", "tick"): (77495, 51235, (1923, 1850, 529, 530, 529, 529, 5745, 2614, 2424),
-                               (179, 176, 169, 175, 198, 162)),
-    ("BTCUSDm", "1H", "rsi"): (77495, 51235, (2007, 1956, 551, 552, 551, 552, 5893, 2638, 2447),
+    ("BTCUSDm", "1H", "tick"): (51235, (1923, 1850, 529, 530, 529, 529, 5745, 2614, 2424),
+                                (179, 176, 169, 175, 198, 162)),
+    ("BTCUSDm", "1H", "rsi"): (51235, (2007, 1956, 551, 552, 551, 552, 5893, 2638, 2447),
                                (181, 186, 173, 183, 210, 170)),
-    ("BTCUSDm", "4H", "mfi"): (19390, 12815, (523, 515, 152, 153, 152, 153, 1397, 641, 660), (53, 56, 44, 46, 50, 56)),
-    ("BTCUSDm", "4H", "tick"): (19390, 12815, (520, 499, 152, 153, 152, 153, 1383, 644, 651), (51, 58, 44, 46, 50, 56)),
-    ("BTCUSDm", "4H", "rsi"): (19390, 12815, (547, 530, 156, 157, 155, 157, 1393, 654, 671), (53, 58, 48, 46, 52, 56)),
-    ("BTCUSDm", "1D", "mfi"): (3233, 2136, (85, 89, 26, 27, 26, 27, 233, 111, 107), (7, 10, 7, 13, 8, 8)),
-    ("BTCUSDm", "1D", "tick"): (3233, 2136, (87, 89, 26, 27, 26, 27, 233, 111, 107), (5, 12, 7, 13, 8, 8)),
-    ("BTCUSDm", "1D", "rsi"): (3233, 2136, (91, 92, 27, 28, 27, 28, 233, 115, 107), (7, 12, 7, 13, 8, 8)),
+    ("BTCUSDm", "4H", "mfi"): (12815, (523, 515, 152, 153, 152, 153, 1397, 641, 660), (53, 56, 44, 46, 50, 56)),
+    ("BTCUSDm", "4H", "tick"): (12815, (520, 499, 152, 153, 152, 153, 1383, 644, 651), (51, 58, 44, 46, 50, 56)),
+    ("BTCUSDm", "4H", "rsi"): (12815, (547, 530, 156, 157, 155, 157, 1393, 654, 671), (53, 58, 48, 46, 52, 56)),
+    ("BTCUSDm", "1D", "mfi"): (2136, (85, 89, 26, 27, 26, 27, 233, 111, 107), (7, 10, 7, 13, 8, 8)),
+    ("BTCUSDm", "1D", "tick"): (2136, (87, 89, 26, 27, 26, 27, 233, 111, 107), (5, 12, 7, 13, 8, 8)),
+    ("BTCUSDm", "1D", "rsi"): (2136, (91, 92, 27, 28, 27, 28, 233, 115, 107), (7, 12, 7, 13, 8, 8)),
 }
 # On dv, the Confirmed alarms that are not the label one bar later (closed form: a raw signal of the other side two
 # bars after the labelled one, w = v + 2; spec step 10), per series as RECORDED's keys; 0 elsewhere.
 CONFIRMED_NOT_LABEL_LAG = {("XAUUSDm", "1H", "mfi"): 2, ("XAUUSDm", "1H", "rsi"): 1, ("XAUUSDm", "4H", "mfi"): 1,
                            ("XAUUSDm", "4H", "rsi"): 1, ("BTCUSDm", "1H", "tick"): 1, ("BTCUSDm", "4H", "rsi"): 1}
-# The merge of two starts (PREREG 3.5 Part 2): run B from the first bar opening 7 / 182 days after the first bar. Per
-# series, the bars after run B's start from which every discrete key and the line agree for good (port A).
-MERGE = {
-    ("XAUUSDm", "1H", "mfi"): (106, 40), ("XAUUSDm", "1H", "rsi"): (106, 40), ("XAUUSDm", "4H", "mfi"): (144, 88),
-    ("XAUUSDm", "4H", "rsi"): (144, 43), ("XAUUSDm", "1D", "mfi"): (37, 88), ("XAUUSDm", "1D", "rsi"): (63, 88),
-    ("BTCUSDm", "1H", "mfi"): (73, 49), ("BTCUSDm", "1H", "tick"): (73, 51), ("BTCUSDm", "1H", "rsi"): (122, 49),
-    ("BTCUSDm", "4H", "mfi"): (77, 53), ("BTCUSDm", "4H", "tick"): (77, 53), ("BTCUSDm", "4H", "rsi"): (84, 53),
-    ("BTCUSDm", "1D", "mfi"): (14, 36), ("BTCUSDm", "1D", "tick"): (14, 36), ("BTCUSDm", "1D", "rsi"): (62, 36),
-}
+# The keys of PREREG 3.5 Part 2's merge check: the line (its ATR is an SMA, so two starts agree bit for bit once
+# merged) and every discrete value a rule reads (the labels, the Confirmed alarms, XAX's price cross) with the mode and
+# the four counters behind them.
 MERGE_KEYS = ("at", "up_mode", "raw_buy", "raw_sell", "BUY", "SELL", "confirmed_buy", "confirmed_sell", "price_cross",
               "K1", "K2", "O1", "O2")
+
+
+def check(ok, *what) -> None:
+    """One check on the real bars, reported as pass or fail only (PREREG 3.4; 11, item 9). ``what`` names the series,
+    the reading and the check (and, for the recorded counts, the dv counts): never a value, a bar, a date or a count
+    from outside dv. (A bare ``assert`` on an expression holding arrays would let pytest print them, from the data
+    start, when it fails.)"""
+    if not bool(ok):
+        raise pytest.fail.Exception("real bars, failed: " + " / ".join(map(str, what)), pytrace=False) from None
+
+
+def check_identical(x, y, *what) -> None:
+    """``differences`` on the real bars: pass or fail, with the names of the keys that differ and nothing else."""
+    bad = differences(x, y)
+    check(not bad, *what, f"keys that differ: {bad}")
+
+
+def real_bar_test(fn):
+    """A real-bar test reports pass or fail only. Its ``check`` calls name what failed; any other error (an assert in a
+    helper, an error of a port, of numpy or of the shim) is reported by its type alone, because its message, or
+    pytest's explanation of a failed assert, could print an array, a bar or a value from the data start. pytest's
+    outcomes (a skip, a ``check``'s failure) are not ``Exception``s and pass through unchanged."""
+    @functools.wraps(fn)
+    def run(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001
+            kind = type(e).__name__
+        raise pytest.fail.Exception(f"real bars, failed: {fn.__name__} raised {kind} (its message is not shown)",
+                                    pytrace=False) from None
+    return run
 
 
 def decision_years(tc) -> np.ndarray:
@@ -814,57 +854,54 @@ def decision_years(tc) -> np.ndarray:
 
 
 def dv_counts(r, b) -> tuple:
-    """The recorded tuple of one output (``RECORDED``)."""
-    assert not (r["raw_buy"] & r["raw_sell"]).any() and not (r["BUY"] & r["SELL"]).any()
+    """The recorded tuple of one output (``RECORDED``): dv counts only."""
     lab = (r["BUY"] | r["SELL"]) & b.dv
     yr = decision_years(b.tc)
-    return (len(b.c), int(b.dv.sum()), tuple(int((r[k] & b.dv).sum()) for k in SIGNALS),
+    return (int(b.dv.sum()), tuple(int((r[k] & b.dv).sum()) for k in SIGNALS),
             tuple(int((lab & (yr == y)).sum()) for y in range(2021, 2027)))
 
 
 @pytest.fixture(scope="module")
 def real():
-    """Per symbol, the 1H / 4H / 1D bars from the data start to 2026-11-13 00:00 UTC (exclusive), from
-    ``tradeiq2_market.load(symbol, end="2026-11-13")`` and ``Context(mk).bars(tf)``, with the dv decision mask, the
-    tick volume and (BTC) the Binance volume; the M1 bars are released at once (one symbol's in memory at a time).
+    """Per symbol, the 1H / 4H / 1D bars from the data start to 2026-11-13 00:00 UTC (exclusive), through the shim:
+    ``tradeiq3_market.load3(symbol, end="2026-11-13")`` and ``Context3(mk).bars(tf)``, with the dv decision mask, the
+    tick volume (``Context3.volume(tf, source="tick")``) and for BTC the Binance volume of the klines load3 set
+    (``Context3.volume(tf)``, PREREG 2.3). The M1 bars are released at once (one symbol's in memory at a time).
     ``run(symbol, tf, variant, port, **kw)`` runs a port on them (variant "mfi": gold's tick / BTC's Binance volume,
     "tick", "rsi": the RSI switch); the runs with the script's readings are cached."""
-    from backtesting.data import store
-    from backtesting.research import tradeiq2_market as M2
     cache, outs = {}, {}
 
     def get(symbol):
         if symbol not in cache:
-            start = M2.data_start(symbol)
+            start = DATA_START[symbol]
             months = set(store.available_months(symbol))
             if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
                 pytest.skip(f"the tick store of {symbol} is not on this machine")
             try:
-                mk = M2.load(symbol, end=END)
-            except M2.HoldOutError as e:                           # study 2 not frozen on this machine
-                pytest.skip(str(e))
-            n_m1, m1_last = len(mk.t), int(mk.t[-1])
-            iz = int(np.searchsorted(mk.t, TM.s_of(DV[1]), side="left"))
-            ctx = M2.Context(mk)
+                mk = T3.load3(symbol, end=END)
+            except FileNotFoundError:                              # a store month or a kline file is missing
+                pytest.skip(f"the store or the Binance klines of {symbol} are not complete on this machine")
+            info = dict(start=start, shim_start=T3.DATA_START[symbol], n_m1=len(mk.t), m1_first=int(mk.t[0]),
+                        m1_last=int(mk.t[-1]), end_s=int(mk.end_s),
+                        klines=None if mk.klines is None else dict(mk.klines),
+                        kline_day=T3.kline_last_day(mk) if symbol == T3.BTC else None,
+                        iz=int(np.searchsorted(mk.t, T3.s_of(DV[1]), side="left")))
+            ctx = T3.Context3(mk)
             rows = {}
             for tf in TFS:
                 bb = ctx.bars(tf)
-                binance = None
-                if symbol.startswith("BTC"):
-                    try:
-                        binance = np.array(ctx.volume(tf), np.float64)
-                    except FileNotFoundError:                      # the klines are not on this machine
-                        pytest.skip("the Binance klines are not on this machine")
+                tick = np.array(ctx.volume(tf, source="tick"), np.float64)
+                binance = np.array(ctx.volume(tf), np.float64) if symbol == T3.BTC else None   # load3's klines
                 rows[tf] = NS(t=bb.t.copy(), tc=bb.tc.copy(), o=bb.o.copy(), h=bb.h.copy(), l=bb.l.copy(),
-                              c=bb.c.copy(), tick=np.array(bb.vol, np.float64), complete=bb.complete.copy(),
-                              binance=binance, dv=(bb.tc > TM.s_of(DV[0])) & (bb.ex < iz))
+                              c=bb.c.copy(), tick=tick, binance=binance, complete=bb.complete.copy(),
+                              dv=(bb.tc > T3.s_of(DV[0])) & (bb.ex < info["iz"]))
             del ctx, mk
-            cache[symbol] = NS(start=start, n_m1=n_m1, m1_last=m1_last, iz=iz, bars=rows)
+            cache[symbol] = NS(**info, bars=rows)
         return cache[symbol]
 
     def vol(symbol, tf, variant):
         b = get(symbol).bars[tf]
-        return {"mfi": b.binance if symbol.startswith("BTC") else b.tick, "tick": b.tick, "rsi": None}[variant]
+        return {"mfi": b.binance if symbol == T3.BTC else b.tick, "tick": b.tick, "rsi": None}[variant]
 
     def run(symbol, tf, variant, port, **kw):
         key = (symbol, tf, variant, port)
@@ -882,30 +919,56 @@ def real():
 
 
 @pytest.mark.parametrize("symbol", SYMS)
-def test_real_bars_from_the_data_start_and_nothing_after_the_end(symbol, real):
+@real_bar_test
+def test_real_bars_come_from_load3_from_the_data_start_and_nothing_after_the_end(symbol, real):
+    """load3's market (PREREG 3.3, 5.6): from the data start of PREREG 2.1 (the store month load3 reads from; each
+    timeframe's first bar opens on 5.6's day) to 2026-11-13 00:00 UTC, exclusive; BTC's klines set by load3 with 2.3's
+    last_day, and nobody else's; complete, finite bars; every volume finite and at least 0, BTC's two sources
+    different; dv is exactly the bars that close inside (2021-01-01 00:00, 2026-11-13 00:00)."""
     data = real.get(symbol)
-    z = TM.s_of(END)
-    assert data.start == STARTS[symbol] and data.m1_last + 60 <= z and data.iz == data.n_m1
+    z, d0 = T3.s_of(END), T3.s_of(DV[0])
+    check(data.shim_start == data.start and T3.window_span3("dv", symbol) == DV, symbol, "the shim's data start and dv")
+    check(data.end_s == z and data.m1_last + 60 <= z and data.iz == data.n_m1, symbol,
+          "load3's end: nothing at or after 2026-11-13 00:00 UTC")
+    if symbol == T3.BTC:
+        check(data.klines is not None and data.klines["last_day"] == data.kline_day, symbol,
+              "the klines set by load3, with PREREG 2.3's last_day")
+    else:
+        check(data.klines is None, symbol, "no klines")
+    first = T3.s_of(FIRST_DAY[symbol])
+    check(first <= data.m1_first < first + 86400, symbol, "the first M1 bar lies on the data start's day")
     for tf, b in data.bars.items():
-        assert bool(b.complete.all()) and int(b.tc[-1]) <= z and np.isfinite(b.c).all(), tf
-        assert int(b.t[0]) >= TM.s_of(data.start) and int(b.t[0]) < TM.s_of(data.start) + 3 * 86400, tf
-        assert int(b.tc[b.dv][0]) > TM.s_of(DV[0]) and int(b.tc[b.dv][-1]) < z, tf
-        assert np.isfinite(b.tick).all() and (b.tick >= 0).all(), tf
-        if b.binance is not None:
-            assert len(b.binance) == len(b.c) and np.isfinite(b.binance).all() and (b.binance >= 0).all(), tf
-            assert not np.array_equal(b.binance, b.tick), tf
+        check(first <= int(b.t[0]) < first + 86400, symbol, tf, "the first bar opens on the data start's day")
+        check(bool(b.complete.all()) and int(b.tc[-1]) <= z and np.isfinite(np.c_[b.o, b.h, b.l, b.c]).all(),
+              symbol, tf, "complete, finite bars that close by the cut")
+        tcd = b.tc[b.dv]
+        check(tcd.size > 0 and int(tcd[0]) > d0 and int(tcd[-1]) < z, symbol, tf, "dv inside its span")
+        check(np.array_equal(b.dv, (b.tc > d0) & (b.tc < z)), symbol, tf, "dv: every bar closing inside its span")
+        check(b.tick.shape == b.c.shape and np.isfinite(b.tick).all() and (b.tick >= 0).all(), symbol, tf,
+              "tick volume")
+        if symbol == T3.BTC:
+            check(b.binance.shape == b.c.shape and np.isfinite(b.binance).all() and (b.binance >= 0).all(), symbol,
+                  tf, "Binance volume")
+            check(not np.array_equal(b.binance, b.tick), symbol, tf, "two volume sources")
+        else:
+            check(b.binance is None, symbol, tf, "no Binance volume")
 
 
 @pytest.mark.parametrize("symbol", SYMS)
+@real_bar_test
 def test_real_bars_every_key_bit_for_bit(symbol, real):
-    for tf in TFS:
+    for tf, b in real.get(symbol).bars.items():
         for variant in VARIANTS[symbol]:
             ra, rb = real.run(symbol, tf, variant, "A"), real.run(symbol, tf, variant, "B")
-            assert_identical(ra, rb, symbol, tf, variant)
-            assert (ra["BUY"].sum() + ra["SELL"].sum()) > 50, (symbol, tf, variant)     # gold 1D has the fewest
+            check_identical(ra, rb, symbol, tf, variant)
+            check(not (ra["raw_buy"] & ra["raw_sell"]).any() and not (ra["BUY"] & ra["SELL"]).any(), symbol, tf,
+                  variant, "one side per bar")
+            check(int(((ra["BUY"] | ra["SELL"]) & b.dv).sum()) > 30, symbol, tf, variant,
+                  "labels on dv (gold 1D has the fewest, 31)")
 
 
 @pytest.mark.parametrize("symbol", SYMS)
+@real_bar_test
 def test_real_bars_every_reading_bit_for_bit(symbol, real):
     """Each shared reading alone, with the MFI switch (gold's tick volume, BTC's Binance volume), and those the RSI
     switch's path can meet with the RSI switch."""
@@ -913,24 +976,26 @@ def test_real_bars_every_reading_bit_for_bit(symbol, real):
         for variant, names in (("mfi", tuple(ALTERNATIVES)), ("rsi", RSI_READINGS)):
             for k in names:
                 kw = {k: ALTERNATIVES[k]}
-                assert_identical(real.run(symbol, tf, variant, "A", **kw), real.run(symbol, tf, variant, "B", **kw),
-                                 symbol, tf, variant, kw)
+                check_identical(real.run(symbol, tf, variant, "A", **kw), real.run(symbol, tf, variant, "B", **kw),
+                                symbol, tf, variant, kw)
 
 
 @pytest.mark.parametrize("symbol", SYMS)
+@real_bar_test
 def test_real_bars_recorded_dv_counts(symbol, real):
-    """The dv counts recorded at the reconciliation, for both ports: a guard against either port changing (counts, no
-    profit or loss)."""
+    """The dv counts recorded, for both ports: a guard against either port, or the bars, changing (counts, no profit or
+    loss)."""
     for tf, b in real.get(symbol).bars.items():
         for variant in VARIANTS[symbol]:
             want = RECORDED[(symbol, tf, variant)]
             for port in ("A", "B"):
                 got = dv_counts(real.run(symbol, tf, variant, port), b)
-                assert got == want, (symbol, tf, variant, port, got)
-            assert sum(want[3]) == want[2][2] + want[2][3]
+                check(got == want, symbol, tf, variant, port, f"the dv counts {got}")
+            check(sum(want[2]) == want[1][2] + want[1][3], symbol, tf, variant, "the labels per year add up")
 
 
 @pytest.mark.parametrize("symbol", SYMS)
+@real_bar_test
 def test_real_bars_what_never_happens_on_dv(symbol, real):
     """Facts of these bars on dv that decide which readings can matter there (the notes' section 4): no MFI or RSI is
     exactly 50 (trap 4); no close, low or high equals the line (the ties of L45-L51); no two raw signals of opposite
@@ -940,38 +1005,40 @@ def test_real_bars_what_never_happens_on_dv(symbol, real):
     for tf, b in real.get(symbol).bars.items():
         dv = b.dv
         for variant in VARIANTS[symbol]:
+            what = (symbol, tf, variant)
             r = real.run(symbol, tf, variant, "A")
             osc = r["rsi"] if variant == "rsi" else r["mfi"]
-            assert not np.any(osc[dv] == 50.0), (symbol, tf, variant)
-            for x in (b.c, b.l, b.h):
-                assert not np.any(x[dv] == r["at"][dv]), (symbol, tf, variant)
+            check(not np.any(osc[dv] == 50.0), *what, "an oscillator of exactly 50 on dv")
+            for name, x in (("close", b.c), ("low", b.l), ("high", b.h)):
+                check(not np.any(x[dv] == r["at"][dv]), *what, f"a {name} on the line on dv")
             ix = np.flatnonzero(r["raw_buy"] | r["raw_sell"])
             side = np.where(r["raw_buy"][ix], 1, -1)
             flip = (side[1:] != side[:-1]) & dv[ix[1:]]
-            assert not np.any((np.diff(ix) == 1) & flip), (symbol, tf, variant)
+            check(not np.any((np.diff(ix) == 1) & flip), *what, "opposite raw signals one bar apart on dv")
             lab = np.flatnonzero((r["BUY"] | r["SELL"]) & dv)
-            assert np.all(r["BUY"][lab[1:]] != r["BUY"][lab[:-1]]), (symbol, tf, variant)
+            check(np.all(r["BUY"][lab[1:]] != r["BUY"][lab[:-1]]), *what, "a label repeating a side on dv")
             if variant != "rsi":
-                assert not np.any((r["upper"] == 0.0) & (r["lower"] == 0.0) & dv), (symbol, tf, variant)
+                check(not np.any((r["upper"] == 0.0) & (r["lower"] == 0.0) & dv), *what, "both MFI sums 0 on dv")
             a1, a3 = np.r_[NAN, r["at"][:-1]], np.r_[NAN, NAN, NAN, r["at"][:-3]]
             raw_dv = (r["raw_buy"] | r["raw_sell"]) & dv
             share = (raw_dv & (a1 == a3)).sum() / raw_dv.sum()
-            assert 0.99 < share <= 1.0, (symbol, tf, variant, share)
+            check(0.99 < share <= 1.0, *what, f"the share of dv raw signals after a flat stretch {share:.4f}")
 
 
 @pytest.mark.parametrize("symbol", SYMS)
+@real_bar_test
 def test_real_bars_the_readings_that_change_nothing_on_dv(symbol, real):
     """On dv these readings change no key (so the script's literal reading and its alternative are the same signal
     there): ``switch_strict`` and ``label_filter="alternate"`` (no exact 50, no w = v + 1: on no bar at all),
-    ``tr0="hl"``, ``mfi_bar0`` and ``nz_prev="level"`` (their differences end in the first days of the data),
-    ``barssince_none="zero"`` (the first weeks). The last-bit readings (``sma_order``, ``tp_order``, ``sum_order``)
-    move no event and no counter on dv. The Confirmed alarm is the label one bar later on every dv bar but
-    ``CONFIRMED_NOT_LABEL_LAG``'s."""
+    ``tr0="hl"``, ``mfi_bar0``, ``nz_prev="level"`` and ``barssince_none="zero"`` (whatever they change ends before
+    dv). The last-bit readings (``sma_order``, ``tp_order``, ``sum_order``) move no event and no counter on dv. The
+    Confirmed alarm is the label one bar later on every dv bar but ``CONFIRMED_NOT_LABEL_LAG``'s."""
     events = ("raw_buy", "raw_sell", "BUY", "SELL", "confirmed_buy", "confirmed_sell", "price_cross", "candle_over",
               "candle_under", "K1", "K2", "O1", "O2")
     for tf, b in real.get(symbol).bars.items():
         dv = b.dv
         for variant in VARIANTS[symbol]:
+            what = (symbol, tf, variant)
             r = real.run(symbol, tf, variant, "A")
             nothing = [("switch_strict", True), ("label_filter", "alternate"), ("tr0", "hl"), ("nz_prev", "level"),
                        ("barssince_none", "zero")]
@@ -981,30 +1048,34 @@ def test_real_bars_the_readings_that_change_nothing_on_dv(symbol, real):
                 q = real.run(symbol, tf, variant, "A", **{k: alt})
                 bad = [key for key in A.KEYS
                        if not np.array_equal(q[key][dv].view(np.uint8), r[key][dv].view(np.uint8))]
-                assert not bad, (symbol, tf, variant, k, bad)
+                check(not bad, *what, k, f"keys that differ on dv: {bad}")
                 if k in ("switch_strict", "label_filter"):
-                    assert not differences(q, r), (symbol, tf, variant, k)
+                    check(not differences(q, r), *what, k, "a change on some bar")
             for k, alt in (("sma_order", "running"), ("tp_order", "rtl"), ("sum_order", "running")):
                 if variant == "rsi" and k != "sma_order":
                     continue
                 q = real.run(symbol, tf, variant, "A", **{k: alt})
-                assert differences(q, r), (symbol, tf, variant, k)                      # last bits move
-                assert all(np.array_equal(q[e][dv], r[e][dv]) for e in events), (symbol, tf, variant, k)
+                check(differences(q, r), *what, k, "the last bits move")
+                check(all(np.array_equal(q[e][dv], r[e][dv]) for e in events), *what, k, "an event moves on dv")
             lag = np.r_[False, r["BUY"][:-1]], np.r_[False, r["SELL"][:-1]]
             off = (r["confirmed_buy"] != lag[0]) | (r["confirmed_sell"] != lag[1])
-            assert int(off[dv].sum()) == CONFIRMED_NOT_LABEL_LAG.get((symbol, tf, variant), 0), (symbol, tf, variant)
-            assert not (r["confirmed_buy"] & ~lag[0] & dv).any() and not (r["confirmed_sell"] & ~lag[1] & dv).any()
-    if symbol.startswith("BTC"):                                 # port B's own reading: the RSI without its guard
+            n_off = int(off[dv].sum())
+            check(n_off == CONFIRMED_NOT_LABEL_LAG.get((symbol, tf, variant), 0), *what,
+                  f"dv's Confirmed alarms that are not the label one bar later {n_off}")
+            check(not (r["confirmed_buy"] & ~lag[0] & dv).any() and not (r["confirmed_sell"] & ~lag[1] & dv).any(),
+                  *what, "a Confirmed alarm without a label on the bar before, on dv")
+    if symbol == T3.BTC:                                         # port B's own reading: the RSI without its guard
         for tf, b in real.get(symbol).bars.items():
             q = B.at(b.o, b.h, b.l, b.c, novolumedata=True, rsi_guard="reference")
-            assert not differences(q, real.run(symbol, tf, "rsi", "B")), tf
+            check(not differences(q, real.run(symbol, tf, "rsi", "B")), symbol, tf, "port B's rsi_guard")
 
 
 @pytest.mark.parametrize("symbol", SYMS)
+@real_bar_test
 def test_real_bars_third_opinion_the_rmi_ports_mfi(symbol, real):
-    """``ta.mfi`` has no frozen house port (``tradeiq3_ind_common.py`` does not exist yet): the RMI port's own
-    ``mfi`` (``tradeiq3_ind_rmi.mfi``, written independently for another script of the study) gives the same upper,
-    lower and MFI as both ports, bit for bit, with both volumes."""
+    """``ta.mfi`` has no frozen house port (and no common module, PREREG 5.6): the RMI port's own ``mfi``
+    (``tradeiq3_ind_rmi.mfi``, written independently for another script of the study) gives the same upper, lower and
+    MFI as both ports, bit for bit, with both volumes."""
     from backtesting.research import tradeiq3_ind_rmi as RMI
     for tf in TFS:
         for variant in VARIANTS[symbol]:
@@ -1012,49 +1083,62 @@ def test_real_bars_third_opinion_the_rmi_ports_mfi(symbol, real):
                 continue
             r = real.run(symbol, tf, variant, "A")
             up, lo, mf = RMI.mfi(r["tp"], real.vol(symbol, tf, variant), 14)
-            assert bits(up, r["upper"]) and bits(lo, r["lower"]) and bits(mf, r["mfi"]), (symbol, tf, variant)
+            check(bits(up, r["upper"]) and bits(lo, r["lower"]) and bits(mf, r["mfi"]), symbol, tf, variant,
+                  "the RMI port's ta.mfi")
 
 
 @pytest.mark.parametrize("symbol", SYMS)
+@real_bar_test
 def test_real_bars_two_later_starts_merge_before_dv(symbol, real):
     """PREREG 3.5 Part 2 (spec section 6): the line has path memory, so two starts give the same values only from the
     bar where the line ratchets past both runs' levels, and the labels once both have the same latest raw buy and raw
-    sell. Run B starts at the first bar opening 7 or 182 days after the first bar: every key but the RSI (a Wilder
-    average) is identical on every dv bar, and the discrete keys and the line agree for good ``MERGE`` bars after run
-    B's start (all in 2016 or 2018). Port A; the two ports are identical on both runs' bars (above)."""
-    for tf, b in real.get(symbol).bars.items():
+    sell. Run B starts at the first bar of the timeframe that opens at or after the data start plus 7 or 182 days,
+    the data start being the market's first M1 bar (3.5's "gold's data start plus 182 days is 2016-07-03", as
+    ``tradeiq3_data`` reads it). Every key but the RSI (a Wilder average) is identical on every dv bar, and the line
+    and the discrete keys (``MERGE_KEYS``) agree for good from a bar that closes before dv starts. Pass or fail only:
+    DATA.md prints the merge checks of record (PREREG 2.4, 3.5). Port A; the two ports are identical on both runs'
+    bars (above)."""
+    data = real.get(symbol)
+    a0, d0 = data.m1_first, T3.s_of(DV[0])
+    for tf, b in data.bars.items():
         for variant in VARIANTS[symbol]:
             full = real.run(symbol, tf, variant, "A")
             v = real.vol(symbol, tf, variant)
-            got = []
-            for days in (7, 182):
-                s = int(np.searchsorted(b.t, b.t[0] + days * 86400))
+            for days in OFFSETS:
+                what = (symbol, tf, variant, f"run B from the data start + {days} days")
+                s = int(np.searchsorted(b.t, a0 + days * 86400, side="left"))
                 part = A.at(b.o[s:], b.h[s:], b.l[s:], b.c[s:], None if v is None else v[s:],
                             novolumedata=variant == "rsi")
                 tail = {k: x[s:] for k, x in full.items()}
                 dv = b.dv[s:]
                 bad = [k for k in A.KEYS if k != "rsi" and
                        not np.array_equal(tail[k][dv].view(np.uint8), part[k][dv].view(np.uint8))]
-                assert not bad, (symbol, tf, variant, days, bad)
+                check(not bad, *what, f"keys that differ on dv: {bad}")
                 m = 0
                 for k in MERGE_KEYS:
                     x, y = tail[k], part[k]
                     ne = np.flatnonzero(x.view(np.uint64) != y.view(np.uint64) if x.dtype.kind == "f" else x != y)
                     m = max(m, int(ne[-1]) + 1 if ne.size else 0)
-                got.append(m)
-                assert int(b.tc[s + m]) < TM.s_of(DV[0]), (symbol, tf, variant, days)
-            assert tuple(got) == MERGE[(symbol, tf, variant)], (symbol, tf, variant, got)
+                check(s + m < len(b.tc) and int(b.tc[s + m]) < d0, *what, "the merge comes before dv")
 
 
 @pytest.mark.parametrize("symbol", SYMS)
-def test_real_bars_a_cut_at_the_window_start_changes_nothing_before_it(symbol, real):
-    """No look-ahead: both ports on the bars up to the last one closing by 2021-01-01 give the full run's values."""
+@real_bar_test
+def test_real_bars_removing_later_bars_changes_no_earlier_value(symbol, real):
+    """No look-ahead (PREREG 5.6's truncation check), both ports, every variant, the script's readings: the series cut
+    after its last bar that closes at or before each of ``CUTS`` (dv's start, and PREREG 7.5's 2024-01-01 and
+    2026-11-01) gives, on every bar it keeps, the full run's bits; and the two ports agree on the cut series."""
     for tf, b in real.get(symbol).bars.items():
-        k = int(np.searchsorted(b.tc, TM.s_of(DV[0]), side="right"))
-        for variant in VARIANTS[symbol]:
-            v = real.vol(symbol, tf, variant)
-            kw = dict(novolumedata=variant == "rsi")
-            ra, rb = both(b.o[:k], b.h[:k], b.l[:k], b.c[:k], None if v is None else v[:k], **kw)
-            assert_identical(ra, rb, symbol, tf, variant)
-            full = real.run(symbol, tf, variant, "A")
-            assert_identical(ra, {key: x[:k] for key, x in full.items()}, symbol, tf, variant)
+        for cut in CUTS:
+            k = int(np.searchsorted(b.tc, T3.s_of(cut), side="right"))
+            check(0 < k < len(b.c) and (cut == DV[0] or bool(b.dv[k - 1])), symbol, tf, cut, "the cut")
+            for variant in VARIANTS[symbol]:
+                what = (symbol, tf, variant, f"cut at {cut}")
+                v = real.vol(symbol, tf, variant)
+                ra, rb = both(b.o[:k], b.h[:k], b.l[:k], b.c[:k], None if v is None else v[:k],
+                              novolumedata=variant == "rsi")
+                check_identical(ra, rb, *what, "A and B on the cut bars")
+                for port, r in (("A", ra), ("B", rb)):
+                    full = real.run(symbol, tf, variant, port)
+                    check_identical(r, {key: x[:k] for key, x in full.items()}, *what,
+                                    f"{port}: the cut against the full run")

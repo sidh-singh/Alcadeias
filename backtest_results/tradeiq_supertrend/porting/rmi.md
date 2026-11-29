@@ -468,3 +468,243 @@ These are written before any RMI rule result exists. Nothing here changes the si
    - **Also open.** PREREG 5.6 runs the reconciliation of record on `load3`'s bars, after the shim exists. This
      reconciliation used study 2's `load`, as its task said. Its recorded constants should hold there if the bars are
      the same; if they differ, the test says where.
+
+## 9. Reconciliation of record (load3)
+
+Written 29 Nov 2026, after the plan's freeze and before any rule of study 4 was run. This is the reconciliation the
+plan requires on the shim's bars (PREREG 3.3, 5.6; 9.2, step 5), with RMI-R's RSI-only line (PREREG 5.6, 6.3).
+Sections 1-8 above describe the draft reconciliation on study 2's loader bars and stay as written; section 8's item 5
+(RMI-R's line, open then) is settled here. Everything below is about indicator values and event counts: no RMI rule was
+run and no profit or loss was computed. Every count comes from `dv`. Every check over the whole span is reported as
+pass or fail only.
+
+**What changed in the tests.**
+- The real-bar fixtures of `tests/test_tradeiq3_ind_rmi.py` (the reconciliation) and `tests/test_tradeiq3_ind_rmi_b.py`
+  (port B's own tests) load their bars through study 4's shim: `tradeiq3_market.load3(symbol, end="2026-11-13")`,
+  then `Context3(mk).bars(tf)`.
+  - The end is exclusive. It is `load3`'s own default before both freezes, written out so that the tests read the
+    same bars after the freezes.
+  - The last M1 bar read ends by 2026-11-13 00:00 UTC, and nothing at or after that instant is loaded, M1 bars and
+    klines alike.
+- The volumes are the ones `Context3` serves: every market's tick volume and, for BTC, the Binance volume of the
+  klines that `load3` sets (PREREG 2.3). RMI-R's line is also run with the constant volume of 1 that the RMI rule
+  module hands port A (`tradeiq3_rules_rmi.RSI_ONLY_VOLUME`): that is its production call.
+- Port A's own tests (`tests/test_tradeiq3_ind_rmi_a.py`) use synthetic bars only. There was nothing to move, and the
+  file is unchanged.
+- No RMI test calls study 2's loader any more. `tests/test_tradeiq3_static.py` finds nothing in the five RMI files
+  (the two ports and the three test files) and tolerates no draft load for `rmi`.
+- Each real-bar check reports pass or fail only.
+  - A failure names the series, the reading and the outputs that differ (for a recorded count, the `dv` counts).
+  - An exception is reported by its type only, because an error message can name a bar or a value.
+  - Nothing prints an array, a value, a bar or a count outside `dv`. A plain `assert` on an expression holding arrays
+    would let pytest print them, from the data start.
+
+**The new input: RMI-R's line (`osc`).**
+- Both ports gained the input after the draft reconciliation, each without the other's code. `osc="rsi_mfi"` is the
+  script as written. `osc="rsi"` is RMI-R's line, "RSI(14) alone in place of x" (PREREG 6.3).
+  - Port A lists it among its readings, port B as an input of the rows. The name and the values are the same, so the
+    reconciliation maps it one to one.
+- Both ports put the RSI in the four places that read x: the bar before and this bar against 66 (L31-L32), this bar
+  against 30 (L33), and the SELL level (L36). The levels, the strict tests, the EMA's direction and the state are
+  unchanged.
+- **One mismatch: what the output `rsi_mfi` holds under `osc="rsi"`.**
+  - **The difference.** Port A made it the line itself, the RSI. Port B kept L25's average there, computed but read by
+    no test, and kept the line in its trace only.
+  - They agreed on every event, every state and every other output: on 300 random series, `rsi_mfi` was the only
+    output that differed.
+  - **Who was right: port A.**
+    - The plan replaces x itself, and the contract's output for x is `rsi_mfi` (section 2: "the line x (L25)").
+    - By the rule of mismatches 2 and 3, each output is the value of its script expression as the script read that
+      way computes it. Read as RMI-R, the script computes x = RSI(14) at L25.
+    - The events stay a function of `rsi_mfi` and the EMA under every input. The average would move with the volume
+      although RMI-R reads none. Under the rule module's constant volume of 1 it would be a value no market has.
+    - The RMI rule module and its tests already read `rsi_mfi` as RMI-R's line.
+  - **The fix.** Port B's L25 is the RSI under `osc="rsi"`. Its trace's `x` is unchanged. Port A is unchanged.
+  - **Effect.** Only `rsi_mfi` under `osc="rsi"`. No event or state moved under any reading.
+  - **The test.** `test_mismatch_6`, by hand, on port B's hand test 1 with a close of 1202 from bar 15. The average is
+    exactly 66.0 on bar 14 and the RSI 36.0. The RSI line BUYs on bar 15; the script's line does not.
+- **Under `osc="rsi"` no event reads the volume.** Zero-volume runs, windows with both money flows 0 and the BTC volume
+  source move no RMI-R event: on the real bars the events and the state are the same with every source and with the
+  constant volume (below).
+
+**The default is unchanged.** Under `osc="rsi_mfi"`, given or left out, both ports give the same bits as the committed
+ports (commit 14e705a), on every output and on port B's trace. This is a scratch check, not part of the test files:
+- on synthetic bars: 2,028 runs, under every reading of each port;
+- on `load3`'s bars, on every series below with every volume source: port A under each of its 11 reading sets, port B
+  under the script's readings and its own three.
+
+So round 2's RMI rows, which read port A's state under the default line, read the same values as before (PREREG 3.6).
+
+**The series: ten.**
+- Gold and BTC at 1H, 4H and 1D, from each data start of PREREG 2.1 (gold 2016-01-03, BTC 2018-01-01).
+- The 4H bars of the four claim markets (PREREG 5.6, 6.11). EURUSDm, GBPUSDm and USDJPYm start in their first store
+  month (2017-11), USTECm in its own (2020-06).
+- All of them run to 2026-11-13 00:00 UTC, exclusive.
+
+**What was compared, and the result.** Port A was compared with port B on every bar from each series' data start:
+floats by their 64 bits (so 0.0 and −0.0 differ) with NaN on the same bars, the yes / no outputs exactly.
+
+| Check | Series | Result |
+|---|---|---|
+| All 28 outputs under the script's readings, with every volume source `Context3` serves (BTC: Binance and tick) | all ten | pass |
+| The same under each of port A's 11 alternative readings (RMI-R's line, `osc="rsi"`, included), with the study's volume | all ten | pass |
+| Port B's 4 own readings against port A's transcription | all ten | pass |
+| RMI-R's line with every volume source and with the rule module's constant volume of 1 | all ten | pass. The line is study 1's `tradeiq_ind.rsi(close, 14)` bit for bit; the conditions, the state and the signals are port A's closed form on that line; every output outside the line and what reads it is the script's; no volume moves anything but the MFI's three outputs |
+| RMI-R's line composed with each of port A's 10 other alternatives, and with port B's 4 own readings against port A's transcription | all ten | pass |
+| The event tables, each port's own, both lines, every volume (under RMI-R also the constant one) | all ten | pass. The signals alternate and each sits on its condition |
+| Truncation (5.6), both ports, both lines: each series cut after its last bar closing at or before 2024-01-01, and again at 2026-11-01 (PREREG 7.5's cuts) | all ten | pass |
+| The recorded `dv` counts, both ports: the signals per year with every volume source, the degenerate bars, and on gold and BTC what each reading changes | all ten | pass. Every count of sections 4 and 6 is unchanged; what RMI-R's line changes is new (below) |
+| RMI-R's recorded `dv` counts: the signals per year and the ties of the RSI at the levels | the six gold and BTC series | pass |
+| The bars themselves | all ten | pass: they start at the data start, nothing is at or after the cut, they are complete and finite, BTC's klines (and only BTC's) are set by `load3`, an hour without a kline has volume 0, and every volume is finite and not negative |
+| Port B's own real-bar checks, under both lines: the vectorised formulation bit for bit, the state machine's invariants, the first values, a cut inside `dv`, and its docstring's claims (no tie at a level, no flat EMA, the two RSI averages never both 0, the −0.0 of the loss and the EMA's SMA seed moving nothing) | all ten | pass |
+
+- **Identical.** With port B's `rsi_mfi` fixed, every comparison passed. No other mismatch was found, and no tolerance
+  was used.
+- **The rest of the reconciliation** (sections 2-5 of the test file) reads no market bars, and it covers `osc` too.
+  - The replay of both ports' own tests: 793 calls in port A's 100 test cases and 354 in port B's 74. 25 of port B's
+    calls use its own readings and have no counterpart; port A refuses 2 (a fractional threshold), as before.
+  - Random series with `osc` among the random readings; the hand-made series and the exact ties under both lines (the
+    RSI at exactly 66.0 and 30.0 included); every short series; inputs at their bounds.
+  - All of it passes.
+- **Running it.** All three files together ran 490 tests: 310 in the reconciliation, 100 in port A's file and 80 in
+  port B's, 66 of them on real bars. None was skipped. They took 318 s at a peak of 1.7 GB, through the agents' memory
+  lock.
+
+**Is the new test sharp?** Twelve misreadings were planted in copies of port B, kept in scratch outside the
+repository: six of RMI-R's line, and six of the script's readings as changed defaults (the spec's deliberate breaks of
+its section 10, and the "x / 0 is na" rule). Two more changes give the same doubles, as controls.
+- The reconciliation's real-bar tests ran against each copy as written, on `load3`'s bars of all ten series, with
+  port A unchanged. Seven of the ten ran: every output, the event tables, the recorded counts, every reading, the
+  degenerate bars, RMI-R's line and the truncation. The other three were left out: the bar checks read no port, and
+  port B's own readings and the compositions with RMI-R's line are the slowest and read the same outputs.
+- Port B as it is in the repository passed all seven first.
+
+| Misreading of port B | Caught on the real bars? | Caught by |
+|---|---|---|
+| Under RMI-R, `rsi_mfi` keeps L25's average (port B's first draft) | yes, on all six markets | every reading; RMI-R's line. No event moves |
+| `osc` ignored: the script's line under both values | yes, all six | the event tables; every reading; RMI-R's line |
+| Under RMI-R, L31's bar before read from the average | yes, all six | the same three |
+| Under RMI-R, L32 (this bar against 66) on the average | yes, all six | the same three |
+| Under RMI-R, L36 (the SELL level) on the average | yes, all six | the same three |
+| Under RMI-R, L33 (this bar against 30) on the average | no: with the levels 66 and 30 it can act only where the average is na (both money flows 0), and it changes nothing on these bars | the synthetic part: 31 cases fail |
+| `<=` on the previous bar of the BUY, i.e. `ta.crossover` (trap 6) | no: it needs the line at exactly 66.0 on the bar before, and it changes nothing on these bars | the synthetic part: 29 cases fail |
+| A crossing SELL (trap 7) | yes, all six | every output; the event tables; every reading; RMI-R's line |
+| x / 0 is na in every division (trap 5) | yes, all six | the same four |
+| The EMA seeded with the SMA of five closes (trap 8) | yes, all six | every output; every reading; RMI-R's line |
+| The simple range mean (trap 10) | yes, all six | the same three |
+| The band's delay on the close term only (trap 11) | yes, all six | the same three |
+| Controls, the same doubles: the average as rsi / 2 + mf / 2; RMI-R's line as rsi × 1.0 | no, as they must | none: both also pass the whole synthetic part (250 tests) |
+
+**`dv` on the claim markets.**
+- PREREG 3.1 defines `dv` for gold and BTC. On the claim markets the counts use the same span and the same rule: a
+  bar counts when it closes after 2021-01-01 00:00 and its fill (the first M1 bar at or after its close) comes before
+  2026-11-13 00:00.
+- On nine of the ten series these are exactly the bars that close inside the span. On USTECm 4H one such bar is left
+  out. The store holds no USTECm M1 bar from 2026-11-12 00:00 to the cut, so the 4H bar that opens on
+  2026-11-11 at 20:00 closes at 2026-11-12 00:00 and would fill only after 2026-11-13 00:00. (`porting/ppst.md`
+  section 9 found the same bar.)
+- The test records this one bar (`_DV_EDGE`).
+
+**The `dv` counts.**
+- **Gold and BTC.** Sections 4 and 6 hold on `load3`'s bars for both ports, unchanged: the signals per year with both
+  BTC volume sources, what each reading changes, and the degenerate bars.
+- **The claim markets, 4H** (tick volume; counted as in section 6; the window is 5.86 years):
+
+| Series | Bars | BUY / SELL | Signals a year | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Median gap (bars) | Positive |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| EURUSDm 4H | 9,419 | 68 / 69 | 23.4 | 26 | 30 | 20 | 24 | 25 | 12 | 42 | 57.2 % |
+| GBPUSDm 4H | 9,434 | 63 / 64 | 21.7 | 24 | 19 | 23 | 18 | 20 | 23 | 53 | 59.0 % |
+| USDJPYm 4H | 9,431 | 69 / 68 | 23.4 | 25 | 21 | 22 | 17 | 34 | 18 | 43.5 | 68.3 % |
+| USTECm 4H | 9,191 | 77 / 77 | 26.3 | 26 | 29 | 19 | 29 | 27 | 24 | 40 | 64.0 % |
+
+- Under the script's line the state is never empty on `dv`, on any of the ten series.
+- **Bars where a reading could bite**, on the claim markets' `dv`: the MFI at 100 because no typical price fell in 14
+  bars (lower = 0 < upper) on 0 / 3 / 6 / 10 bars (EURUSDm / GBPUSDm / USDJPYm / USTECm). There are no bars with both
+  money flows 0, no bars of zero volume, no exact ties of x (or of x on the bar before) at 66 or 30, no flat EMA, no
+  bars with both RSI averages 0 and no zero range sums.
+- **How close the data come to the tests** on the claim markets' `dv`:
+
+| Series | x to 66 | x to 30 | The EMA's move |
+|---|---|---|---|
+| EURUSDm 4H | 2.8e-3 | 2.6e-3 | 2.4e-9 |
+| GBPUSDm 4H | 8.8e-3 | 1.4e-4 | 2.9e-8 |
+| USDJPYm 4H | 4.1e-4 | 4.9e-3 | 3.0e-7 |
+| USTECm 4H | 5.2e-3 | 7.3e-3 | 2.0e-7 |
+
+- **RMI-R on `dv`** (gold and BTC; the test records the bars, the signals per year and the ties, `_DV_RSI_ONLY`). The
+  same with every volume source and with the constant volume. "Moved" counts the signals (bar and side) found on `dv`
+  in only one of RMI-R's list and the script's; "shared" those in both.
+
+| Series | BUY / SELL | Signals a year | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Moved | Shared | Median gap (bars) | Positive |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gold 1H | 167 / 168 | 57.1 | 52 | 58 | 60 | 58 | 47 | 60 | 662 | 75 | 73.5 | 63.2 % |
+| Gold 4H | 44 / 45 | 15.2 | 16 | 14 | 16 | 17 | 12 | 14 | 198 | 13 | 70.5 | 64.3 % |
+| Gold 1D | 6 / 6 | 2.0 | 5 | 2 | 2 | 0 | 0 | 3 | 20 | 4 | 91 | 73.9 % |
+| BTC 1H | 238 / 239 | 81.3 | 77 | 86 | 79 | 82 | 80 | 73 | 926 | 139 | 75 | 60.6 % |
+| BTC 4H | 66 / 67 | 22.7 | 19 | 24 | 25 | 19 | 31 | 15 | 274 | 32 | 74 | 57.0 % |
+| BTC 1D | 11 / 11 | 3.8 | 2 | 3 | 5 | 4 | 3 | 5 | 28 | 9 | 57 | 62.8 % |
+
+- RMI-R signals less often than the script: 30 % fewer on gold 1H, 34 % on 4H and 25 % on 1D, and 34-35 % fewer on
+  BTC 1H and 4H and 8 % on 1D (against the script with the Binance volume). Only 15-41 % of its signals fall on the
+  script's bar and side.
+- The RSI line is never exactly 66.0 or 30.0 on `dv`, nor on the bar before. Its closest approach to each level is:
+
+| Series | The RSI to 66 | The RSI to 30 |
+|---|---|---|
+| Gold 1H | 1.3e-3 | 1.1e-3 |
+| Gold 4H | 9.8e-3 | 1.5e-3 |
+| Gold 1D | 5.7e-4 | 2.1e-2 |
+| BTC 1H | 1.7e-3 | 1.3e-3 |
+| BTC 4H | 6.3e-3 | 2.2e-2 |
+| BTC 1D | 2.1e-2 | 7.8e-2 |
+
+  So, as for the script's line (section 6), no strictness choice of traps 6 and 7 and no order of operations can move
+  an RMI-R signal on these bars.
+
+**Readings this pass made** (proposed for `DEVIATIONS.md`; the first is the mismatch above, and none changes an event
+of a row):
+1. **RMI-R's line is the output `rsi_mfi`** (the mismatch above). Under `osc="rsi"`, `rsi_mfi` holds the RSI, a copy
+   of `rsi`, and no output holds L25's average. This is port A's reading; port B's first draft is withdrawn.
+2. **What `osc="rsi"` replaces.** The RSI takes x's place in all four operands that read it, the bar before's (L31)
+   included. The levels 66 and 30, the strictness of both tests (traps 6 and 7, with their alternatives), the EMA's
+   direction (L34, L37) and the state (L40-L46) are unchanged. Both ports read it so.
+3. **The volume under `osc="rsi"`.** It is still required (a missing volume is refused), and L24's MFI is still
+   computed: `tp`, `upper`, `lower` and `mf` are the script's, read by nothing. Both ports read it so.
+   - The consequence: no RMI-R event reads the volume. PREREG 3.5's zero-volume rule has nothing to decide for
+     RMI-R's events, and BTC's RMI-R rows need no klines (the rule module hands port A a constant volume of 1).
+4. **Which RSI.** L23's guarded RSI on the script's length. Under the defaults it is `tradeiq_ind.rsi(close, 14)` bit
+   for bit, checked on all ten series. Under the readings of traps 1-5 it is whatever they give.
+5. **RMI-R's warm-up.** Under the defaults the line starts on bar 14, as the average does, so PREREG 3.5's W = 77 for
+   RMI-R is unchanged. Under trap 3's first-value seed it starts on bar 1. No row uses that.
+6. **`osc` in the two ports' tables.** Port A lists it with its readings, port B as an input of the rows. The
+   reconciliation maps it one to one, by name and by value.
+7. **`dv` on the claim markets.** PREREG 3.1 names only gold and BTC, so its span and rule are applied to the claim
+   markets as they stand. The USTECm 4H edge bar falls out by that rule.
+8. **Every alternative reading on the claim markets, and RMI-R's line there.** They are compared there too, although
+   the claim rows read only the script's line and readings (6.11). RMI-R's `dv` counts are recorded for gold and BTC
+   only, the markets of its rows.
+9. **"Both BTC volume sources where volume is read" (5.6), for RMI-R.** Its events read no volume. It is compared with
+   the Binance volume, the tick volume and the rule module's constant volume of 1, and its events and state are the
+   same with all three.
+10. **5.6's truncation check on the real bars.** Each series is cut after its last bar closing at or before each of
+    7.5's cuts (2024-01-01, 2026-11-01), under both lines, with the study's volume, for both ports. Port B's own test
+    also keeps its cut at 2021-06-15 12:00, now under both lines.
+11. **The load end is written out** as 2026-11-13, which is `load3`'s default before both freezes. So these tests read
+    the same bars once both freezes exist.
+12. **When a fixture skips.** It skips when the store lacks the series' first month or 2026-11, or when `load3` raises
+    `FileNotFoundError` (the store or the klines are incomplete). The run of record had no skip.
+13. **Real-bar checks report pass or fail only**, and an exception by its type only, as described above.
+
+**Open.**
+- Port B's docstring section "What the readings change on our bars" still gives the draft's measurements on study 2's
+  loader bars, whole-span counts included (PREREG 11, item 9). It stays as written. On `dv` the counts on `load3`'s
+  bars are the same (above).
+- Port A's docstring says that the earlier reconciliation ran on study 2's loader bars and that `osc` "is reconciled
+  with port B in the reconciliation of record". Both statements now hold. Port A had no mismatch, so it was not
+  edited; its owner may want to name this section there.
+- Port B's trace key `x` now always equals `rsi_mfi`. It is kept, outside the contract.
+- The RMI rule module's tests (`tests/test_tradeiq3_rules_rmi.py`) were not run in this pass. They read `rsi_mfi` under
+  `osc="rsi"` as the RSI, the reading settled here, and port A did not change.
+- Section 3's table of 29 misreadings ran on study 2's loader bars. On `load3`'s bars the 12 misreadings above were
+  planted again, with two controls.
+- The readings above, the mismatch and its fix go to `DEVIATIONS.md` before `run`.

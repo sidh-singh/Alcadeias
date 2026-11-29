@@ -15,9 +15,13 @@ its section 8 and "l.N" a line of the script's plain-text copy.
    series of 0-20 bars (spec section 9).
 4. Truncation: the outputs up to bar T do not change when the bars after T are removed (every reading except the
    look-ahead one, which this test catches).
-5. Real bars (skipped when the tick store is absent): gold and BTC at 1H / 4H / 1D from the study's data start to
-   2026-11-13 (``tradeiq2_market.load`` then ``Context(mk).bars``; nothing later is loaded). Indicator values and
-   event counts only: no trade, no profit or loss.
+5. Real bars (skipped when the tick store is absent): gold and BTC at 1H / 4H / 1D, and the claim markets EURUSDm,
+   GBPUSDm, USDJPYm and USTECm at 4H (PREREG 5.6, 6.11), from each market's data start to 2026-11-13, through study
+   4's shim: ``tradeiq3_market.load3(symbol, end="2026-11-13")`` then ``Context3(mk).bars``; nothing later is
+   loaded. The volumes ``Context3`` serves (the tick volume; BTC's Binance volume from the klines ``load3`` sets,
+   PREREG 2.3) are passed to show that the script reads none. Indicator values and event counts only: no trade, no
+   profit or loss. Every check reports pass or fail only (``check``): never a value, a bar or a count before
+   2021-01-01 (PREREG 3.4; 11, item 9).
 
 Port A (``backtesting/research/tradeiq3_ind_ppst.py``) is not imported here; the two are compared elsewhere.
 """
@@ -831,74 +835,98 @@ def test_event_tables():
 
 # ───────────────────────────── 7. the real bars (to 2026-11-13) ─────────────────────────────
 
+REAL_SERIES = {"XAUUSDm": ("1H", "4H", "1D"), "BTCUSDm": ("1H", "4H", "1D"),
+               **{s: ("4H",) for s in ("EURUSDm", "GBPUSDm", "USDJPYm", "USTECm")}}     # PREREG 5.6, 6.11
+
+
+def check(ok, what) -> None:
+    """One check on the real bars, reported as pass or fail only (PREREG 3.4; 11, item 9): ``what`` names the series
+    and the check, and holds no value, bar or count before 2021-01-01. (A bare ``assert`` on an expression with
+    arrays in it would let pytest print them, from the data start, when it fails.)"""
+    if not bool(ok):
+        pytest.fail(f"real bars, failed: {what}", pytrace=False)
+
+
 @pytest.fixture(scope="module")
 def real():
-    """One symbol's 1H / 4H / 1D bars from the study's data start to 2026-11-13 00:00 UTC (exclusive), through
-    ``tradeiq2_market.load`` and ``Context(mk).bars``. Only the arrays the script reads are kept; one symbol's M1 bars
-    are in memory at a time."""
-    from backtesting.research import tradeiq2_market as M2
-    from backtesting.research import tradeiq_market as TM
+    """One market's bars from its data start to 2026-11-13 00:00 UTC (exclusive), through study 4's shim:
+    ``tradeiq3_market.load3(symbol, end="2026-11-13")`` and ``Context3(mk).bars`` (gold and BTC 1H / 4H / 1D, the
+    claim markets 4H), with the volumes ``Context3`` serves (``vols``: the tick volume, and for BTC the Binance volume
+    of the klines ``load3`` set). Only the arrays the script reads are kept; one market's M1 bars are in memory at a
+    time."""
+    from backtesting.research import tradeiq3_market as T3
 
     cache = {}
 
     def get(symbol):
         if symbol not in cache:
             cache.clear()
-            start = M2.data_start(symbol)
-            months = store.available_months(symbol)
-            if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
-                pytest.skip(f"the tick store of {symbol} is not on this machine")
             with pytest.MonkeyPatch.context() as mp:
                 mp.delenv("ALCADEIAS_STORE_DIR", raising=False)
-                mk = M2.load(symbol, end=REAL_END)
-                ctx = M2.Context(mk)
+                start = T3.DATA_START[symbol]
+                months = store.available_months(symbol)
+                if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
+                    pytest.skip(f"the tick store of {symbol} is not on this machine")
+                try:
+                    mk = T3.load3(symbol, end=REAL_END)
+                except FileNotFoundError:
+                    pytest.skip(f"the store or the Binance klines of {symbol} are not complete on this machine")
+                ctx = T3.Context3(mk)
                 out = {}
-                for tf in ("1H", "4H", "1D"):
+                for tf in REAL_SERIES[symbol]:
                     b = ctx.bars(tf)
+                    vols = {"tick": np.asarray(ctx.volume(tf, source="tick"), np.float64).copy()}
+                    if symbol == "BTCUSDm":                       # the default source: load3's klines
+                        vols["binance"] = np.asarray(ctx.volume(tf), np.float64).copy()
                     out[tf] = NS(t=b.t.copy(), tc=b.tc.copy(), o=b.o.copy(), h=b.h.copy(), l=b.l.copy(),
-                                 c=b.c.copy(), complete=b.complete.copy())
-                last_m1 = int(mk.t[-1])
+                                 c=b.c.copy(), complete=b.complete.copy(), vols=vols)
+                last_m1, end_s = int(mk.t[-1]), int(mk.end_s)
                 del ctx, mk
-            cache[symbol] = NS(bars=out, last_m1=last_m1, end_s=TM.s_of(REAL_END), s_of=TM.s_of)
+            cache[symbol] = NS(bars=out, last_m1=last_m1, end_s=end_s, cut_s=T3.s_of(REAL_END), s_of=T3.s_of)
         return cache[symbol]
     return get
 
 
-@pytest.mark.parametrize("symbol", ["XAUUSDm", "BTCUSDm"])
+@pytest.mark.parametrize("symbol", list(REAL_SERIES))
 def test_real_bars(symbol, real):
     got = real(symbol)
-    assert got.last_m1 + 60 <= got.end_s                                       # nothing at or after 2026-11-13
+    check(got.end_s == got.cut_s and got.last_m1 + 60 <= got.end_s, (symbol, "nothing at or after 2026-11-13"))
     for tf, b in got.bars.items():
-        assert int(b.tc[-1]) <= got.end_s and bool(b.complete.all()), tf
+        check(int(b.tc[-1]) <= got.end_s and bool(b.complete.all()), (symbol, tf, "complete bars"))
         r = O.ppst(b.o, b.h, b.l, b.c)
         n = len(b.c)
-        assert tuple(r) == O.KEYS and all(len(v) == n for v in r.values())
+        check(tuple(r) == O.KEYS and all(len(v) == n for v in r.values()), (symbol, tf, "the keys and lengths"))
         # where values exist (defaults): pivots from bar 4, the ATR from bar 9, the centre from the first pivot
-        assert np.all(np.isnan(r["ph"][:4])) and np.all(np.isnan(r["pl"][:4]))
+        check(np.all(np.isnan(r["ph"][:4])) and np.all(np.isnan(r["pl"][:4])), (symbol, tf, "no pivot before bar 4"))
         first = int(np.flatnonzero(~np.isnan(r["ph"]) | ~np.isnan(r["pl"]))[0])
-        assert np.all(np.isnan(r["centre"][:first])) and np.all(np.isfinite(r["centre"][first:]))
-        assert same(r["atr"], I.atr(b.h, b.l, b.c, 10)), tf                    # study 1's ATR, bit for bit
+        check(np.all(np.isnan(r["centre"][:first])) and np.all(np.isfinite(r["centre"][first:])),
+              (symbol, tf, "the centre from the first pivot"))
+        check(same(r["atr"], I.atr(b.h, b.l, b.c, 10)), (symbol, tf, "study 1's ATR, bit for bit"))
         bands = max(9, first)
         for k in ("up", "dn", "tup", "tdown", "tsl"):
-            assert np.all(np.isnan(r[k][:bands])) and np.all(np.isfinite(r[k][bands:])), (tf, k)
-        assert set(np.unique(r["trend"])) <= {-1, 1} and np.all(r["trend"][:bands + 1] == 1), tf
-        assert np.array_equal(r["change"], r["buy"] | r["sell"]), tf
+            check(np.all(np.isnan(r[k][:bands])) and np.all(np.isfinite(r[k][bands:])), (symbol, tf, k, "its values"))
+        check(set(np.unique(r["trend"])) <= {-1, 1} and np.all(r["trend"][:bands + 1] == 1),
+              (symbol, tf, "the trend starts at +1"))
+        check(np.array_equal(r["change"], r["buy"] | r["sell"]), (symbol, tf, "change is buy or sell"))
         sides = [s for _, s, _ in O.flip_events(r)]
-        assert sides[0] == -1 and all(x != y for x, y in zip(sides, sides[1:])), tf
-        assert diff_keys(r, np_ppst(b.o, b.h, b.l, b.c)) == [], tf               # the independent formulation
-        # the four tie readings nest (strict <= left, right <= both); counts only
+        check(sides and sides[0] == -1 and all(x != y for x, y in zip(sides, sides[1:])),
+              (symbol, tf, "the flips alternate from a sell"))
+        check(diff_keys(r, np_ppst(b.o, b.h, b.l, b.c)) == [], (symbol, tf, "the independent formulation"))
+        for source, v in b.vols.items():                                       # the volume is not read
+            check(diff_keys(O.ppst(b.o, b.h, b.l, b.c, v=v), r) == [], (symbol, tf, f"the {source} volume as v"))
+        # the four tie readings nest (strict <= left, right <= both); pass or fail only
         counts = {}
         for ties in O.READINGS["ties"]:
             q = r if ties == "strict" else O.ppst(b.o, b.h, b.l, b.c, ties=ties)
             counts[ties] = (set(np.flatnonzero(~np.isnan(q["ph"]))), set(np.flatnonzero(~np.isnan(q["pl"]))))
         for i in (0, 1):
-            assert counts["strict"][i] <= counts["left"][i] <= counts["both"][i], tf
-            assert counts["strict"][i] <= counts["right"][i] <= counts["both"][i], tf
+            check(counts["strict"][i] <= counts["left"][i] <= counts["both"][i]
+                  and counts["strict"][i] <= counts["right"][i] <= counts["both"][i], (symbol, tf, "the ties nest"))
         years = (int(b.tc[-1]) - int(b.t[0])) / (365.25 * 86400)
         per_year = len(O.pivot_events(r)) / years
-        assert {"1H": 600, "4H": 150, "1D": 25}[tf] < per_year < {"1H": 3000, "4H": 800, "1D": 150}[tf], (tf, per_year)
-        # a cut at one T changes nothing before it
+        check({"1H": 600, "4H": 150, "1D": 25}[tf] < per_year < {"1H": 3000, "4H": 800, "1D": 150}[tf],
+              (symbol, tf, "the pivots a year lie within the broad bounds"))
+        # a cut at one T (inside `dv`) changes nothing before it
         i = int(np.searchsorted(b.tc, got.s_of("2022-06-15 12:00"), side="right")) - 1
         part = O.ppst(b.o[:i + 1], b.h[:i + 1], b.l[:i + 1], b.c[:i + 1])
-        for k in O.KEYS:
-            assert same(part[k], r[k][:i + 1]), (tf, k)
+        check(all(same(part[k], r[k][:i + 1]) for k in O.KEYS), (symbol, tf, "a cut changes nothing before it"))

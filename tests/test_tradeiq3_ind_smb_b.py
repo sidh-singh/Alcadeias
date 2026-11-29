@@ -20,18 +20,28 @@ the specification is ``backtest_results/tradeiq_supertrend/survey/spec_smb.md``)
    They run on random walks, with swing sizes 1-25, both break types and tie grids.
 5. The mirror symmetry (prices negated: the sides swap, bit for bit), the invariants, and truncation invariance: the
    outputs up to bar T are unchanged when the bars after T are removed. The look-ahead reading fails that test.
-6. Real bars (skipped when the tick store is absent):
-   - gold and BTC 1H / 4H / 1D from ``tradeiq2_market.load(symbol, end="2026-11-13")`` and ``Context(mk).bars(tf)``,
-     and nothing after 2026-11-13;
-   - it runs, and the closed forms, the mirror and a cut at one T agree;
-   - every count of the oracle's "What the readings change on our bars" holds.
-   Indicator values and event counts only. Section 6 loads the M1 bars of one symbol at a time.
+6. Real bars (skipped when the tick store is absent; run through the study's heavy-run wrapper):
+   - from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol)`` and ``Context3(mk).bars(tf)``, from each market's
+     data start to 2026-11-13 00:00 UTC, and nothing after it: gold and BTC 1H / 4H / 1D, and the claim markets
+     EURUSDm, GBPUSDm, USDJPYm and USTECm 4H (PREREG 5.6, 6.11). The volume passed is the tick volume, and for BTC
+     also the Binance volume of the klines ``load3`` set (``Context3.volume``, PREREG 2.3);
+   - on every bar: it runs, the volume is not read, and the invariants, the closed forms, the mirror and a cut at one
+     T agree;
+   - on the ``dv`` decision bars (2021-01-01 to 2026-11-13): the signal counts, and on gold and BTC the facts and the
+     counts of what each reading changes there.
+   Indicator values and event counts only, and the counts from ``dv`` only (PREREG 3.4). The oracle's docstring,
+   written before the plan's freeze, gives "What the readings change on our bars" over the whole span (PREREG 11,
+   item 9); those counts are not checked here, since nothing about a bar before 2021-01-01 is recorded before both
+   freezes. The script's statistics table is not computed on real bars: its counters are compared with the closed
+   forms only. Every step on the real bars reports pass or fail only, with its name (``real_step``). Section 6 loads
+   the M1 bars of one market at a time.
 
 Port A (``backtesting/research/tradeiq3_ind_smb.py``) was not read or imported; the two are compared later.
 """
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import math
 import sys
@@ -42,7 +52,7 @@ import numpy as np
 import pytest
 
 from backtesting.research import tradeiq2_ind_wyckoff as W
-from backtesting.research import tradeiq_market as TM
+from backtesting.research import tradeiq3_market as T3
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tradeiq3_oracle_smb as O  # noqa: E402
@@ -942,150 +952,195 @@ def test_breaks_and_stats_table_helpers():
 # ───────────────────────────── 6. the real bars (to 2026-11-13) ─────────────────────────────
 
 END = "2026-11-13"
+DV = ("2021-01-01", END)                     # PREREG 3.1: the window the counts below come from (3.4)
 TFS = ("1H", "4H", "1D")
-# the oracle's "What the readings change on our bars" (29 Nov 2026)
-EXPECTED = {
-    ("XAUUSDm", "1H"): dict(bars=63998, bull=372, bear=336, lost=74, extreme=68, first=68, rearm=1412, wicks=805,
-                            both=2, with_swing=9),
-    ("XAUUSDm", "4H"): dict(bars=17297, bull=107, bear=74, lost=21, extreme=37, first=37, rearm=329, wicks=202,
-                            both=0, with_swing=1),
-    ("XAUUSDm", "1D"): dict(bars=2796, bull=19, bear=15, lost=1, extreme=12, first=13, rearm=80, wicks=37, both=0,
+REAL_SERIES = {"XAUUSDm": TFS, "BTCUSDm": TFS,
+               **{s: ("4H",) for s in ("EURUSDm", "GBPUSDm", "USDJPYm", "USTECm")}}     # PREREG 5.6, 6.11
+# The oracle's counts on the dv decision bars (PREREG 3.1 and 4.1: the bars that close after 2021-01-01 00:00 UTC and
+# fill before 2026-11-13 00:00), on load3's bars (29 Nov 2026). Per series: the dv bars and the bullish and bearish
+# signals among them; on gold and BTC also the dv signals the look-ahead reading removes (it adds none there), the dv
+# signals under replace="extreme", replace="first", rearm=True and 'Wicks', and the dv signals whose range the window
+# "with_swing" changes. Counts from dv only (PREREG 3.4): the docstring of the oracle, written before the plan's
+# freeze, gives counts over the whole span, and they are not checked here (PREREG 11, item 9).
+DV_EXPECTED = {
+    ("XAUUSDm", "1H"): dict(bars=34626, bull=206, bear=178, lost=42, extreme=39, first=39, rearm=769, wicks=435,
+                            with_swing=6),
+    ("XAUUSDm", "4H"): dict(bars=9368, bull=60, bear=43, lost=15, extreme=18, first=18, rearm=184, wicks=112,
                             with_swing=0),
-    ("BTCUSDm", "1H"): dict(bars=77495, bull=456, bear=416, lost=117, extreme=45, first=46, rearm=1767, wicks=1027,
-                            both=2, with_swing=24),
-    ("BTCUSDm", "4H"): dict(bars=19390, bull=122, bear=102, lost=27, extreme=24, first=24, rearm=443, wicks=254,
-                            both=0, with_swing=8),
-    ("BTCUSDm", "1D"): dict(bars=3233, bull=18, bear=15, lost=4, extreme=13, first=13, rearm=64, wicks=37, both=0,
-                            with_swing=1),
+    ("XAUUSDm", "1D"): dict(bars=1512, bull=10, bear=8, lost=1, extreme=5, first=6, rearm=41, wicks=19, with_swing=0),
+    ("BTCUSDm", "1H"): dict(bars=51235, bull=293, bear=277, lost=71, extreme=24, first=25, rearm=1164, wicks=672,
+                            with_swing=12),
+    ("BTCUSDm", "4H"): dict(bars=12815, bull=85, bear=71, lost=17, extreme=14, first=14, rearm=319, wicks=178,
+                            with_swing=5),
+    ("BTCUSDm", "1D"): dict(bars=2136, bull=15, bear=10, lost=4, extreme=9, first=9, rearm=41, wicks=28, with_swing=1),
+    ("EURUSDm", "4H"): dict(bars=9419, bull=54, bear=54),
+    ("GBPUSDm", "4H"): dict(bars=9434, bull=53, bear=52),
+    ("USDJPYm", "4H"): dict(bars=9431, bull=68, bear=40),
+    ("USTECm", "4H"): dict(bars=9191, bull=57, bear=41),
 }
-SWALLOWED = {("XAUUSDm", "1H"): "2018-08-10 14:00", ("BTCUSDm", "1H"): "2024-03-28 14:00"}
-TIE = (("XAUUSDm", "1H"), "2020-02-04 13:00", "2020-02-04 08:00")
-FACTOR_TP1 = {("BTCUSDm", "4H"): 3}
-TRADE_4H = {"XAUUSDm": ((181, 119, 155, 176), (181, 113, 141, 165)),
-            "BTCUSDm": ((224, 172, 186, 214), (224, 153, 177, 205))}
-RATES_4H = {"XAUUSDm": (97.2, 85.6, 65.7), "BTCUSDm": (95.5, 83.0, 76.8)}
+DV_SWALLOWED = {("BTCUSDm", "1H"): "2024-03-28 14:00"}      # the one dv break the script swallows (reading 3)
+DV_FACTOR_TP1 = {("BTCUSDm", "4H"): 2}                       # dv signals whose tp1 level_ops="factor" changes
+DV_MARGIN = 2.8e-6                                           # the closest dv close to an armed level, of the price
+
+
+@contextlib.contextmanager
+def real_step(symbol, tf, step):
+    """A step of the real-bar test, which reads bars before 2021-01-01: it reports pass or fail only, with the step's
+    name and the error's type (PREREG 3.4; 11, item 9). Neither an assertion's message nor pytest's introspection of
+    it, which could name a bar or a value of the whole span, is printed, and the error is not chained to the report.
+    Skips pass through."""
+    failed = None
+    try:
+        yield
+    except Exception as e:                       # noqa: BLE001 - pass or fail only (PREREG 3.4; 11, item 9)
+        failed = type(e).__name__
+    if failed is not None:
+        raise pytest.fail.Exception(f"real bars, {symbol} {tf}: {step} failed ({failed})", pytrace=False) from None
 
 
 @pytest.fixture(scope="module")
 def real():
-    """Per symbol, the study's 1H / 4H / 1D bars from its data start to 2026-11-13 00:00 UTC (exclusive). They come
-    from ``tradeiq2_market.load`` (study 2 is frozen, so its guard admits this end) and ``Context(mk).bars(tf)``.
-    Only the arrays the tests read are kept; the M1 bars are released at once (one symbol in memory at a time)."""
-    from backtesting.data import store
-    from backtesting.research import tradeiq2_market as M2
+    """One market's bars of ``REAL_SERIES[symbol]`` from the shim (PREREG 3.3): ``tradeiq3_market.load3(symbol)``, from
+    the market's data start to 2026-11-13 00:00 UTC (exclusive), and ``Context3(mk).bars(tf)``, with the tick volume
+    and, for BTC, the Binance volume of the klines load3 set (``Context3.volume``, PREREG 2.3), and the dv decision
+    mask. Only the arrays the tests read are kept; one market's M1 bars are in memory at a time. Skips when the store
+    (or BTC's kline files) is not on this machine."""
     cache = {}
 
     def get(symbol):
         if symbol not in cache:
             cache.clear()
-            start = M2.data_start(symbol)
-            months = set(store.available_months(symbol))
-            if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
-                pytest.skip(f"the tick store of {symbol} is not on this machine")
-            try:
-                mk = M2.load(symbol, end=END)
-            except M2.HoldOutError as e:                          # study 2 not frozen on this machine
-                pytest.skip(str(e))
-            ctx = M2.Context(mk)
+            mk = None
+            with pytest.MonkeyPatch.context() as mp:
+                mp.delenv("ALCADEIAS_STORE_DIR", raising=False)  # the repository's own store, as the shim's tests do
+                with real_step(symbol, "", "load3"):
+                    try:
+                        mk = T3.load3(symbol)
+                    except FileNotFoundError:                   # no store (or no kline files) on this machine
+                        mk = None
+            if mk is None:
+                pytest.skip(f"the tick store (or the Binance kline files) of {symbol} is not on this machine")
             rows = {}
-            for tf in TFS:
-                b = ctx.bars(tf)
-                rows[tf] = NS(t=b.t.copy(), tc=b.tc.copy(), o=b.o.copy(), h=b.h.copy(), l=b.l.copy(), c=b.c.copy(),
-                              vol=b.vol.copy(), complete=b.complete.copy())
-            del ctx, mk
-            cache[symbol] = rows
+            with real_step(symbol, " / ".join(REAL_SERIES[symbol]), "building the bars"):
+                ctx = T3.Context3(mk)
+                iz = int(np.searchsorted(mk.t, T3.s_of(END), side="left"))
+                for tf in REAL_SERIES[symbol]:
+                    b = ctx.bars(tf)
+                    binance = np.asarray(ctx.volume(tf), np.float64).copy() if symbol == "BTCUSDm" else None
+                    rows[tf] = NS(t=b.t.copy(), tc=b.tc.copy(), o=b.o.copy(), h=b.h.copy(), l=b.l.copy(), c=b.c.copy(),
+                                  vol=b.vol.copy(), binance=binance, complete=b.complete.copy(),
+                                  dv=(b.tc > T3.s_of(DV[0])) & (b.ex < iz))
+                data = NS(bars=rows, end_s=int(mk.end_s), m1_end=int(mk.t[-1]) + 60, klines=mk.klines is not None)
+                del ctx, mk
+            cache[symbol] = data
         return cache[symbol]
     return get
 
 
 def bar_at(b, when):
-    i = np.flatnonzero(b.t == TM.s_of(when))
+    i = np.flatnonzero(b.t == T3.s_of(when))
     assert i.size == 1, when
     return int(i[0])
 
 
-@pytest.mark.parametrize("symbol", ["XAUUSDm", "BTCUSDm"])
+def events_dv(r, dv) -> set:
+    """The signals (bar, side) on the bars of ``dv``."""
+    return {(t, s) for t, s in events(r) if dv[t]}
+
+
+def same_on(r, q, mask, keys=O.KEYS) -> bool:
+    """``same_all`` on the bars of ``mask`` only."""
+    return all(same(r[k][mask], q[k][mask]) for k in keys)
+
+
+@pytest.mark.parametrize("symbol", list(REAL_SERIES))
 def test_real_bars(symbol, real):
-    rows = real(symbol)
-    z = TM.s_of(END)
-    T = TM.s_of("2021-06-15 12:00")
-    for tf, b in rows.items():
+    data = real(symbol)
+    z = T3.s_of(END)
+    T = T3.s_of("2021-06-15 12:00")
+    for tf, b in data.bars.items():
         key = (symbol, tf)
-        exp = EXPECTED[key]
-        o, h, l, c = b.o, b.h, b.l, b.c
-        assert int(b.tc[-1]) <= z and bool(b.complete.all()), tf             # nothing after 2026-11-13
-        assert len(c) == exp["bars"], tf
-        r = O.smb(o, h, l, c, v=b.vol)
-        assert same_all(r, O.smb(o, h, l, c)), tf                           # v is not read
-        check_invariants(r, h, l, c, 25)
-        check_closed(r, h, l, c, 25)
-        check_mirror(o, h, l, c)
+        exp = DV_EXPECTED[key]
+        o, h, l, c, dv = b.o, b.h, b.l, b.c, b.dv
+        with real_step(symbol, tf, "nothing at or after 2026-11-13, complete bars, BTC's klines from load3"):
+            assert data.end_s == z and data.m1_end <= z and int(b.tc[-1]) <= z and bool(b.complete.all())
+            assert data.klines == (symbol == "BTCUSDm") and (b.binance is not None) == (symbol == "BTCUSDm")
+            assert bool(dv.any()) and not dv[b.tc >= z].any()
+        # the whole span: pass or fail only
+        with real_step(symbol, tf, "the contract, and no volume read"):
+            r = O.smb(o, h, l, c, v=b.vol)
+            assert tuple(r) == O.KEYS and all(r[k].dtype == O.DTYPES[k] and r[k].shape == c.shape for k in O.KEYS)
+            assert same_all(r, O.smb(o, h, l, c))
+            if b.binance is not None:                              # BTC's Binance volume: load3's klines
+                assert len(b.binance) == len(c) and not np.array_equal(b.binance, b.vol)
+                assert same_all(r, O.smb(o, h, l, c, v=b.binance))
+        with real_step(symbol, tf, "the invariants"):
+            check_invariants(r, h, l, c, 25)
+        with real_step(symbol, tf, "the closed forms"):
+            check_closed(r, h, l, c, 25)
+        with real_step(symbol, tf, "the mirror"):
+            check_mirror(o, h, l, c)
+        with real_step(symbol, tf, "a cut at one T (inside dv)"):
+            i = int(np.searchsorted(b.tc, T, side="right")) - 1
+            part = O.smb(o[:i + 1], h[:i + 1], l[:i + 1], c[:i + 1])
+            assert all(same(part[k], r[k][:i + 1]) for k in O.KEYS)
+        # dv: counts
         hb, lb = r["high_broken"], r["low_broken"]
-        assert (int(hb.sum()), int(lb.sum())) == (exp["bull"], exp["bear"]), tf
-        A = events(r)
-        # facts on all six series: no double break, no signal after a signal, no tie at the test, no equal swing
+        with real_step(symbol, tf, "the dv counts"):
+            assert int(dv.sum()) == exp["bars"]
+            assert (int((hb & dv).sum()), int((lb & dv).sum())) == (exp["bull"], exp["bear"])
+        if symbol not in ("XAUUSDm", "BTCUSDm"):
+            continue                                               # the claim rows read the defaults only (6.11)
+        A = events_dv(r, dv)
         trig = trigger(r).astype(bool)
-        assert not np.any(hb & lb) and not np.any(trig[1:] & trig[:-1]), tf
-        armed_h, armed_l = r["high_active"] | hb, r["low_active"] | lb
-        assert not np.any(armed_h & (c == r["prev_high"])) and not np.any(armed_l & (c == r["prev_low"])), tf
-        margin = min(np.min(np.abs(c - r["prev_high"])[armed_h] / c[armed_h]),
-                     np.min(np.abs(c - r["prev_low"])[armed_l] / c[armed_l]))
-        assert margin > 2e-6, tf
-        for piv, prev in (("piv_hi", "prev_high"), ("piv_lo", "prev_low")):
-            tt = np.flatnonzero(~np.isnan(r[piv]))[1:]
-            assert not np.any(r[piv][tt] == r[prev][tt - 1]), (tf, piv)
-        spans = np.array([e[4] for e in O.breaks(r)])
-        assert spans.min() == 26, tf
-        # reading 1: one tie, on gold 1H
-        for ties in ("left", "right", "both"):
-            q = O.smb(o, h, l, c, ties=ties)
-            if key == TIE[0]:
-                assert A ^ events(q) == {(bar_at(b, TIE[1]), -1), (bar_at(b, TIE[2]), -1)}, ties
-                assert (bar_at(b, TIE[2]), -1) in events(q), ties
+        ev = np.flatnonzero(trig & dv)
+        with real_step(symbol, tf, "the facts on dv: no double break, no signal after a signal, no tie at the test, "
+                                   "no equal swing"):
+            assert not np.any(hb & lb & dv) and not np.any(trig[1:] & trig[:-1] & dv[1:])
+            armed_h, armed_l = r["high_active"] | hb, r["low_active"] | lb
+            with np.errstate(invalid="ignore"):
+                assert not np.any(((armed_h & (c == r["prev_high"])) | (armed_l & (c == r["prev_low"]))) & dv)
+                margin = min(np.min((np.abs(c - r["prev_high"]) / c)[armed_h & dv]),
+                             np.min((np.abs(c - r["prev_low"]) / c)[armed_l & dv]))
+            assert margin > DV_MARGIN
+            for piv, prev in (("piv_hi", "prev_high"), ("piv_lo", "prev_low")):
+                tt = np.flatnonzero(~np.isnan(r[piv]) & dv)
+                assert not np.any(r[piv][tt] == r[prev][tt - 1]), piv
+            assert np.all(r["length"][ev] >= 26)
+        with real_step(symbol, tf, "reading 1: the tie readings change nothing on dv"):
+            for ties in ("left", "right", "both"):
+                assert same_on(O.smb(o, h, l, c, ties=ties), r, dv), ties
+        with real_step(symbol, tf, "reading 2: the look-ahead removes dv signals and adds none"):
+            B = events_dv(O.smb(o, h, l, c, pivot_at="pivot"), dv)
+            assert B <= A and len(A - B) == exp["lost"]
+        with real_step(symbol, tf, "reading 3: the swallowed dv break"):
+            B = events_dv(O.smb(o, h, l, c, order="test"), dv)
+            if key in DV_SWALLOWED:
+                assert B - A == {(bar_at(b, DV_SWALLOWED[key]), 1)} and A <= B
             else:
-                assert same_all(q, r), (tf, ties)
-        # reading 2: the look-ahead removes events and adds none
-        B = events(O.smb(o, h, l, c, pivot_at="pivot"))
-        assert B < A and len(A - B) == exp["lost"], tf
-        # reading 3: the swallowed breaks
-        B = events(O.smb(o, h, l, c, order="test"))
-        if key in SWALLOWED:
-            assert B - A == {(bar_at(b, SWALLOWED[key]), 1)} and A < B, tf
-        else:
-            assert B == A, tf
-        # readings 4 and 5
-        for rep in ("extreme", "first"):
-            assert len(events(O.smb(o, h, l, c, replace=rep))) == exp[rep], (tf, rep)
-        B = events(O.smb(o, h, l, c, rearm=True))
-        assert A < B and len(B) == exp["rearm"], tf
-        # readings 6, 11 and 12 change nothing
-        for kw in (dict(break_strict=False), dict(end_test="always_skip"), dict(equal_label="lower")):
-            assert same_all(O.smb(o, h, l, c, **kw), r), (tf, kw)
-        # readings 7 and 8: the same events, other ranges and levels
-        ev = np.flatnonzero(trig)
-        q = O.smb(o, h, l, c, window="with_swing")
-        assert events(q) == A and int(np.sum(q["range"][ev] != r["range"][ev])) == exp["with_swing"], tf
-        q = O.smb(o, h, l, c, range_src="close")
-        assert events(q) == A and bool(np.all(q["range"][ev] != r["range"][ev])), tf
-        # reading 9: the last bit of TP1 on BTC 4H only
-        q = O.smb(o, h, l, c, level_ops="factor")
-        assert same_all(q, r, [k for k in O.KEYS if k != "tp1"]), tf
-        assert int(np.sum(q["tp1"][ev] != r["tp1"][ev])) == FACTOR_TP1.get(key, 0), tf
-        # reading 10: only the counters and the trackers
-        q = O.smb(o, h, l, c, stats="trade")
-        assert same_all(q, r, [k for k in O.KEYS if k not in ("active1", "active2", "tp1s", "tp2s", "tp3s")]), tf
-        if tf == "4H":
-            assert tuple(int(r[k][-1]) for k in COUNTERS) == TRADE_4H[symbol][0]
-            assert tuple(int(q[k][-1]) for k in COUNTERS) == TRADE_4H[symbol][1]
-            st = O.stats_table(r)
-            got = tuple(round(st[k], 1) for k in ("TP1 Win Rate", "TP2 Win Rate", "TP3 Win Rate"))
-            assert got == RATES_4H[symbol]
-        # the input 'Wicks'
-        q = O.smb(o, h, l, c, bos_conf_type="Wicks")
-        assert len(events(q)) == int(q["high_broken"].sum() + q["low_broken"].sum()) == exp["wicks"], tf
-        assert int(np.sum(q["high_broken"] & q["low_broken"])) == exp["both"], tf
-        check_closed(q, h, l, c, 25, "Wicks")
-        # a cut at one T
-        i = int(np.searchsorted(b.tc, T, side="right")) - 1
-        part = O.smb(o[:i + 1], h[:i + 1], l[:i + 1], c[:i + 1])
-        assert all(same(part[k], r[k][:i + 1]) for k in O.KEYS), tf
+                assert B == A
+        with real_step(symbol, tf, "readings 4 and 5: the dv signals"):
+            for rep in ("extreme", "first"):
+                assert len(events_dv(O.smb(o, h, l, c, replace=rep), dv)) == exp[rep], rep
+            B = events_dv(O.smb(o, h, l, c, rearm=True), dv)
+            assert A <= B and len(B) == exp["rearm"]
+        with real_step(symbol, tf, "readings 6, 11 and 12 change nothing on dv"):
+            for kw in (dict(break_strict=False), dict(end_test="always_skip"), dict(equal_label="lower")):
+                assert same_on(O.smb(o, h, l, c, **kw), r, dv), kw
+        with real_step(symbol, tf, "readings 7 and 8: the same dv signals, other ranges and levels"):
+            q = O.smb(o, h, l, c, window="with_swing")
+            assert events_dv(q, dv) == A and int(np.sum(q["range"][ev] != r["range"][ev])) == exp["with_swing"]
+            q = O.smb(o, h, l, c, range_src="close")
+            assert events_dv(q, dv) == A and bool(np.all(q["range"][ev] != r["range"][ev]))
+        with real_step(symbol, tf, "reading 9: the last bit of tp1 on dv"):
+            q = O.smb(o, h, l, c, level_ops="factor")
+            assert same_on(q, r, dv, [k for k in O.KEYS if k not in ("tp1", "tp2")])
+            assert int(np.sum(q["tp1"][ev] != r["tp1"][ev])) == DV_FACTOR_TP1.get(key, 0)
+            assert int(np.sum(q["tp2"][ev] != r["tp2"][ev])) == 0
+        with real_step(symbol, tf, "reading 10 changes only the trackers and the counters"):
+            q = O.smb(o, h, l, c, stats="trade")                    # the counters compared, never counted
+            assert same_all(q, r, [k for k in O.KEYS if k not in ("active1", "active2", "tp1s", "tp2s", "tp3s")])
+        with real_step(symbol, tf, "the input 'Wicks'"):
+            q = O.smb(o, h, l, c, bos_conf_type="Wicks")
+            assert len(events_dv(q, dv)) == exp["wicks"] and not np.any(q["high_broken"] & q["low_broken"] & dv)
+            check_closed(q, h, l, c, 25, "Wicks")

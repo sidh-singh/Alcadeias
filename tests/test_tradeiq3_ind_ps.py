@@ -12,25 +12,38 @@ notes for readers are ``backtest_results/tradeiq_supertrend/porting/ps.md``.
 and shapes, floats bit for bit (the same 64-bit patterns, so the sign of a zero counts; NaN on the same bars), ints
 and bools exactly. No tolerance anywhere.
 
-1. Real bars (skipped when the tick store is absent; run them through the study's heavy-run wrapper). XAUUSDm and
-   BTCUSDm, 1H / 4H / 1D: ``tradeiq2_market.load(symbol, end="2026-11-13")`` and ``Context(mk).bars(tf)`` (complete
-   bars; nothing at or after 2026-11-13 00:00 UTC is loaded), from each data start (gold 2016-01-03, BTC 2018-01-01).
-   Volume: gold's tick volume, BTC's Binance BTCUSDT volume (``Context.volume``, PREREG 2.3), and BTC's Exness tick
-   volume as the second reading (row SNP-TICK). Asserted:
-   - every key identical with the PREREG's start date (the data start, 6.4's declared deviation), with the script's
-     (2020-01-01, row SNP-2020), on both BTC volumes, and with no volume at all (trap 6);
-   - every key identical under every alternative reading both ports expose (``ema_seed``, ``tick_math``, ``dmi_tr0``,
-     ``dmi_tie``, ``vwap_anchor`` at 17:00 New York, ``htf_align`` with a higher timeframe on) and under the input
-     rows of PREREG 6.4 (evidence v1, the two grade filters, the 4H "Conservative" misreading of trap 2);
-   - on the ``dv`` decision bars (PREREG 3.1 and 4.1: bars that close after 2021-01-01 00:00 UTC and fill before
-     2026-11-13 00:00), the counts recorded at the reconciliation (``_RECORDED``) and the labels each alternative
-     changes (``_ALT_LABELS``, ``_ALT_SERIES``). Counts only: no rule is run, no trade list is made, and no profit,
-     loss or statistic of the script's internal model (its exits, its targets) is counted or printed (PREREG 3.4,
-     disclosure 11.9);
-   - the start date changes no label on ``dv``; on 4H the 17:00 New York day starts on exactly the UTC day's bars (both
-     symbols), so row SNP-NY 4H gives every key as SNP; "A+ and A" gives every key as "All" on 4H and 1D (row SNP-AA);
-   - port B's own four reading keywords (``rsi_band``, ``score_eps``, ``engine``, ``first_bar_index``) counted, and its
-     ``engine=False`` stream equal to port A's ``cross_accept`` key on every bar.
+1. Real bars: the reconciliation of record (PREREG 3.3 and 5.6; skipped when the tick store is absent; run them
+   through the study's heavy-run wrapper). The bars are the shim's: ``tradeiq3_market.load3(symbol)`` and
+   ``Context3(mk).bars(tf)`` (complete bars; nothing at or after 2026-11-13 00:00 UTC is loaded), from each market's
+   data start (``DATA_START``, its store's first month: PREREG 2.1 and 5.6), each market with its own tick (10^-digits,
+   PREREG 6.4).
+   - XAUUSDm and BTCUSDm, 1H / 4H / 1D. Volume: gold's tick volume, BTC's Binance BTCUSDT volume from the klines
+     ``load3`` set on the market (``Context3.volume``, PREREG 2.3), and BTC's Exness tick volume as the second reading
+     (row SNP-TICK). Asserted:
+     - every key identical with the PREREG's start date (the data start, 6.4's declared deviation), with the script's
+       (2020-01-01, row SNP-2020), on both BTC volumes, and with no volume at all (trap 6);
+     - every key identical under every alternative reading both ports expose (``ema_seed``, ``tick_math``,
+       ``dmi_tr0``, ``dmi_tie``, ``vwap_anchor`` at 17:00 New York, ``htf_align`` with a higher timeframe on) and under
+       the input rows of PREREG 6.4 (evidence v1, the two grade filters, the 4H "Conservative" misreading of trap 2);
+     - on the ``dv`` decision bars (PREREG 3.1 and 4.1: bars that close after 2021-01-01 00:00 UTC and fill before
+       2026-11-13 00:00), the counts recorded at the reconciliation (``_RECORDED``) and the labels each alternative
+       changes (``_ALT_LABELS``, ``_ALT_SERIES``). Counts only: no rule is run, no trade list is made, and no profit,
+       loss or statistic of the script's internal model (its exits, its targets) is counted or printed (PREREG 3.4,
+       disclosure 11.9);
+     - the start date changes no label on ``dv``; on 4H the 17:00 New York day starts on exactly the UTC day's bars
+       (both symbols), so row SNP-NY 4H gives every key as SNP; "A+ and A" gives every key as "All" on 4H and 1D (row
+       SNP-AA);
+     - port B's own four reading keywords (``rsi_band``, ``score_eps``, ``engine``, ``first_bar_index``) counted, and
+       its ``engine=False`` stream equal to port A's ``cross_accept`` key on every bar.
+   - The claim markets EURUSDm, GBPUSDm, USDJPYm and USTECm, 4H (PREREG 5.6 and 6.11), each with its own tick volume
+     (2.3) and the PREREG's inputs, the only ones their rows V(PS) and K(PS) read: every key identical, and the ``dv``
+     counts recorded (``_RECORDED``, volume "auto": the market's tick volume). ``dv`` is gold's and BTC's span,
+     2021-01-01 to 2026-11-13, with the same decision bars.
+   - What a failure prints. Until both freezes nothing about a bar before 2021-01-01 is printed, and a check that
+     reads the whole span reports pass or fail only (PREREG 3.4, 11 item 9). So assertion rewriting is off in this
+     module (PYTEST_DONT_REWRITE): a failed assert prints its own message only. The real-bar checks' messages name
+     ``dv`` bars only (``why_dv``), and an error raised on the real bars is reported by its type only
+     (``real_check``).
 2. The three mismatches the reconciliation found, by hand (L186-187, L284; L302-311; trap 13).
 3. Hand-made series (zero ranges, flat runs, ties on a whole-number tick, steps, zigzags, outside bars, runs of
    zero-range bars, weekend gaps, no / zero / late volume) under several input sets, and series cut short.
@@ -44,6 +57,7 @@ third-party code, cited, never copied).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import math
 import sys
@@ -59,7 +73,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tradeiq3_oracle_ps as B  # noqa: E402
 
 SYMS = ("XAUUSDm", "BTCUSDm")
+CLAIMS = ("EURUSDm", "GBPUSDm", "USDJPYm", "USTECm")      # PREREG 6.11: the claim markets, reconciled on 4H (5.6)
 TFS = {"1H": 3600, "4H": 14400, "1D": 86400}
+TFS_OF = {**{s: TFS for s in SYMS}, **{s: {"4H": TFS["4H"]} for s in CLAIMS}}
+# PREREG 2.1 and 5.6: each market's data start (its store's first month); 6.4: its digits (the tick is 10^-digits)
+START_OF = {"XAUUSDm": "2016-01-01", "BTCUSDm": "2018-01-01", "EURUSDm": "2017-11-01", "GBPUSDm": "2017-11-01",
+            "USDJPYm": "2017-11-01", "USTECm": "2020-06-01"}
+DIGITS_OF = {"XAUUSDm": 3, "BTCUSDm": 2, "EURUSDm": 5, "GBPUSDm": 5, "USDJPYm": 3, "USTECm": 2}
 REAL_END = "2026-11-13"
 DV = ("2021-01-01", "2026-11-13")                 # PREREG 3.1: the window whose event counts may be printed
 YEARS = tuple(range(2021, 2027))
@@ -109,6 +129,43 @@ def why(x, y):
     return {k: first_differences(x, y, k) for k in identical(x, y) if k != "keys"}
 
 
+def why_dv(x, y, b, n=3) -> dict:
+    """What a failed comparison on the real bars ``b`` may print (PREREG 3.4, 11 item 9): the keys whose dtype or shape
+    differ, and for every other key its first ``n`` differences on dv bars (open time, the two values). Of the bars
+    outside dv only whether any of them differs is said."""
+    if tuple(x) != A.KEYS or tuple(y) != A.KEYS:
+        return {"keys": "differ"}
+    on_dv, outside = {}, False
+    for k in A.KEYS:
+        a, c = np.asarray(x[k]), np.asarray(y[k])
+        if a.dtype != B.DTYPES[k] or c.dtype != B.DTYPES[k] or a.shape != c.shape or a.shape != b.dv.shape:
+            on_dv[k] = "dtype or shape"
+            continue
+        if a.dtype.kind == "f":
+            na, nc = np.isnan(a), np.isnan(c)
+            d = (na != nc) | (~na & ~nc & (a.view(np.uint64) != c.view(np.uint64)))
+        else:
+            d = a != c
+        i = np.flatnonzero(d & b.dv)[:n]
+        if len(i):
+            on_dv[k] = [(str(np.datetime64(int(b.t[j]), "s")), a[j].item(), c[j].item()) for j in i]
+        outside = outside or bool((d & ~b.dv).any())
+    return {"dv": on_dv, "outside dv": "differs" if outside else "identical"}
+
+
+@contextlib.contextmanager
+def real_check(*what):
+    """An error raised on the real bars (by a port, the shim or numpy) is reported by its type only, since its message
+    could name a bar or a value before 2021-01-01 (PREREG 3.4, 11 item 9). This module's own assertions pass through:
+    their messages name dv bars only, and their expressions are not rewritten (PYTEST_DONT_REWRITE)."""
+    try:
+        yield
+    except AssertionError:
+        raise
+    except Exception as e:                       # noqa: BLE001 - pass or fail only (PREREG 3.4, 11 item 9)
+        pytest.fail(f"{' / '.join(map(str, what))}: {type(e).__name__} on the real bars", pytrace=False)
+
+
 def both(o, h, l, c, v, **kw):
     return A.ps(o, h, l, c, v, **kw), B.ps(o, h, l, c, v, **kw)
 
@@ -125,7 +182,9 @@ def changed(x, y, mask, keys=("signal",)) -> int:
 # ───────────────────────────── 1. the real bars (to 2026-11-13) ─────────────────────────────
 
 # Recorded at the reconciliation (29 Nov 2026) on the dv decision bars, both ports identical, with the PREREG's start
-# date (the data start) and the PREREG's volume ("auto": gold tick, BTC Binance) or BTC's tick volume ("tick"). Per
+# date (the data start) and the PREREG's volume ("auto": gold tick, BTC Binance, the claim markets tick) or BTC's tick
+# volume ("tick"). Gold's and BTC's were recorded on study 2's loader's bars and hold unchanged on load3's (the
+# reconciliation of record, 29 Nov 2026); the claim markets' 4H rows were recorded at the reconciliation of record. Per
 # series: the dv bars; the labels long / short / of which "RE"; the candidates (pendingDir at L583) / of which
 # re-entry candidates / dropped because a trade of their side was open (L591); the candidates' codes 0-11 after the
 # momentum rule (L585-588; code 0 passed the gate, and is a label unless already open); trap 1's stream (cross_accept)
@@ -171,6 +230,23 @@ _RECORDED = {
                                 (16, 0, 0, 0, 2, 0, 0, 0, 40, 0, 0, 0), (6, 8), (27, 28),
                                 ((2, 1, 0), (0, 2, 0), (1, 0, 0), (1, 1, 0), (1, 0, 0), (2, 2, 2)),
                                 "ee943d72866622bd"),
+    # the claim markets, 4H, each with its own tick and tick volume (PREREG 6.11)
+    ("EURUSDm", "4H", "auto"): (9419, (44, 48, 10), (297, 22, 28),
+                                (106, 0, 0, 0, 11, 0, 0, 0, 180, 0, 0, 0), (44, 52), (137, 138),
+                                ((4, 9, 1), (9, 10, 2), (9, 5, 1), (8, 8, 1), (7, 8, 3), (7, 8, 2)),
+                                "a408d5e2a0be8398"),
+    ("GBPUSDm", "4H", "auto"): (9434, (51, 61, 15), (308, 29, 28),
+                                (127, 0, 0, 0, 5, 0, 0, 0, 176, 0, 0, 0), (55, 57), (139, 140),
+                                ((7, 12, 5), (6, 10, 2), (14, 10, 4), (5, 9, 0), (11, 7, 1), (8, 13, 3)),
+                                "26a83f0a3537282f"),
+    ("USDJPYm", "4H", "auto"): (9431, (56, 43, 14), (322, 31, 30),
+                                (116, 0, 0, 0, 18, 0, 0, 0, 188, 0, 0, 0), (58, 44), (146, 145),
+                                ((16, 13, 5), (7, 5, 1), (10, 9, 4), (8, 5, 3), (7, 6, 1), (8, 5, 0)),
+                                "e9f619c12301d1ba"),
+    ("USTECm", "4H", "auto"): (9191, (62, 58, 20), (301, 35, 27),
+                               (134, 0, 0, 0, 12, 0, 1, 0, 154, 0, 0, 0), (63, 51), (133, 133),
+                               ((9, 8, 3), (8, 11, 2), (13, 8, 3), (17, 12, 5), (10, 8, 4), (5, 11, 3)),
+                               "562ead938f55baff"),
 }
 
 # The dv label bars (bars whose ``signal`` differs) that each alternative changes against the base above (data start,
@@ -254,34 +330,39 @@ def ny17_anchor(t) -> np.ndarray:
     return out
 
 
-@pytest.fixture(scope="module")
-def real():
-    """Per symbol: the complete 1H / 4H / 1D bars to 2026-11-13 00:00 UTC (exclusive) with both volumes, the fill
-    time of each bar (the first M1 open at or after its close: PREREG 4.1), the dv mask and each bar's year, and
-    both ports' outputs with the PREREG's inputs (computed once). The M1 bars are released once the bars are built
-    (one symbol's M1 bars in memory at a time)."""
+def real_bars(symbol: str) -> NS:
+    """One market's complete bars of ``TFS_OF[symbol]`` to 2026-11-13 00:00 UTC (exclusive) from the shim (PREREG 3.3):
+    ``tradeiq3_market.load3(symbol)``, from the market's data start, and ``Context3``. Per timeframe: the bars, the
+    PREREG's volume (``Context3.volume``: gold and the claim markets tick volume, BTC the Binance volume of the klines
+    load3 set) and the tick volume, the fill time of each bar (the first M1 open at or after its close: PREREG 4.1),
+    the dv mask and each bar's year, and both ports' outputs with the PREREG's inputs. The M1 bars are released once
+    the bars are built. Skips when the store or BTC's kline files are not on this machine; any other error is reported
+    by its type only (``real_check``)."""
     from backtesting.data import store
-    from backtesting.research import tradeiq2_market as M2
-    cache = {}
-
-    def get(symbol):
-        if symbol in cache:
-            return cache[symbol]
-        start = M2.data_start(symbol)
+    from backtesting.research import tradeiq3_market as T3
+    start = T3.DATA_START[symbol]
+    with pytest.MonkeyPatch.context() as mp:
+        mp.delenv("ALCADEIAS_STORE_DIR", raising=False)          # the repository's own store, as the shim's tests do
         months = store.available_months(symbol)
         if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
             pytest.skip(f"the tick store of {symbol} is not on this machine")
-        mk = M2.load(symbol, end=REAL_END)
-        ctx = M2.Context(mk)
-        d = NS(start=start, m1_first=int(mk.t[0]), m1_last=int(mk.t[-1]), tick=float(mk.tick), bars={})
+        try:
+            mk = T3.load3(symbol)
+        except FileNotFoundError:
+            pytest.skip(f"the store or the Binance files of {symbol} are not on this machine")
+    with real_check(symbol, "the bars and the ports' outputs"):
+        ctx = T3.Context3(mk)
+        d = NS(start=start, m1_first=int(mk.t[0]), m1_last=int(mk.t[-1]), end_s=int(mk.end_s), tick=float(mk.tick),
+               klines=None if mk.klines is None else dict(mk.klines),
+               kline_day=T3.kline_last_day(mk) if symbol == "BTCUSDm" else None, bars={})
         n_m1 = len(mk.t)
-        for tf, sec in TFS.items():
+        for tf, sec in TFS_OF[symbol].items():
             b = ctx.bars(tf)
             keep = np.asarray(b.complete, bool)
             ex = np.asarray(b.ex)[keep]
             x = NS(sec=sec, t=b.t[keep].copy(), tc=b.tc[keep].copy(), o=b.o[keep].copy(), h=b.h[keep].copy(),
                    l=b.l[keep].copy(), c=b.c[keep].copy(), v=np.asarray(ctx.volume(tf), np.float64)[keep].copy(),
-                   tick_v=np.asarray(b.vol, np.float64)[keep].copy(), n_all=len(b.t),
+                   tick_v=np.asarray(ctx.volume(tf, source="tick"), np.float64)[keep].copy(), n_all=len(b.t),
                    fill=np.where(ex < n_m1, mk.t[np.minimum(ex, n_m1 - 1)], NEVER).astype(np.int64))
             x.dv = (x.tc > s_of(DV[0])) & (x.fill < s_of(DV[1]))
             x.year = (x.tc - 1).astype("datetime64[s]").astype("datetime64[Y]").astype(np.int64) + 1970
@@ -290,58 +371,86 @@ def real():
         for tf, x in d.bars.items():
             x.kw = dict(t=x.t, tc=x.tc, tf_seconds=x.sec, mintick=d.tick, start=int(x.t[0]))
             x.a, x.b = both(x.o, x.h, x.l, x.c, x.v, **x.kw)
-        cache[symbol] = d
-        return d
+    return d
+
+
+@pytest.fixture(scope="module")
+def real():
+    """``real_bars`` per market, computed once (one market's M1 bars in memory at a time)."""
+    cache = {}
+
+    def get(symbol):
+        if symbol not in cache:
+            cache[symbol] = real_bars(symbol)
+        return cache[symbol]
     return get
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", SYMS + CLAIMS)
 def test_real_bars_nothing_after_the_cut_and_prices_on_the_tick(symbol, real):
+    """load3's bars: the market's data start (PREREG 2.1, 5.6), nothing at or after 2026-11-13 00:00 UTC in memory
+    (3.3), its own tick (6.4), every bar complete, every price exactly k / 10^digits as the store keeps it, the volumes
+    finite and >= 0, BTC's Binance volume from the klines load3 set (2.3), every other market's the tick volume.
+    Pass or fail only."""
     d = real(symbol)
     cut = s_of(REAL_END)
-    assert d.start == ("2016-01-01" if symbol == "XAUUSDm" else "2018-01-01")
-    assert d.m1_last + 60 <= cut                                   # nothing at or after 2026-11-13 is in memory
-    m, digits = (1, 3) if symbol == "XAUUSDm" else (1, 2)
-    assert d.tick == m / 10 ** digits
-    for tf, b in d.bars.items():
-        assert len(b.t) == b.n_all and int(b.tc[-1]) <= cut and int(b.t[0]) >= d.m1_first - DAY, tf
-        for x in (b.o, b.h, b.l, b.c):                            # the store's prices are k / 10^digits exactly
-            assert np.array_equal(np.floor(x * 10 ** digits + 0.5) / 10 ** digits, x), tf
-        assert np.isfinite(b.v).all() and (b.v >= 0).all() and np.isfinite(b.tick_v).all(), tf
-        assert b.dv.sum() > 1000 and not b.dv[b.tc >= cut].any(), tf
-
-
-@pytest.mark.parametrize("symbol", SYMS)
-def test_real_bars_every_key_bit_for_bit(symbol, real):
-    """The PREREG's inputs, the script's own start date, BTC's tick volume and no volume: every key identical."""
-    d = real(symbol)
-    for tf, b in d.bars.items():
-        assert not identical(b.a, b.b), (symbol, tf, why(b.a, b.b))
-        assert (b.a["signal"][b.dv] != 0).sum() > 10, (symbol, tf)
-        runs = [("start 2020", b.v, dict(b.kw, start=A.DEFAULT_START)), ("no volume", None, b.kw)]
+    digits = DIGITS_OF[symbol]
+    with real_check(symbol):
+        assert d.start == START_OF[symbol] and d.end_s == cut, symbol
+        assert d.m1_first >= s_of(d.start) and d.m1_last + 60 <= cut, symbol     # nothing after the cut in memory
+        assert d.tick == 1 / 10 ** digits, symbol
         if symbol == "BTCUSDm":
-            runs.append(("tick volume", b.tick_v, b.kw))
-        for name, v, kw in runs:
-            ra, rb = both(b.o, b.h, b.l, b.c, v, **kw)
-            assert not identical(ra, rb), (symbol, tf, name, why(ra, rb))
-            key = "start_2020" if name == "start 2020" else "no_volume" if v is None else "tick_volume"
-            assert changed(ra, b.a, b.dv) == _ALT_LABELS[(symbol, tf)][key], (symbol, tf, name)
-            if name == "tick volume":
-                assert dv_counts(ra, b) == _RECORDED[(symbol, tf, "tick")], (symbol, tf, dv_counts(ra, b))
-                assert dv_counts(rb, b) == _RECORDED[(symbol, tf, "tick")], (symbol, tf)
+            assert d.klines is not None and d.klines["last_day"] == d.kline_day, symbol
+        else:
+            assert d.klines is None, symbol
+        for tf, b in d.bars.items():
+            assert len(b.t) == b.n_all and int(b.tc[-1]) <= cut and int(b.t[0]) >= d.m1_first - DAY, (symbol, tf)
+            for x in (b.o, b.h, b.l, b.c):                        # the store's prices are k / 10^digits exactly
+                assert np.array_equal(np.floor(x * 10 ** digits + 0.5) / 10 ** digits, x), (symbol, tf)
+            assert np.isfinite(b.v).all() and (b.v >= 0).all() and np.isfinite(b.tick_v).all(), (symbol, tf)
+            assert symbol == "BTCUSDm" or np.array_equal(b.v, b.tick_v), (symbol, tf)
+            assert b.dv.sum() > 1000 and not b.dv[b.tc >= cut].any(), (symbol, tf)
 
 
-@pytest.mark.parametrize("symbol", SYMS)
+@pytest.mark.parametrize("symbol", SYMS + CLAIMS)
+def test_real_bars_every_key_bit_for_bit(symbol, real):
+    """The PREREG's inputs on every market; on gold and BTC also the script's own start date, BTC's tick volume and
+    no volume: every key identical."""
+    d = real(symbol)
+    with real_check(symbol):
+        for tf, b in d.bars.items():
+            assert not identical(b.a, b.b), (symbol, tf, why_dv(b.a, b.b, b))
+            assert (b.a["signal"][b.dv] != 0).sum() > 10, (symbol, tf)
+            if symbol not in SYMS:                               # the claim rows read the PREREG's inputs only
+                continue
+            runs = [("start 2020", b.v, dict(b.kw, start=A.DEFAULT_START)), ("no volume", None, b.kw)]
+            if symbol == "BTCUSDm":
+                runs.append(("tick volume", b.tick_v, b.kw))
+            for name, v, kw in runs:
+                ra, rb = both(b.o, b.h, b.l, b.c, v, **kw)
+                assert not identical(ra, rb), (symbol, tf, name, why_dv(ra, rb, b))
+                key = "start_2020" if name == "start 2020" else "no_volume" if v is None else "tick_volume"
+                n = changed(ra, b.a, b.dv)
+                assert n == _ALT_LABELS[(symbol, tf)][key], (symbol, tf, name, n)
+                if name == "tick volume":
+                    got_a, got_b = dv_counts(ra, b), dv_counts(rb, b)
+                    assert got_a == _RECORDED[(symbol, tf, "tick")], (symbol, tf, got_a)
+                    assert got_b == _RECORDED[(symbol, tf, "tick")], (symbol, tf, got_b)
+
+
+@pytest.mark.parametrize("symbol", SYMS + CLAIMS)
 def test_real_bars_recorded_dv_counts(symbol, real):
     """The dv counts recorded at the reconciliation, from both ports: a guard against both ports changing alike."""
     d = real(symbol)
-    for tf, b in d.bars.items():
-        want = _RECORDED[(symbol, tf, "auto")]
-        assert dv_counts(b.a, b) == want, (symbol, tf, dv_counts(b.a, b))
-        assert dv_counts(b.b, b) == want, (symbol, tf)
-        assert sum(sum(y[:2]) for y in want[6]) == sum(want[1][:2])           # the years tile dv
-        assert not (~b.a["ready"] & b.dv).any() and (b.a["pending_dir"] == 0).all()
-        assert (b.a["score_max"][b.dv] == (6.0 if tf == "1D" else 7.0)).all()   # volume on; VWAP only intraday
+    with real_check(symbol):
+        for tf, b in d.bars.items():
+            want = _RECORDED[(symbol, tf, "auto")]
+            got_a, got_b = dv_counts(b.a, b), dv_counts(b.b, b)
+            assert got_a == want, (symbol, tf, got_a)
+            assert got_b == want, (symbol, tf, got_b)
+            assert sum(sum(y[:2]) for y in want[6]) == sum(want[1][:2]), (symbol, tf)   # the years tile dv
+            assert not (~b.a["ready"] & b.dv).any() and (b.a["pending_dir"] == 0).all(), (symbol, tf)
+            assert (b.a["score_max"][b.dv] == (6.0 if tf == "1D" else 7.0)).all(), (symbol, tf)   # volume; VWAP 1H, 4H
 
 
 @pytest.mark.parametrize("symbol", SYMS)
@@ -350,22 +459,23 @@ def test_real_bars_the_start_date_changes_no_label_on_dv(symbol, real):
     script's 2020-01-01: none on any series. Every key is identical on dv from the first dv label on; before it, only
     on gold 1D, the fields of the last closed trade differ (it is a different trade; neither run has a trade open)."""
     d = real(symbol)
-    for tf, b in d.bars.items():
-        r20 = A.ps(b.o, b.h, b.l, b.c, b.v, **dict(b.kw, start=A.DEFAULT_START))
-        assert changed(r20, b.a, b.dv) == 0 and dv_counts(r20, b) == _RECORDED[(symbol, tf, "auto")], (symbol, tf)
-        first = int(np.flatnonzero((b.a["signal"] != 0) & b.dv)[0])
-        later = b.dv & (np.arange(len(b.t)) >= first)
-        assert changed(r20, b.a, later, A.KEYS) == 0, (symbol, tf)
-        early = b.dv & ~later
-        differ = [k for k in A.KEYS if changed(r20, b.a, early, (k,))]
-        trade_fields = ["trade_dir", "trade_entry_bar", "trade_entry", "trade_initial_stop", "trade_stop",
-                        "trade_risk", "trade_tp1", "trade_tp2", "trade_tp3", "trade_grade", "trade_origin"]
-        assert differ == (trade_fields if (symbol, tf) == ("XAUUSDm", "1D") else []), (symbol, tf, differ)
-        assert not (b.a["trade_active"] | r20["trade_active"])[early].any() or not differ
-        if symbol == "BTCUSDm":                                     # the same with BTC's tick volume (SNP-TICK)
-            rt, rt20 = (A.ps(b.o, b.h, b.l, b.c, b.tick_v, **dict(b.kw, start=s))
-                        for s in (int(b.t[0]), A.DEFAULT_START))
-            assert changed(rt20, rt, b.dv) == 0 and dv_counts(rt20, b) == _RECORDED[(symbol, tf, "tick")], tf
+    with real_check(symbol):
+        for tf, b in d.bars.items():
+            r20 = A.ps(b.o, b.h, b.l, b.c, b.v, **dict(b.kw, start=A.DEFAULT_START))
+            assert changed(r20, b.a, b.dv) == 0 and dv_counts(r20, b) == _RECORDED[(symbol, tf, "auto")], (symbol, tf)
+            first = int(np.flatnonzero((b.a["signal"] != 0) & b.dv)[0])
+            later = b.dv & (np.arange(len(b.t)) >= first)
+            assert changed(r20, b.a, later, A.KEYS) == 0, (symbol, tf)
+            early = b.dv & ~later
+            differ = [k for k in A.KEYS if changed(r20, b.a, early, (k,))]
+            trade_fields = ["trade_dir", "trade_entry_bar", "trade_entry", "trade_initial_stop", "trade_stop",
+                            "trade_risk", "trade_tp1", "trade_tp2", "trade_tp3", "trade_grade", "trade_origin"]
+            assert differ == (trade_fields if (symbol, tf) == ("XAUUSDm", "1D") else []), (symbol, tf, differ)
+            assert not (b.a["trade_active"] | r20["trade_active"])[early].any() or not differ, (symbol, tf)
+            if symbol == "BTCUSDm":                                 # the same with BTC's tick volume (SNP-TICK)
+                rt, rt20 = (A.ps(b.o, b.h, b.l, b.c, b.tick_v, **dict(b.kw, start=s))
+                            for s in (int(b.t[0]), A.DEFAULT_START))
+                assert changed(rt20, rt, b.dv) == 0 and dv_counts(rt20, b) == _RECORDED[(symbol, tf, "tick")], tf
 
 
 ALTERNATIVES = {
@@ -384,54 +494,59 @@ def test_real_bars_alternative_readings_bit_for_bit_and_counted(symbol, real):
     """Each alternative reading both ports expose, and the input rows of PREREG 6.4: every key identical, and the dv
     labels (and series) each one changes as recorded."""
     d = real(symbol)
-    for tf, b in d.bars.items():
-        want, series = _ALT_LABELS[(symbol, tf)], _ALT_SERIES[(symbol, tf)]
-        runs = dict(ALTERNATIVES)
-        if symbol == "XAUUSDm" and tf != "1D":
-            anchor = ny17_anchor(b.t)
-            assert np.array_equal(anchor, A.day_anchor(b.t, "America/New_York", 17))
-            runs["vwap_ny17"] = dict(vwap_anchor=anchor)    # trap 5, row SNP-NY
-        if tf == "4H":
-            runs["preset_conservative"] = dict(preset="Conservative")      # trap 2's misreading of "<4h"
-            utc_day = np.r_[True, (b.t[1:] // DAY) != (b.t[:-1] // DAY)]
-            assert np.array_equal(ny17_anchor(b.t), utc_day), symbol         # 17:00 New York falls inside 20-24 UTC
-        if tf != "1D":
-            hb = d.bars["4H" if tf == "1H" else "1D"]
-            htf = dict(o=hb.o, h=hb.h, l=hb.l, c=hb.c, t=hb.t, tc=hb.tc)
-            for mode in ("Soft score", "Hard filter"):
-                for align in ("open", "close"):
-                    runs[f"htf_{mode.split()[0].lower()}_{align}"] = dict(htf="4H" if tf == "1H" else "1D",
-                                                                          htf_mode=mode, htf_align=align,
-                                                                          htf_bars=htf)
-        outs = {}
-        for name, kw in runs.items():
-            ra, rb = both(b.o, b.h, b.l, b.c, b.v, **dict(b.kw, **kw))
-            assert not identical(ra, rb), (symbol, tf, name, why(ra, rb))
-            ref = outs[name.replace("_close", "_open")] if name.endswith("_close") else b.a
-            assert changed(ra, ref, b.dv) == want[name], (symbol, tf, name, changed(ra, ref, b.dv))
-            if (name, tf) == ("vwap_ny17", "4H") or (name == "grade_a_plus_a" and tf != "1H"):
-                assert not identical(ra, b.a), (symbol, tf, name)    # every key on every bar: rows SNP-NY 4H, SNP-AA
-            if name == "ema_seed_sma":
-                assert changed(ra, b.a, b.dv, ("ema_trend",)) == series[name], (symbol, tf, name)
-                assert changed(ra, b.a, b.dv, ("ema_fast", "ema_slow", "hist", "bull_factors", "bear_factors")) == 0
-            if name == "tick_float":
-                prices = [k for k in A.KEYS if (k.startswith(("plan_", "trade_")) or k == "exit_price")
-                          and ra[k].dtype.kind == "f"]
-                engine = ("signal", "exit_reason", "trade_hit1", "trade_hit2", "trade_hit3", "stop_event",
-                          "plan_valid_long", "plan_valid_short", "cand_code")
-                assert (changed(ra, b.a, b.dv, prices), changed(ra, b.a, b.dv, engine)) == series[name], (symbol, tf)
-            if name == "dmi_tie_plus":
-                assert (changed(ra, b.a, b.dv, ("adx",)), changed(ra, b.a, b.dv, ("trending",))) == series[name]
-            if name == "dmi_tr_hl":
-                assert changed(ra, b.a, b.dv, ("adx", "di_plus", "di_minus")) == 0, (symbol, tf)
-            if name == "vwap_ny17":
-                six = lambda r: ((r["bull_factors"] >> 6) & 1) | (((r["bear_factors"] >> 6) & 1) << 1)  # noqa: E731
-                n6 = int(((six(ra) != six(b.a)) & b.dv).sum())
-                assert (changed(ra, b.a, b.dv, ("vwap",)), n6) == series[name], (symbol, tf)
-            if name == "htf_soft_close":
-                assert changed(ra, outs["htf_soft_open"], b.dv, ("htf_bias",)) == series["htf_align_bias"]
-            if name.endswith("_open"):
-                outs[name] = ra
+    with real_check(symbol):
+        for tf, b in d.bars.items():
+            _alternatives_on(symbol, tf, b, d)
+
+
+def _alternatives_on(symbol, tf, b, d):
+    want, series = _ALT_LABELS[(symbol, tf)], _ALT_SERIES[(symbol, tf)]
+    runs = dict(ALTERNATIVES)
+    if symbol == "XAUUSDm" and tf != "1D":
+        anchor = ny17_anchor(b.t)
+        assert np.array_equal(anchor, A.day_anchor(b.t, "America/New_York", 17)), (symbol, tf, "17:00 New York")
+        runs["vwap_ny17"] = dict(vwap_anchor=anchor)    # trap 5, row SNP-NY
+    if tf == "4H":
+        runs["preset_conservative"] = dict(preset="Conservative")      # trap 2's misreading of "<4h"
+        utc_day = np.r_[True, (b.t[1:] // DAY) != (b.t[:-1] // DAY)]
+        assert np.array_equal(ny17_anchor(b.t), utc_day), symbol         # 17:00 New York falls inside 20-24 UTC
+    if tf != "1D":
+        hb = d.bars["4H" if tf == "1H" else "1D"]
+        htf = dict(o=hb.o, h=hb.h, l=hb.l, c=hb.c, t=hb.t, tc=hb.tc)
+        for mode in ("Soft score", "Hard filter"):
+            for align in ("open", "close"):
+                runs[f"htf_{mode.split()[0].lower()}_{align}"] = dict(htf="4H" if tf == "1H" else "1D",
+                                                                      htf_mode=mode, htf_align=align, htf_bars=htf)
+    outs = {}
+    for name, kw in runs.items():
+        ra, rb = both(b.o, b.h, b.l, b.c, b.v, **dict(b.kw, **kw))
+        assert not identical(ra, rb), (symbol, tf, name, why_dv(ra, rb, b))
+        ref = outs[name.replace("_close", "_open")] if name.endswith("_close") else b.a
+        n = changed(ra, ref, b.dv)
+        assert n == want[name], (symbol, tf, name, n)
+        if (name, tf) == ("vwap_ny17", "4H") or (name == "grade_a_plus_a" and tf != "1H"):
+            assert not identical(ra, b.a), (symbol, tf, name)    # every key on every bar: rows SNP-NY 4H, SNP-AA
+        if name == "ema_seed_sma":
+            assert changed(ra, b.a, b.dv, ("ema_trend",)) == series[name], (symbol, tf, name)
+            assert changed(ra, b.a, b.dv, ("ema_fast", "ema_slow", "hist", "bull_factors", "bear_factors")) == 0, tf
+        if name == "tick_float":
+            prices = [k for k in A.KEYS if (k.startswith(("plan_", "trade_")) or k == "exit_price")
+                      and ra[k].dtype.kind == "f"]
+            engine = ("signal", "exit_reason", "trade_hit1", "trade_hit2", "trade_hit3", "stop_event",
+                      "plan_valid_long", "plan_valid_short", "cand_code")
+            assert (changed(ra, b.a, b.dv, prices), changed(ra, b.a, b.dv, engine)) == series[name], (symbol, tf)
+        if name == "dmi_tie_plus":
+            assert (changed(ra, b.a, b.dv, ("adx",)), changed(ra, b.a, b.dv, ("trending",))) == series[name], tf
+        if name == "dmi_tr_hl":
+            assert changed(ra, b.a, b.dv, ("adx", "di_plus", "di_minus")) == 0, (symbol, tf)
+        if name == "vwap_ny17":
+            six = lambda r: ((r["bull_factors"] >> 6) & 1) | (((r["bear_factors"] >> 6) & 1) << 1)  # noqa: E731
+            n6 = int(((six(ra) != six(b.a)) & b.dv).sum())
+            assert (changed(ra, b.a, b.dv, ("vwap",)), n6) == series[name], (symbol, tf)
+        if name == "htf_soft_close":
+            assert changed(ra, outs["htf_soft_open"], b.dv, ("htf_bias",)) == series["htf_align_bias"], tf
+        if name.endswith("_open"):
+            outs[name] = ra
 
 
 @pytest.mark.parametrize("symbol", SYMS)
@@ -439,23 +554,24 @@ def test_real_bars_port_b_reading_keywords(symbol, real):
     """Port B's four reading keywords that port A does not have, counted on dv; ``engine=False`` (every gate-accepted
     cross candidate is a label: trap 1's alternative as a stream) is port A's ``cross_accept`` key on every bar."""
     d = real(symbol)
-    for tf, b in d.bars.items():
-        want = _B_ONLY[(symbol, tf)]
-        got = {}
-        for name, kw in (("rsi_band_20", dict(rsi_band=20.0)), ("score_eps_0", dict(score_eps=0.0)),
-                         ("first_bar_index_5000", dict(first_bar_index=5000)), ("engine_off", dict(engine=False))):
-            rb = B.ps(b.o, b.h, b.l, b.c, b.v, **dict(b.kw, **kw))
-            got[name] = changed(rb, b.a, b.dv)
-            if name == "engine_off":
-                assert np.array_equal(rb["signal"], b.a["cross_accept"]), (symbol, tf)
-                ca, s = b.a["cross_accept"], b.a["signal"]
-                got[name] = (got[name], int(((ca != 0) & (s == 0) & b.dv).sum()),
-                             int(((ca == 0) & (s != 0) & b.dv).sum()))
-            if name == "first_bar_index_5000":                    # on dv the bar indexes move, nothing else
-                moved = ("cycle_bar", "trade_entry_bar")
-                assert changed(rb, b.a, b.dv, [k for k in A.KEYS if k not in moved]) == 0, (symbol, tf)
-                assert all(np.array_equal(rb[k][b.dv], b.a[k][b.dv] + 5000) for k in moved), (symbol, tf)
-        assert got == want, (symbol, tf, got)
+    with real_check(symbol):
+        for tf, b in d.bars.items():
+            want = _B_ONLY[(symbol, tf)]
+            got = {}
+            for name, kw in (("rsi_band_20", dict(rsi_band=20.0)), ("score_eps_0", dict(score_eps=0.0)),
+                             ("first_bar_index_5000", dict(first_bar_index=5000)), ("engine_off", dict(engine=False))):
+                rb = B.ps(b.o, b.h, b.l, b.c, b.v, **dict(b.kw, **kw))
+                got[name] = changed(rb, b.a, b.dv)
+                if name == "engine_off":
+                    assert np.array_equal(rb["signal"], b.a["cross_accept"]), (symbol, tf, name)
+                    ca, s = b.a["cross_accept"], b.a["signal"]
+                    got[name] = (got[name], int(((ca != 0) & (s == 0) & b.dv).sum()),
+                                 int(((ca == 0) & (s != 0) & b.dv).sum()))
+                if name == "first_bar_index_5000":                # on dv the bar indexes move, nothing else
+                    moved = ("cycle_bar", "trade_entry_bar")
+                    assert changed(rb, b.a, b.dv, [k for k in A.KEYS if k not in moved]) == 0, (symbol, tf)
+                    assert all(np.array_equal(rb[k][b.dv], b.a[k][b.dv] + 5000) for k in moved), (symbol, tf)
+            assert got == want, (symbol, tf, got)
 
 
 # ───────────────────────────── 2. the three mismatches, by hand ─────────────────────────────

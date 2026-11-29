@@ -3,14 +3,15 @@ RMI Trend Sniper (TZack88, Pine v5), port A: the average of the RSI and the MFI,
 positive / negative state with its BUY / SELL signals, and the display band (the range-weighted average and its ATR
 band), for every chart bar.
 
-    from backtesting.research import tradeiq2_market as M2, tradeiq3_ind_rmi as RMI
-    mk = M2.load("BTCUSDm", end="2026-11-13")             # nothing after the study's development end is loaded
-    ctx = M2.Context(mk)
+    from backtesting.research import tradeiq3_market as T3, tradeiq3_ind_rmi as RMI
+    mk = T3.load3("BTCUSDm")                              # the shim: to 2026-11-13 (exclusive) before both freezes
+    ctx = T3.Context3(mk)
     b = ctx.bars("4H")                                    # 1H, 4H and 1D
     out = RMI.rmi(b.o, b.h, b.l, b.c, ctx.volume("4H"))   # gold: tick volume; BTC: Binance BTCUSDT volume
     out["BUY"], out["SELL"]   # bool per bar: the state turns positive / negative (the alerts, L100-L101)
     out["positive"]           # bool: the state (green candles, L88), False before the first event
     out["rsi_mfi"]            # float64: (RSI(14) + MFI(14)) / 2, the line the two thresholds read
+    rr = RMI.rmi(b.o, b.h, b.l, b.c, ctx.volume("4H"), osc="rsi")   # RMI-R (PREREG 6.3): RSI(14) alone as the line
 
 The plan is ``backtest_results/tradeiq_supertrend/PREREG.md`` (study 4; this port does not depend on it: it ports the
 script as written and exposes every reading of the specification as a keyword whose default is the script's literal
@@ -23,11 +24,15 @@ drive the signals (L8-L9, L21-L25, L31-L46, L100-L101) and about ten more comput
 L58-L66, L70, L81-L82, L90-L93); the rest are inputs, plots, fills, colours and labels.
 
 Status: reconciled with port B, bit for bit, on synthetic bars and on the study's real bars (gold and BTC, 1H / 4H /
-1D, to 2026-11-13, both BTC volume sources), under the script's readings and every reading below:
-``tests/test_tradeiq3_ind_rmi.py``; the notes are ``backtest_results/tradeiq_supertrend/porting/rmi.md``. The
-reconciliation changed this port in four places (the notes' section 5): the inputs became keyword-only; under
-``mfi_div0="na"`` every division of the script follows the na rule, not the MFI's alone; ``range_ma="simple"`` takes
-L59's weight as the bar's range itself; ``band_delay="close"`` delays the close term inside ``m``.
+1D, to 2026-11-13, both BTC volume sources; study 2's ``load(symbol, end="2026-11-13")``), under the script's
+readings and every reading below but ``osc``: ``tests/test_tradeiq3_ind_rmi.py``; the notes are
+``backtest_results/tradeiq_supertrend/porting/rmi.md``. The reconciliation changed this port in four places (the
+notes' section 5): the inputs became keyword-only; under ``mfi_div0="na"`` every division of the script follows the
+na rule, not the MFI's alone; ``range_ma="simple"`` takes L59's weight as the bar's range itself;
+``band_delay="close"`` delays the close term inside ``m``. The keyword ``osc`` (PREREG 6.3's RMI-R line, "RMI's
+RSI-only reading" of PREREG 5.6) was added after that reconciliation, on 29 Nov 2026, with this port's own synthetic
+tests only. It is reconciled with port B in the reconciliation of record, on the shim's ``load3`` bars (PREREG 3.3,
+5.6).
 
 The contract (both ports)
 -------------------------
@@ -54,7 +59,8 @@ key          dtype   first known   value (the script's names; defaults shown)
                                    fell; a zero change adds to neither sum
 ``mf``       float64 13    close t the MFI of hlc3 over 14 bars (``ta.mfi``, L24) = 100 - 100 / (1 + upper / lower),
                                    IEEE division: 100 where lower = 0 < upper, NaN where both are 0
-``rsi_mfi``  float64 14    close t the mean of rsi and mf (``math.avg``, L25) = ``(rsi + mf) / 2``
+``rsi_mfi``  float64 14    close t the line the BUY and SELL tests read (L31-L36): the mean of rsi and mf (``math.avg``,
+                                   L25) = ``(rsi + mf) / 2``; with ``osc="rsi"`` the RSI itself, a copy of ``rsi``
 ``e``        float64 0     close t the 5-bar EMA of the close (``ta.ema``, L34, L37; the two calls are the same series),
                                    seeded with the first close
 ``de``       float64 1     close t the 1-bar change of that EMA (``ta.change``, L34, L37): e[t] - e[t-1]
@@ -88,7 +94,8 @@ unchanged hlc3); ``weight`` is NaN on a bar whose 20-bar range sum is 0 (20 bars
 ``num``, ``tw``, ``rwma`` and the display keys after it are NaN for the 20 bars whose windows hold that bar (trap 12);
 ``RWMA``, ``max`` and ``min`` are NaN until the first event (and until bar 49). In general (L = ``length``, M =
 ``momentum``): ``dc`` from bar M; ``up``, ``down`` and ``rsi`` from M + L - 1 (M with ``rma_seed="first"``);
-``upper``, ``lower`` and ``mf`` from L - 1; ``rsi_mfi`` from the later of the two; ``e`` from 0 and ``de`` from 1 (4
+``upper``, ``lower`` and ``mf`` from L - 1; ``rsi_mfi`` from the later of the two (from the RSI's own first value
+with ``osc="rsi"``); ``e`` from 0 and ``de`` from 1 (4
 and 5 with ``ema_seed="sma"``); ``n_mom`` possible from the later of the first values of ``rsi_mfi`` and ``de``,
 ``p_mom`` one bar after ``rsi_mfi``'s first value (and not before ``de``'s); ``Band`` from 49 (29 with
 ``band_delay`` "close" or "none"), ``rwma`` from 38 (with ``range_ma="simple"``: ``weight`` from 0, ``num``, ``tw``
@@ -123,7 +130,8 @@ back, ``math.sum`` adds from this bar back, ``ta.rma`` / ``ta.ema`` update as ``
    comparisons are false and both terms are ``volume * hlc3`` (it reaches only ``mf[13]``: ``rsi`` is na until bar
    14). ``hlc3`` is ``(high + low + close) / 3``, added left to right.
 5. rsi_mfi (L25) is the mean of rsi and mf (``math.avg``), ``(rsi + mf) / 2``. Halving is exact, so
-   ``rsi / 2 + mf / 2`` is the same double.
+   ``rsi / 2 + mf / 2`` is the same double. It is read by L31-L33 and L36 only. (With ``osc="rsi"``, PREREG 6.3's
+   RMI-R line, the RSI takes its place there: see the readings.)
 6. p_mom (L31-L34) holds where rsi_mfi[t-1] < pmom < rsi_mfi[t], rsi_mfi[t] > nmom and the 5-bar EMA of the close
    rises (de[t] > 0), the four joined by ``and``. Pine v5 evaluates every operand of ``and`` on every bar (lazy
    ``and`` arrives only in v6, trap 9), so the EMA runs on every bar: the script's 5-bar ``ta.ema`` of the close is
@@ -203,9 +211,25 @@ Readings (``spec_rmi.md`` section 9): keywords, the default being the script as 
 * ``band_delay`` (trap 11, L52): ``"min"``: the 20-bar delay applies to the ``math.min`` result. ``"close"``: the
   delay on the close term only, m = min(ATR30 x 0.3, close[t-20] x 0.003) and Band = m / 2 * 8. ``"none"``: no
   delay, Band = m / 2 * 8 with the script's ``m``. Display only.
+* ``osc`` (not a trap of the specification: the line of PREREG 6.3's RMI-R rows, "RSI(14) alone in place of x", the
+  "RSI-only reading" of PREREG 5.6; does volume help?): ``"rsi_mfi"``: the script's line, L25's mean of the RSI and
+  the MFI. ``"rsi"``: the RSI in place of that mean wherever the script reads it, and only there: the BUY test
+  (L31-L33: the previous and the current value against pmom, the current one against nmom) and the SELL test (L36:
+  below nmom). The levels, the strictness of both tests (traps 6 and 7, with their readings), the EMA's direction
+  (L34, L37) and the state (L40-L46) are unchanged. The key ``rsi_mfi`` is then that line, a copy of ``rsi`` (bit for
+  bit), so that the events are ``events(rsi_mfi, de)`` under every reading. Everything else is the script's: L24's
+  MFI is still computed (``tp``, ``upper``, ``lower`` and ``mf`` do not change) and read by nothing, and ``v`` is
+  still required. The RSI is L21-L23's (study 1's ``tradeiq_ind.rsi(close, 14)`` bit for bit, the RSI of the O50
+  filter), under whatever ``momentum``, ``rma_seed`` and ``rsi_formula`` say. So no event reads volume: a
+  zero-volume stretch, a window with both money flows 0 and the volume source change no event, and ``mfi_div0``
+  reaches the line only through L23's division under ``rsi_formula="pine_rsi"``. The line exists from the RSI's first
+  value: bar M + L - 1 (14), the same bar as the mean's, and bar M (1) instead of L - 1 (13) with
+  ``rma_seed="first"``. Composed with ``momentum`` = M > 1 it is the classic Relative Momentum Index (no row uses
+  that).
 
 The readings compose: each keyword changes only its own step, except ``mfi_div0``, whose division rule holds
-wherever the script divides.
+wherever the script divides. ``osc`` changes which line L31-L36 read: the key ``rsi_mfi``, the events and the
+state, and through the state the plotted line (L70, L81-L82).
 
 Not readings (the script is unambiguous; each is guarded by a test, no keyword): the -0.0 of trap 2 (floats are
 compared with ``==``); every operand of ``and`` is evaluated on every bar (trap 9: Pine v5; a v6-style lazy EMA would
@@ -230,8 +254,10 @@ only) as (29/30)^k (about 1,100 bars); the sums are exact windows. Run from the 
 before the first scored bar.
 
 Data: ``v`` is the volume of the chart bars: Exness tick volume for gold, Binance BTCUSDT spot volume for BTC
-(``Context.volume``; an hour without a kline has volume 0 and adds nothing to either sum), Exness BTC tick volume as a
-sensitivity (``Context.volume(tf, "tick")``). NaN, infinite or negative volumes are refused.
+(``Context3.volume``, study 2's ``Context.volume`` on the shim's markets; an hour without a kline has volume 0 and adds
+nothing to either sum), Exness BTC tick volume as a sensitivity (``Context3.volume(tf, "tick")``). NaN, infinite or
+negative volumes are refused. With ``osc="rsi"`` the volume is still required (L24 still computes the MFI), but no
+event reads it.
 """
 
 from __future__ import annotations
@@ -272,6 +298,7 @@ READINGS = {                       # spec_rmi.md section 9; the default is the s
     "ema_seed": "first",           # trap 8: ta.ema seeded with the first close ("first") or its SMA ("sma")
     "range_ma": "script",          # trap 10: L59-L62's weights ("script") or sum(close*range)/sum(range) ("simple")
     "band_delay": "min",           # trap 11: the min 20 bars back ("min"), the close term only ("close"), none ("none")
+    "osc": "rsi_mfi",              # PREREG 6.3's RMI-R: the line L31-L36 read, L25's mean ("rsi_mfi") or RSI ("rsi")
 }
 
 CHOICES = {
@@ -282,6 +309,7 @@ CHOICES = {
     "ema_seed": ("first", "sma"),
     "range_ma": ("script", "simple"),
     "band_delay": ("min", "close", "none"),
+    "osc": ("rsi_mfi", "rsi"),
 }
 
 # the constants of the script (not inputs)
@@ -483,13 +511,14 @@ def events(rsi_mfi, de, pmom: int = 66, nmom: int = 30, buy_prev_strict: bool = 
 
 def rmi(o, h, l, c, v=None, *, length=14, pmom=66, nmom=30, momentum=1, rma_seed="sma", rsi_formula="script",
         mfi_div0="ieee", buy_prev_strict=True, sell_test="level", ema_seed="first", range_ma="script",
-        band_delay="min") -> Dict[str, np.ndarray]:
+        band_delay="min", osc="rsi_mfi") -> Dict[str, np.ndarray]:
     """
     The RMI Trend Sniper on one chart's bars (bid OHLC and the volume, oldest first, no na), with the script's
     defaults: a dict with the keys ``KEYS`` (the module docstring has each one's definition, first value, source lines
     and the time it is known). ``length``, ``pmom`` and ``nmom`` are the script's inputs (L13-L15); the other keywords
-    are the readings of the module docstring, each defaulting to the script as written. All of them are
-    keyword-only. ``v`` is required (the MFI reads it); finite and >= 0. Inputs are copied, never modified; ``o`` is
+    are the readings of the module docstring, each defaulting to the script as written; ``osc="rsi"`` is the line of
+    PREREG 6.3's RMI-R rows (the RSI in place of L25's mean in L31-L36). All of them are keyword-only. ``v`` is
+    required (the MFI reads it, also with ``osc="rsi"``); finite and >= 0. Inputs are copied, never modified; ``o`` is
     not read.
     """
     o, h, l, c = (_series(x, k) for x, k in ((o, "o"), (h, "h"), (l, "l"), (c, "c")))
@@ -501,8 +530,9 @@ def rmi(o, h, l, c, v=None, *, length=14, pmom=66, nmom=30, momentum=1, rma_seed
             raise ValueError(f"{k}: na or an infinite value at bar {int(np.argmax(~np.isfinite(x)))}; bars are "
                              "expected to be complete")
     if v is None:
-        raise ValueError("v: the volume is required: the MFI half of the line (L24, ta.mfi) reads it (gold: tick "
-                         "volume; BTC: Binance BTCUSDT volume)")
+        raise ValueError("v: the volume is required: the MFI (L24, ta.mfi) reads it, half of the line (with "
+                         "osc='rsi' no event reads it, but L24 still computes the MFI; gold: tick volume; BTC: "
+                         "Binance BTCUSDT volume)")
     vol = _series(v, "v")
     if len(vol) != n:
         raise ValueError(f"v: {len(vol)} values against {n} bars")
@@ -516,10 +546,10 @@ def rmi(o, h, l, c, v=None, *, length=14, pmom=66, nmom=30, momentum=1, rma_seed
     pm = _integer(pmom, "pmom")
     nm = _integer(nmom, "nmom")
     buy_prev_strict = _flag(buy_prev_strict, "buy_prev_strict")
-    rma_seed, rsi_formula, mfi_div0, sell_test, ema_seed, range_ma, band_delay = (
+    rma_seed, rsi_formula, mfi_div0, sell_test, ema_seed, range_ma, band_delay, osc = (
         _choice(x, k) for x, k in ((rma_seed, "rma_seed"), (rsi_formula, "rsi_formula"), (mfi_div0, "mfi_div0"),
                                    (sell_test, "sell_test"), (ema_seed, "ema_seed"), (range_ma, "range_ma"),
-                                   (band_delay, "band_delay")))
+                                   (band_delay, "band_delay"), (osc, "osc")))
 
     bar_range = h - l                                                  # L19
     dc = c - I.hist(c, M)                                              # L21-L22: the change of the close
@@ -532,8 +562,11 @@ def rmi(o, h, l, c, v=None, *, length=14, pmom=66, nmom=30, momentum=1, rma_seed
         up, down = _rma_first(gain, L), _rma_first(loss, L)
     rsi = _rsi(up, down, rsi_formula, mfi_div0)                        # L23
     tp = (h + l + c) / 3.0                                             # hlc3
-    upper, lower, mf = mfi(tp, vol, L, mfi_div0)                       # L24
-    rsi_mfi = (rsi + mf) / 2.0                                         # L25: the mean of rsi and mf (math.avg)
+    upper, lower, mf = mfi(tp, vol, L, mfi_div0)                       # L24 (also with osc="rsi": read by nothing)
+    if osc == "rsi":                                                   # PREREG 6.3's RMI-R: the RSI in place of L25's
+        rsi_mfi = rsi.copy()                                           # mean in L31-L36 (a copy: no shared memory)
+    else:
+        rsi_mfi = (rsi + mf) / 2.0                                     # L25: the mean of rsi and mf (math.avg)
     e = I.ema(c, EMA_LEN, seed=ema_seed)                               # L34, L37: the 5-bar EMA of the close, every bar
     de = e - I.hist(e, 1)                                              # its 1-bar change
     ev = events(rsi_mfi, de, pm, nm, buy_prev_strict, sell_test)       # L31-L46, L90-L93, L100-L101

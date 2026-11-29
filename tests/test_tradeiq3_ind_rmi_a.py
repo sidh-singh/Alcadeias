@@ -20,6 +20,13 @@ Port A of the RMI Trend Sniper (``backtesting/research/tradeiq3_ind_rmi.py``): i
 5. Third opinions: study 1's verified helpers (``tradeiq_ind.rsi`` / ``ema`` / ``atr`` / ``math_sum``) bit for bit,
    ``external.wilder_rsi`` (another update order), and the MFI and the range-weighted average in exact rational
    arithmetic.
+6. The RSI-only line of PREREG 6.3's RMI-R rows (``osc="rsi"``, PREREG 5.6's "RMI's RSI-only reading"; not a trap of
+   the spec): hand cases (``length`` 2) where the RSI and the script's mean disagree, one per side and line; exact
+   ties of the RSI at 66.0 and 30.0; the line is ``rsi`` and nothing outside the line, the events, the state and the
+   plotted line changes, alone and composed with the other readings; no event reads the volume; the warm-up (the line
+   starts with the RSI); short series, truncation, inputs left alone and fresh outputs; validation. The readings above
+   (sections 2 and 3) carry the reading too: the warm-up table, the transcription and its composed cases, and the
+   check that it changes something.
 
 Line numbers L are those of the plain-text copy of the owner's script. No market data is loaded.
 """
@@ -180,8 +187,9 @@ class PineScript:
     """
     The script's computing lines (L8-L9, L19, L21-L25, L31-L46, L51-L62, L66, L70, L81-L82, L90-L93, L100-L101)
     transcribed bar by bar in plain Python floats, with one object per Pine call site; ``run`` returns the contract's
-    arrays. Keywords: the script's inputs and the port's readings (same names, same defaults), and misreadings that
-    are not readings of the script, used to show that the trap tests are sharp:
+    arrays. Keywords: the script's inputs and the port's readings (same names, same defaults; ``osc`` puts the RSI in
+    place of L25's mean), and misreadings that are not readings of the script, used to show that the trap tests are
+    sharp:
 
     * ``lazy_and``: Pine v6's lazy ``and`` (trap 9): the EMA and change calls of L34 (L37) run only on the bars where
       the conditions before them hold (Python's own ``and`` is lazy); ``e`` / ``de`` stay the every-bar EMA;
@@ -256,8 +264,11 @@ class PineScript:
             neg_terms.append(nt)
             upper, lower = _msum(pos_terms, L, order), _msum(neg_terms, L, order)
             mf = 100.0 - _div(100.0, 1.0 + _div(upper, lower, na0), na0)
-            # L25
-            rm = (rsi + mf) / 2 if S["avg_form"] == "avg" else rsi / 2 + mf / 2
+            # L25; osc="rsi" (PREREG 6.3's RMI-R): the RSI in place of the mean, which only L31-L36 read
+            if P["osc"] == "rsi":
+                rm = rsi
+            else:
+                rm = (rsi + mf) / 2 if S["avg_form"] == "avg" else rsi / 2 + mf / 2
             e = e_all(c[t])
             de = d_all(e)
             # L31-L34
@@ -406,6 +417,10 @@ SERIES = {
     "regimes": lambda: regime_bars(4000, 5),
     "regimes_half": lambda: regime_bars(4000, 6, grid=0.5),
 }
+
+# the keys the RSI line (``osc="rsi"``) may change: the line L31-L36 read, the events and the state (L31-L46, L90-L93,
+# L100-L101), and the plotted line that follows the state (L70, L81-L82)
+OSC_KEYS = ("rsi_mfi", "p_mom", "n_mom", "positive", "negative", "BUY", "SELL", "RWMA", "max", "min")
 
 
 # ───────────────────────────── 1. the traps (spec_rmi.md section 9) ─────────────────────────────
@@ -914,14 +929,16 @@ def test_events_on_exact_values():
     assert all(len(a) == 0 for a in RMI.events([], []).values())
 
 
-def expected_first(length=14, momentum=1, rma_seed="sma", ema_seed="first", band_delay="min", range_ma="script"):
+def expected_first(length=14, momentum=1, rma_seed="sma", ema_seed="first", band_delay="min", range_ma="script",
+                   osc="rsi_mfi"):
     rsi0 = momentum + length - 1 if rma_seed == "sma" else momentum
     mf0 = length - 1
     de0 = 1 if ema_seed == "first" else 5
     own = range_ma == "script"                          # "simple": the weight is the range from bar 0, its sums from 19
     return {
         "dc": momentum, "up": rsi0, "down": rsi0, "rsi": rsi0, "tp": 0, "upper": mf0, "lower": mf0, "mf": mf0,
-        "rsi_mfi": max(rsi0, mf0), "e": de0 - 1, "de": de0, "ATR30": 29, "m": 29,
+        "rsi_mfi": rsi0 if osc == "rsi" else max(rsi0, mf0),        # the RSI line starts with the RSI
+        "e": de0 - 1, "de": de0, "ATR30": 29, "m": 29,
         "Band": 49 if band_delay == "min" else 29, "S": 19, "weight": 19 if own else 0, "num": 38 if own else 19,
         "tw": 38 if own else 19, "rwma": 38 if own else 19,
     }
@@ -930,13 +947,17 @@ def expected_first(length=14, momentum=1, rma_seed="sma", ema_seed="first", band
 @pytest.mark.parametrize("kw", [{}, {"length": 1}, {"length": 2}, {"length": 30}, {"momentum": 4},
                                 {"length": 5, "momentum": 3, "rma_seed": "first"}, {"rma_seed": "first"},
                                 {"ema_seed": "sma"}, {"length": 1, "ema_seed": "sma"}, {"band_delay": "close"},
-                                {"band_delay": "none"}, {"range_ma": "simple"}],
+                                {"band_delay": "none"}, {"range_ma": "simple"}, {"osc": "rsi"},
+                                {"osc": "rsi", "rma_seed": "first"}, {"osc": "rsi", "length": 1},
+                                {"osc": "rsi", "length": 5, "momentum": 3, "rma_seed": "first"}],
                          ids=lambda d: ",".join(f"{k}={v}" for k, v in d.items()) or "defaults")
 def test_warm_up_first_values(kw):
     """Hand test 7 (defaults): rsi first on bar 14, mf on 13, rsi_mfi on 14, rwma on 38 and Band on 49; in general
     the formulas of the module docstring. Every float key is NaN before its first value and finite after it (bars
     without degenerate stretches); no event before both rsi_mfi and de exist (p_mom one bar later); RWMA / max / min
-    are NaN until the first event and finite from it on once the band and rwma exist."""
+    are NaN until the first event and finite from it on once the band and rwma exist. With ``osc="rsi"`` the line
+    starts with the RSI (bar 1 instead of 13 with ``rma_seed="first"``; bar 3 instead of 4 with length 5 and
+    momentum 3)."""
     b = random_bars(1500, 17)
     out = RMI.rmi(*b, **kw)
     want = expected_first(**kw)
@@ -1102,6 +1123,9 @@ READING_CASES = [
     {"band_delay": "close"}, {"band_delay": "none"},
     {"momentum": 2, "rma_seed": "first", "rsi_formula": "pine_rsi", "mfi_div0": "na", "buy_prev_strict": False,
      "sell_test": "cross", "ema_seed": "sma", "range_ma": "simple", "band_delay": "close"},
+    {"osc": "rsi"},
+    {"osc": "rsi", "momentum": 2, "rma_seed": "first", "rsi_formula": "pine_rsi", "mfi_div0": "na",
+     "buy_prev_strict": False, "sell_test": "cross", "ema_seed": "sma", "range_ma": "simple", "band_delay": "close"},
 ]
 
 
@@ -1126,7 +1150,8 @@ def test_every_reading_changes_something_somewhere():
     """No keyword is dead: each reading moves the keys of its step on the regime series, or, where it needs a
     degenerate stretch or an exact tie, on the bars of its trap test. The display readings move only display keys
     (the simple mean its own weight and sums too, the close-term delay ``m`` too, where the delayed close term is the
-    smaller); the warm-up readings move the warm-up only."""
+    smaller); the warm-up readings move the warm-up only; the RSI line (``osc="rsi"``) moves the line, the events,
+    the state and the plotted line that follows the state, and nothing else."""
     b = regime_bars(4000, 24)
     base = RMI.rmi(*b)
     display = {"Band", "rwma", "RWMA", "max", "min"}
@@ -1150,6 +1175,7 @@ def test_every_reading_changes_something_somewhere():
          display | {"weight", "num", "tw"}, False),
         ({"band_delay": "close"}, b, {"Band", "RWMA", "max", "min"}, display | {"m"}, False),
         ({"band_delay": "none"}, b, {"Band", "RWMA", "max", "min"}, display, False),
+        ({"osc": "rsi"}, b, set(OSC_KEYS), set(OSC_KEYS), True),
     ]
     for kw, bb, must, allowed, moves_signals in cases:
         ref = RMI.rmi(*bb, **({"length": 2} if "buy_prev_strict" in kw else {}))
@@ -1248,3 +1274,255 @@ def test_the_mfi_and_the_range_average_in_exact_arithmetic():
         w = {j: Fraction(rng[j]) / S[j] for j in S}
         want = sum(Fraction(c[j]) * w[j] for j in w) / sum(w.values())
         assert abs(out["rwma"][t] - float(want)) < 1e-12 * float(want)
+
+
+# ───────────────────────────── 6. the RSI-only line (osc="rsi", PREREG 6.3's RMI-R) ─────────────────────────────
+
+def hand_bars(c, v=None, wide=None):
+    """Hand bars for ``length`` 2: ``bars`` (high / low = close +- 0.5, so hlc3 is the close; volume 100 unless
+    given), except the bars of ``wide``, {bar: (high, low)}, whose hlc3 their high and low move away from the close."""
+    o, h, l, c, vol = bars(c, v=v)
+    for t, (hi, lo) in (wide or {}).items():
+        h[t], l[t] = hi, lo
+    return [o, h, l, c, vol]
+
+
+def test_osc_rsi_hand_the_buy_reads_the_rsi():
+    """Two hand cases (length 2: Wilder's alpha 1/2, the RSI's first value on bar 2) where only one line crosses 66.
+
+    A. Closes 100, 98, 99, 103 (changes -2, +1, +4), hlc3 = close, volumes 100, 1, 1000, 100. The RSI: bar 2 up =
+    1/2 + 0/2 = 0.5, down = 0/2 + 2/2 = 1, rsi = 100 - 100/1.5 = 33.33; bar 3 up = 4/2 + 0.5/2 = 2.25, down = 0/2 +
+    1/2 = 0.5, rsi = 100 - 100/5.5 = 81.82: from below 66 to above it, above 30, and the EMA rises (de = +1.26), so
+    the RSI line BUYs on bar 3. The MFI of bar 2 (bars 1-2): upper = 1000 x 99, lower = 1 x 98, mf = 100 - 100/(1 +
+    99000/98) = 99.90, so the script's mean is 66.62 on bar 2, already above 66: no BUY on the script's line.
+    B. Closes 100, 98, 99, 100 (changes -2, +1, +1), volume 100. The RSI: 33.33 on bar 2; up = 1/2 + 0.5/2 = 0.75,
+    down = 0/2 + 1/2 = 0.5, rsi = 100 - 100/2.5 = 60.0 exactly on bar 3: below 66, no BUY on the RSI line. The MFI:
+    bar 2 upper = 9900, lower = 9800, mf = 50.25, the mean 41.79; bar 3 lower = 0 < upper (both hlc3 rose), mf = 100
+    and the mean (60 + 100) / 2 = 80.0 exactly: the script's line BUYs on bar 3 (the EMA rises, de = +0.26)."""
+    a = hand_bars([100.0, 98.0, 99.0, 103.0], v=[100.0, 1.0, 1000.0, 100.0])
+    mean, line = RMI.rmi(*a, length=2), RMI.rmi(*a, length=2, osc="rsi")
+    assert same(line["up"], [NAN, NAN, 0.5, 2.25]) and same(line["down"], [NAN, NAN, 1.0, 0.5])
+    assert same(line["rsi_mfi"], [NAN, NAN, 100 - 100 / 1.5, 100 - 100 / 5.5]) and same(line["rsi_mfi"], line["rsi"])
+    assert (mean["upper"][2], mean["lower"][2]) == (99000.0, 98.0) and mean["mf"][2] == 100 - 100 / (1 + 99000 / 98)
+    assert mean["rsi_mfi"][2] == (line["rsi"][2] + mean["mf"][2]) / 2 and 66.6 < mean["rsi_mfi"][2] < 66.7
+    assert line["de"][3] > 0 and same(line["mf"], mean["mf"]) and same(line["rsi"], mean["rsi"])
+    assert signals(line) == [(3, "BUY")] and signals(mean) == []
+    b = hand_bars([100.0, 98.0, 99.0, 100.0])
+    mean, line = RMI.rmi(*b, length=2), RMI.rmi(*b, length=2, osc="rsi")
+    assert (line["up"][3], line["down"][3], line["rsi"][3]) == (0.75, 0.5, 60.0) and same(line["rsi_mfi"], line["rsi"])
+    assert (mean["upper"][2], mean["lower"][2], mean["lower"][3], mean["mf"][3]) == (9900.0, 9800.0, 0.0, 100.0)
+    assert mean["rsi_mfi"][3] == 80.0 and mean["rsi_mfi"][2] < 66 and mean["de"][3] > 0
+    assert signals(mean) == [(3, "BUY")] and signals(line) == []
+
+
+def test_osc_rsi_hand_the_sell_reads_the_rsi():
+    """Two hand cases (length 2) where only one line is below 30 while the EMA falls.
+
+    A. Closes 100, 102, 101, 97 (changes +2, -1, -4); bar 2's high and low are 105.5 and 100.5, so its hlc3 is
+    307 / 3 = 102.33, above bar 1's 102 although its close fell; volumes 100, 100, 1000, 1. The RSI: bar 2 up = 0/2 +
+    2/2 = 1, down = 1/2 + 0/2 = 0.5, rsi = 100 - 100/3 = 66.67; bar 3 up = 0/2 + 1/2 = 0.5, down = 4/2 + 0.5/2 =
+    2.25, rsi = 100 - 100/(1 + 0.5/2.25) = 18.18, below 30 while the EMA falls (de = -1.26): the RSI line SELLs on bar
+    3. The MFI of bar 3 (bars 2-3): upper = 1000 x 102.33, lower = 1 x 97, mf = 99.91, so the mean is 59.04: no SELL
+    on the script's line.
+    B. Closes 100, 98, 99 (changes -2, +1); bar 2's high and low are 99.5 and 95.5, so its hlc3 is 294 / 3 = 98.0,
+    bar 1's exactly (a zero change adds to neither flow); volume 100. The RSI on bar 2 is 33.33, not below 30. The
+    MFI of bar 2: upper = 0, lower = 9800, mf = 100 - 100/1 = 0.0, the mean 16.67: with the EMA falling (de = -0.11)
+    the script's line SELLs on bar 2; the RSI line does not."""
+    a = hand_bars([100.0, 102.0, 101.0, 97.0], v=[100.0, 100.0, 1000.0, 1.0], wide={2: (105.5, 100.5)})
+    mean, line = RMI.rmi(*a, length=2), RMI.rmi(*a, length=2, osc="rsi")
+    assert line["tp"][2] == 307.0 / 3 and line["tp"][1] == 102.0
+    assert same(line["up"], [NAN, NAN, 1.0, 0.5]) and same(line["down"], [NAN, NAN, 0.5, 2.25])
+    assert same(line["rsi_mfi"], [NAN, NAN, 100 - 100 / 3.0, 100 - 100 / (1 + 0.5 / 2.25)])
+    assert same(line["rsi_mfi"], line["rsi"]) and line["rsi"][3] < 30 and line["de"][3] < 0
+    assert (mean["upper"][3], mean["lower"][3]) == (1000.0 * (307.0 / 3), 97.0) and 59.0 < mean["rsi_mfi"][3] < 59.1
+    assert signals(line) == [(3, "SELL")] and signals(mean) == []
+    b = hand_bars([100.0, 98.0, 99.0], wide={2: (99.5, 95.5)})
+    mean, line = RMI.rmi(*b, length=2), RMI.rmi(*b, length=2, osc="rsi")
+    assert line["tp"][2] == 98.0 and line["rsi"][2] == 100 - 100 / 1.5 and same(line["rsi_mfi"], line["rsi"])
+    assert (mean["upper"][2], mean["lower"][2], mean["mf"][2]) == (0.0, 9800.0, 0.0)
+    assert mean["rsi_mfi"][2] == (100 - 100 / 1.5) / 2 < 30 and mean["de"][2] < 0
+    assert signals(mean) == [(2, "SELL")] and signals(line) == []
+
+
+def test_osc_rsi_ties_at_the_levels_are_strict():
+    """The RSI exactly on a level (length 2, hlc3 = close; up / down = 33/17 gives 66.0 and 3/7 gives 30.0 exactly in
+    L23's arithmetic). Closes 200, 166, 168, 200, 210 (changes -34, +2, +32, +10): up = 1, 16.5, 13.25 and down = 17,
+    8.5, 4.25 on bars 2-4, so the RSI is 5.56, exactly 66.0, then 75.71. The RSI line SELLs on bar 2 (the EMA falls);
+    it does not BUY on bar 3 (66 > 66 is false) nor on bar 4 (the previous value: 66 < 66 is false); with
+    ``buy_prev_strict=False`` it BUYs on bar 4 and still not on bar 3. The script's mean crosses 66 on bar 3 (27.93 to
+    83.0) and BUYs there. Closes 100, 103, 96, 95 (changes +3, -7, -1): up = 1.5, 0.75 and down = 3.5, 2.25 on bars
+    2-3, so the RSI is exactly 30.0 on bar 2, where the EMA falls: no SELL (30 < 30 is false); exactly 25.0 on bar 3:
+    the SELL, under the level test and under ``sell_test="cross"`` (the previous value, 30.0, is at or above 30)."""
+    b = bars([200.0, 166.0, 168.0, 200.0, 210.0])
+    line = RMI.rmi(*b, length=2, osc="rsi")
+    assert same(line["up"], [NAN, NAN, 1.0, 16.5, 13.25]) and same(line["down"], [NAN, NAN, 17.0, 8.5, 4.25])
+    assert line["rsi_mfi"][3] == 66.0 and line["rsi_mfi"][4] > 66 and line["de"][3] > 0 and line["de"][4] > 0
+    assert line["rsi_mfi"][2] < 30 and line["de"][2] < 0
+    assert signals(line) == [(2, "SELL")] and not line["p_mom"].any()
+    le = RMI.rmi(*b, length=2, osc="rsi", buy_prev_strict=False)
+    assert signals(le) == [(2, "SELL"), (4, "BUY")] and np.flatnonzero(le["p_mom"]).tolist() == [4]
+    mean = RMI.rmi(*b, length=2)
+    assert mean["rsi_mfi"][3] == 83.0 and signals(mean) == [(2, "SELL"), (3, "BUY")]
+    s = bars([100.0, 103.0, 96.0, 95.0])
+    line = RMI.rmi(*s, length=2, osc="rsi")
+    assert same(line["up"], [NAN, NAN, 1.5, 0.75]) and same(line["down"], [NAN, NAN, 3.5, 2.25])
+    assert (line["rsi_mfi"][2], line["rsi_mfi"][3]) == (30.0, 25.0) and line["de"][2] < 0 and line["de"][3] < 0
+    assert np.flatnonzero(line["n_mom"]).tolist() == [3] and signals(line) == [(3, "SELL")]
+    cross = RMI.rmi(*s, length=2, osc="rsi", sell_test="cross")
+    assert np.flatnonzero(cross["n_mom"]).tolist() == [3] and signals(cross) == [(3, "SELL")]
+
+
+@pytest.mark.parametrize("name", sorted(SERIES))
+def test_osc_rsi_is_the_rsi_in_place_of_the_mean_and_nothing_else(name):
+    """``osc="rsi"`` puts the RSI where L31-L36 read L25's mean, and changes nothing else: the key ``rsi_mfi`` is
+    ``rsi`` bit for bit; every key outside ``OSC_KEYS`` is the script's (the MFI's three included); the events are
+    ``RMI.events`` of the RSI and ``de`` with the same levels and tests; the plotted line follows the new state (L70,
+    L81-L82). Alone and composed with the other readings and inputs. The reading is not dead: it moves signals on
+    every series."""
+    b = SERIES[name]()
+    for kw in ({}, {"sell_test": "cross"}, {"buy_prev_strict": False, "ema_seed": "sma"},
+               {"momentum": 3, "rma_seed": "first"}, {"rsi_formula": "pine_rsi", "mfi_div0": "na"},
+               {"range_ma": "simple", "band_delay": "close"}, {"length": 9, "pmom": 60, "nmom": 40}):
+        mean, line = RMI.rmi(*b, **kw), RMI.rmi(*b, osc="rsi", **kw)
+        assert same(line["rsi_mfi"], line["rsi"]), kw
+        assert outputs_equal(line, mean, keys=tuple(k for k in RMI.KEYS if k not in OSC_KEYS)), kw
+        ev = RMI.events(line["rsi"], line["de"], kw.get("pmom", 66), kw.get("nmom", 30),
+                        kw.get("buy_prev_strict", True), kw.get("sell_test", "level"))
+        assert all(np.array_equal(line[k], ev[k]) for k in ev), kw
+        pos, neg, band = line["positive"], line["negative"], line["Band"]
+        assert same(line["RWMA"], np.where(pos, line["rwma"] - band, np.where(neg, line["rwma"] + band, NAN))), kw
+        assert same(line["max"], line["RWMA"] + band) and same(line["min"], line["RWMA"] - band), kw
+    assert signals(RMI.rmi(*b, osc="rsi")) != signals(RMI.rmi(*b))
+
+
+def test_osc_rsi_composed_with_momentum_is_the_classic_rmi():
+    """With ``momentum`` = M > 1 the RSI line is the classic Relative Momentum Index (no row uses it). Trap 1's hand
+    case (length 2, momentum 3): closes 10, 12, 11, 15, 10, 16, 12, the 3-bar changes 5, -2, 5, -3 from bar 3, the
+    line 100 - 100/3.5 = 71.43 on bar 4, 100 - 100/8.5 = 88.24 on bar 5 and 100 - 100/(1 + 1.875/1.75) = 51.72 on
+    bar 6; the MFI is the script's (it does not depend on the momentum)."""
+    b = bars([10.0, 12.0, 11.0, 15.0, 10.0, 16.0, 12.0])
+    line = RMI.rmi(*b, length=2, momentum=3, osc="rsi")
+    want = [NAN] * 4 + [100 - 100 / 3.5, 100 - 100 / 8.5, 100 - 100 / (1 + 1.875 / 1.75)]
+    assert same(line["rsi_mfi"], want) and same(line["rsi"], want)
+    assert same(line["mf"], RMI.rmi(*b, length=2)["mf"]) and signals(line) == []
+
+
+def test_osc_rsi_reads_no_volume():
+    """With ``osc="rsi"`` no event reads the volume: L24's MFI is still computed and read by nothing. On one walk every
+    key but the MFI's three is the same with its volumes, a constant volume, volume 0 on every bar and volume 0 on a
+    third of the bars, while the script's line and its events move with the volume. With volume 0 on every bar both
+    money flows are 0 from bar 13 (0 / 0: the MFI and the mean are NaN), so the script's line has no event at all,
+    and the RSI line has the same events as with volume (as on BTC's hours without a kline, PREREG 3.5 Part 3).
+    ``mfi_div0="na"`` changes no RSI-line value either (where no hlc3 fell in the window the MFI is NaN instead of
+    100, and nothing reads it): the na rule reaches the RSI only through L23's division, under
+    ``rsi_formula="pine_rsi"`` (on rising closes down = 0 < up: the line is 100 in IEEE and NaN under the na rule)."""
+    o, h, l, c, v = random_bars(3000, 31)
+    n = len(c)
+    vols = {"walk": v, "const": np.full(n, 7.0), "zero": np.zeros(n), "third": np.where(np.arange(n) % 3 == 0, 0.0, v)}
+    not_l24 = tuple(k for k in RMI.KEYS if k not in ("upper", "lower", "mf"))
+    ref = RMI.rmi(o, h, l, c, v, osc="rsi")
+    means = {}
+    for name, vol in vols.items():
+        out = RMI.rmi(o, h, l, c, vol, osc="rsi")
+        means[name] = RMI.rmi(o, h, l, c, vol)
+        assert outputs_equal(out, ref, keys=not_l24), name
+        assert outputs_equal(out, means[name], keys=("upper", "lower", "mf")), name      # L24 is the script's
+    assert len({tuple(signals(m)) for m in means.values()}) == 4 and len(signals(ref)) > 10
+    zero = means["zero"]
+    assert np.all(zero["upper"][13:] == 0.0) and np.all(zero["lower"][13:] == 0.0)
+    assert np.isnan(zero["mf"]).all() and np.isnan(zero["rsi_mfi"]).all() and signals(zero) == []
+    # the na division: the regime series has windows with lower = 0 < upper
+    b = regime_bars(4000, 24)
+    ieee, na = RMI.rmi(*b, osc="rsi"), RMI.rmi(*b, osc="rsi", mfi_div0="na")
+    z = ieee["lower"] == 0.0
+    assert z.any() and np.all(ieee["mf"][z] == 100.0) and np.isnan(na["mf"][z]).all()
+    assert diff_keys(ieee, na) == ["mf"]
+    assert {"mf", "rsi_mfi"} <= set(diff_keys(RMI.rmi(*b), RMI.rmi(*b, mfi_div0="na")))   # the script's mean moves
+    rise = bars(1000.0 + np.arange(40.0))
+    p_ieee = RMI.rmi(*rise, osc="rsi", rsi_formula="pine_rsi")
+    p_na = RMI.rmi(*rise, osc="rsi", rsi_formula="pine_rsi", mfi_div0="na")
+    assert np.all(p_ieee["rsi_mfi"][14:] == 100.0) and np.isnan(p_na["rsi_mfi"]).all()
+
+
+def test_osc_rsi_warm_up_the_line_starts_with_the_rsi():
+    """The line exists from the RSI's first value. On closes falling by 1 from 200 (trap 7's bars), with the SMA seed,
+    both lines start on bar 14, where both are 0 (no gain: rsi 0; no rising hlc3 in bars 1-14: mf 0) and the EMA
+    falls: both SELL on bar 14. With ``rma_seed="first"`` the RSI exists from bar 1 (up = 0, down = 1: rsi 0): the RSI
+    line SELLs on bar 1, the first bar where any event can be (``de`` is na on bar 0), while the mean waits for the
+    MFI's first value (bar 13: bar 0's money flow counts on both sides, so mf[13] = 100 - 100 / (1 + 20000 / 270900)
+    is above 0, but the mean is below 30) and SELLs on bar 13."""
+    b = bars(200.0 - np.arange(40.0))
+    mean, line = RMI.rmi(*b), RMI.rmi(*b, osc="rsi")
+    assert first_valid(line["rsi_mfi"]) == first_valid(mean["rsi_mfi"]) == 14
+    assert line["rsi_mfi"][14] == mean["rsi_mfi"][14] == 0.0
+    assert signals(line) == signals(mean) == [(14, "SELL")]
+    mean, line = RMI.rmi(*b, rma_seed="first"), RMI.rmi(*b, rma_seed="first", osc="rsi")
+    assert first_valid(line["rsi_mfi"]) == 1 and line["rsi_mfi"][1] == 0.0
+    assert (line["up"][1], line["down"][1]) == (0.0, 1.0) and line["de"][1] < 0
+    assert first_valid(mean["rsi_mfi"]) == 13 and mean["mf"][13] == 100 - 100 / (1 + 20000 / 270900)
+    assert signals(line) == [(1, "SELL")] and signals(mean) == [(13, "SELL")]
+
+
+@pytest.mark.parametrize("kw", [{"osc": "rsi"}, {"osc": "rsi", "rma_seed": "first"}],
+                         ids=lambda d: ",".join(f"{k}={v}" for k, v in d.items()))
+def test_osc_rsi_every_short_series(kw):
+    """Every length from 0 to 70 bars gives the full series' outputs cut there, around the RSI's first value (bar 14;
+    bar 1 with the first-value seed) and the first events included."""
+    b = regime_bars(70, 25)
+    full = RMI.rmi(*b, **kw)
+    assert signals(full)
+    for n in range(0, 71):
+        assert outputs_equal(RMI.rmi(*[x[:n] for x in b], **kw), full, n), n
+
+
+@pytest.mark.parametrize("name", ["walk", "walk_half", "regimes"])
+def test_osc_rsi_truncation_invariance(name):
+    """The outputs up to bar T do not change when the bars after T are removed, with the RSI line alone and composed
+    with the warm-up readings or with the other tests of traps 6 and 7: at the warm-up bars, at signals and around
+    them, and at the last bar."""
+    b = SERIES[name]()
+    for kw in ({"osc": "rsi"}, {"osc": "rsi", "rma_seed": "first", "ema_seed": "sma"},
+               {"osc": "rsi", "sell_test": "cross", "buy_prev_strict": False}):
+        full = RMI.rmi(*b, **kw)
+        sig = [t for t, _ in signals(full)]
+        cuts = sorted({0, 1, 2, 13, 14, 15, 49, 50, 777, len(b[3]) - 1, sig[0], sig[0] + 1, sig[len(sig) // 2],
+                       sig[-1]})
+        for T in cuts:
+            assert outputs_equal(RMI.rmi(*[x[:T + 1] for x in b], **kw), full, T + 1), (kw, T)
+
+
+def test_osc_rsi_leaves_the_inputs_alone_and_returns_fresh_arrays():
+    """The contract's outputs under ``osc="rsi"``: the keys in order, their dtypes and lengths; the inputs unchanged; no
+    output shares memory with an input or with another output (``rsi_mfi`` is a copy of ``rsi``, not the same array:
+    a write into one leaves the other alone); lists are fine; the open is not read."""
+    b = random_bars(300, 32)
+    copies = [x.copy() for x in b]
+    out = RMI.rmi(*b, osc="rsi")
+    assert tuple(out) == RMI.KEYS and all(np.array_equal(a, x) for a, x in zip(b, copies))
+    for k, val in out.items():
+        assert isinstance(val, np.ndarray) and val.shape == (300,), k
+        assert val.dtype == (np.bool_ if k in RMI.BOOL_KEYS else np.float64), k
+    arrays = list(out.values())
+    assert not any(np.shares_memory(a, x) for a in arrays for x in b)
+    assert not any(np.shares_memory(arrays[i], arrays[j]) for i in range(len(arrays)) for j in range(i))
+    assert same(out["rsi_mfi"], out["rsi"])
+    rsi = out["rsi"].copy()
+    out["rsi_mfi"][100] = -1.0
+    assert same(out["rsi"], rsi)
+    assert outputs_equal(RMI.rmi(*[list(x) for x in b], osc="rsi"), RMI.rmi(*b, osc="rsi"))
+    assert outputs_equal(RMI.rmi(b[0] * 0 + 7.0, *b[1:], osc="rsi"), RMI.rmi(*b, osc="rsi"))
+
+
+def test_osc_validation():
+    """``osc`` is one of ``CHOICES["osc"]`` (the default "rsi_mfi" first), keyword-only; anything else is refused; the
+    volume is required under both lines (L24 still computes the MFI)."""
+    b = random_bars(100, 33)
+    assert RMI.READINGS["osc"] == "rsi_mfi" and RMI.CHOICES["osc"] == ("rsi_mfi", "rsi")
+    assert inspect.signature(RMI.rmi).parameters["osc"].kind is inspect.Parameter.KEYWORD_ONLY
+    for bad in ("mfi", "RSI", "rsi ", "", "rsi_mfi_avg", None, True, 1, ("rsi",)):
+        with pytest.raises(ValueError):
+            RMI.rmi(*b, osc=bad)
+    with pytest.raises(ValueError, match="volume is required"):
+        RMI.rmi(*b[:4], osc="rsi")
+    assert outputs_equal(RMI.rmi(*b, osc="rsi_mfi"), RMI.rmi(*b))
+    assert not outputs_equal(RMI.rmi(*b, osc="rsi"), RMI.rmi(*b), keys=("rsi_mfi",))

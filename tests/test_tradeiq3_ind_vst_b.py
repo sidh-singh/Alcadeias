@@ -24,17 +24,21 @@ specification is ``backtest_results/tradeiq_supertrend/survey/spec_vstai.md``).
    - the sharpness of every reading (section 9, "Is the test sharp?").
 4. Truncation invariance: the outputs up to bar T are unchanged when the bars after T are removed or changed.
 5. Real bars (skipped when the tick store is absent):
-   - gold and BTC 1H / 4H / 1D from ``tradeiq2_market.load(symbol, end="2026-11-13")`` and ``Context(mk).bars(tf)``,
-     gold with its tick volume, BTC with the Binance volume (``Context.volume``) and its tick volume; nothing after
-     2026-11-13;
-   - the ten-bar windows without volume (PREREG 6.7's assertion): none, but for three Binance outages on BTC 1H in
-     2018-2019, which are pinned down (the line survives them); every value the contract defines exists where it
-     should;
-   - the helpers, the independent formulation and the equivalent form agree bit for bit; a cut at one T changes
-     nothing before it;
-   - the claims of the oracle's "What the readings change on our bars" hold.
-   Indicator values and event counts only (no rule, no trade, no profit or loss). Section 5 loads the M1 bars of one
-   symbol at a time.
+   - gold and BTC 1H / 4H / 1D, and the 4H bars of the claim markets EURUSDm, GBPUSDm, USDJPYm and USTECm (PREREG
+     5.6, 6.11), from each market's data start to 2026-11-13 00:00 UTC (exclusive; nothing later is loaded), through
+     study 4's shim: ``tradeiq3_market.load3(symbol, end="2026-11-13")`` and ``Context3(mk).bars(tf)``, with the
+     volumes ``Context3`` serves: every market's tick volume, and BTC's Binance volume from the klines ``load3`` sets
+     (PREREG 2.3);
+   - the ten-bar windows without volume (PREREG 6.7's assertion): exactly the windows of the runs of ten or more bars
+     without volume, none on ``dv``; the centre is na on them and the line survives them; every value the contract
+     defines exists where it should;
+   - the helpers, the independent formulation and the equivalent form agree bit for bit; a cut at one T (inside
+     ``dv``) changes nothing before it;
+   - the oracle's "What the readings change on our bars", as far as ``dv`` goes: the readings it calls unchanged
+     change nothing at all, the warm-up readings nothing from the first ``dv`` bar on, and the others no event.
+   Indicator values and event counts only (no rule, no trade, no profit or loss). Every real-bar check reports pass
+   or fail only (``check``): never a value, a bar, a date or a count before 2021-01-01 (PREREG 3.4; 11, item 9).
+   Section 5 loads the M1 bars of one market at a time.
 
 Port A (``backtesting/research/tradeiq3_ind_vst.py``) was not imported, and of it only the module docstring was read
 (to align the names, order and dtypes of ``KEYS``); the two are compared later.
@@ -53,8 +57,9 @@ import numpy as np
 import pytest
 from numpy.lib.stride_tricks import sliding_window_view
 
+from backtesting.data import store
+from backtesting.research import tradeiq3_market as T3
 from backtesting.research import tradeiq_ind as I
-from backtesting.research import tradeiq_market as TM
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tradeiq3_oracle_vst as O  # noqa: E402
@@ -1022,62 +1027,101 @@ def test_truncation_invariance(seed, p0, vol):
 
 # ───────────────────────────── 5. the real bars (to 2026-11-13) ─────────────────────────────
 
-END = "2026-11-13"
+END = "2026-11-13"                      # exclusive: load3's own default before both freezes, written out
 TFS = ("1H", "4H", "1D")
-YEARLY = {"1H": (60, 300), "4H": (15, 80), "1D": (2, 20)}         # flips a year: a broad sanity band
+REAL_SERIES = {"XAUUSDm": TFS, "BTCUSDm": TFS,
+               **{s: ("4H",) for s in ("EURUSDm", "GBPUSDm", "USDJPYm", "USTECm")}}      # PREREG 5.6, 6.11
+YEARLY = {"1H": (60, 300), "4H": (15, 80), "1D": (2, 20)}         # flips a year on dv: a broad sanity band
+# the share of dv bars whose 3rd and 4th distances tie: 56-58 % on gold and BTC (the docstring), 53-58 % on the
+# claim markets' 4H (measured on dv at the reconciliation of record)
+TIE_SHARE = {"XAUUSDm": (0.55, 0.59), "BTCUSDm": (0.55, 0.59),
+             **{s: (0.52, 0.59) for s in ("EURUSDm", "GBPUSDm", "USDJPYm", "USTECm")}}
+
+
+def check(ok, what) -> None:
+    """One check on the real bars, reported as pass or fail only (PREREG 3.4; 11, item 9): ``what`` names the series
+    and the check, and holds no value, bar, date or count before 2021-01-01. (A bare ``assert`` on an expression with
+    arrays in it would let pytest print them, from the data start, when it fails.)"""
+    if not bool(ok):
+        pytest.fail(f"real bars, failed: {what}", pytrace=False)
+
+
+def holds(fn, *args, **kw) -> bool:
+    """Whether a helper that asserts (``check_invariants``) passes on the real bars. Its AssertionError, whose text
+    would show the arrays it compared, is dropped here, so that ``check`` alone reports a failure."""
+    try:
+        fn(*args, **kw)
+    except AssertionError:
+        return False
+    return True
+
+
+def oracle(what, *args, **kw):
+    """The oracle on the real bars; an exception is reported by its type only (its message could name a bar)."""
+    err = None
+    try:
+        return O.vst(*args, **kw)
+    except Exception as e:  # noqa: BLE001 - reported by its type, below, outside the handler
+        err = type(e).__name__
+    pytest.fail(f"real bars, failed: {what}: the oracle raised {err}", pytrace=False)
 
 
 @pytest.fixture(scope="module")
 def real():
-    """Per symbol, the study's 1H / 4H / 1D bars from its data start to 2026-11-13 00:00 UTC (exclusive), from
-    ``tradeiq2_market.load`` (study 2 is frozen, so its guard admits this end) and ``Context(mk).bars(tf)``, with the
-    volumes: gold its tick volume; BTC the Binance volume (``Context.volume``) and its tick volume. Only the arrays
-    the tests read are kept; one symbol's M1 bars are in memory at a time."""
-    from backtesting.data import store
-    from backtesting.research import tradeiq2_market as M2
+    """Per market, its bars from its data start to 2026-11-13 00:00 UTC (exclusive), through study 4's shim:
+    ``tradeiq3_market.load3(symbol, end="2026-11-13")`` and ``Context3(mk).bars(tf)`` (gold and BTC 1H / 4H / 1D, the
+    claim markets 4H), with the volumes ``Context3`` serves: every market's tick volume (``source="tick"``), and
+    BTC's Binance volume from the klines ``load3`` set (the default source; PREREG 2.3). Only the arrays the tests
+    read are kept; one market's M1 bars are in memory at a time."""
     cache = {}
 
     def get(symbol):
         if symbol not in cache:
             cache.clear()
-            start = M2.data_start(symbol)
-            months = set(store.available_months(symbol))
-            if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
-                pytest.skip(f"the tick store of {symbol} is not on this machine")
-            try:
-                mk = M2.load(symbol, end=END)
-            except M2.HoldOutError as e:                          # study 2 not frozen on this machine
-                pytest.skip(str(e))
-            ctx = M2.Context(mk)
-            rows = {}
-            for tf in TFS:
-                b = ctx.bars(tf)
-                vols = {"tick": np.array(b.vol, dtype=np.float64)}
-                if symbol.startswith("BTC"):
-                    try:
+            with pytest.MonkeyPatch.context() as mp:
+                mp.delenv("ALCADEIAS_STORE_DIR", raising=False)        # the repository's own store
+                start = T3.DATA_START[symbol]
+                months = set(store.available_months(symbol))
+                if (2026, 11) not in months or (int(start[:4]), int(start[5:7])) not in months:
+                    pytest.skip(f"the tick store of {symbol} is not on this machine")
+                err = None
+                try:
+                    mk = T3.load3(symbol, end=END)
+                except FileNotFoundError:
+                    err = "missing"
+                except Exception as e:  # noqa: BLE001 - reported by its type, below, outside the handler
+                    err = type(e).__name__
+                if err == "missing":
+                    pytest.skip(f"the store or the Binance klines of {symbol} are not complete on this machine")
+                if err is not None:
+                    pytest.fail(f"real bars, failed: load3 {symbol} raised {err}", pytrace=False)
+                ctx = T3.Context3(mk)
+                rows = {}
+                for tf in REAL_SERIES[symbol]:
+                    b = ctx.bars(tf)
+                    vols = {"tick": np.array(ctx.volume(tf, source="tick"), dtype=np.float64)}
+                    if symbol == "BTCUSDm":                              # the default source: load3's klines
                         vols = {"binance": np.array(ctx.volume(tf), dtype=np.float64), **vols}
-                    except FileNotFoundError as e:
-                        pytest.skip(f"the Binance klines are not on this machine: {e}")
-                rows[tf] = NS(t=b.t.copy(), tc=b.tc.copy(), o=np.array(b.o, np.float64), h=np.array(b.h, np.float64),
-                              l=np.array(b.l, np.float64), c=np.array(b.c, np.float64), complete=b.complete.copy(),
-                              vols=vols)
-            del ctx, mk
-            cache[symbol] = rows
+                    rows[tf] = NS(t=b.t.copy(), tc=b.tc.copy(), o=np.array(b.o, np.float64),
+                                  h=np.array(b.h, np.float64), l=np.array(b.l, np.float64),
+                                  c=np.array(b.c, np.float64), complete=b.complete.copy(), vols=vols)
+                last_m1, end_s = int(mk.t[-1]), int(mk.end_s)
+                del ctx, mk
+            cache[symbol] = NS(bars=rows, last_m1=last_m1, end_s=end_s)
         return cache[symbol]
     return get
 
 
-# What the readings change on the real bars (the oracle's docstring, "What the readings change on our bars")
+# What the readings change on the real bars (the oracle's docstring, "What the readings change on our bars"), as far
+# as dv goes. These change no value at all:
 UNCHANGED = (("flip_band", "prev"), ("lab_before", "na"), ("lab_strict", False), ("circle_bar0", True),
              ("ema_seed", "sma"), ("loops", "up"))
-WARMUP_ONLY = {("nz_fallback", "raw"): 9, ("dir_atr", "current"): 136, ("wma_na", "skip"): 111,
-               ("wma_na", "fill"): 111, ("na_dist", "last"): 10}          # the first bar from which nothing changes
-NN3_ONLY = (("sort", "selection"),)
-NO_EVENT = (("centre", "single"), ("wma_weights", "plain"))
-# the runs of 10 or more bars without volume (bar open times, UTC): Binance's outages; none anywhere else
-ZERO_RUNS = {("BTCUSDm", "1H", "binance"): [("2018-02-08 01:00", "2018-02-09 08:00"),
-                                             ("2018-06-26 02:00", "2018-06-26 11:00"),
-                                             ("2019-05-15 03:00", "2019-05-15 12:00")]}
+# these change something, and nothing on any bar from the first dv bar on (they act in the warm-up, which nothing
+# here counts or names):
+WARMUP_ONLY = (("nz_fallback", "raw"), ("dir_atr", "current"), ("wma_na", "skip"), ("wma_na", "fill"),
+               ("na_dist", "last"))
+NN3_ONLY = (("sort", "selection"),)                                 # nb3 at most
+NO_EVENT = (("centre", "single"), ("wma_weights", "plain"))       # last bits: no direction, label, state or signal
 
 
 def zero_runs(vol, n=10):
@@ -1095,69 +1139,83 @@ def zero_runs(vol, n=10):
     return runs
 
 
-@pytest.mark.parametrize("symbol", ["XAUUSDm", "BTCUSDm"])
+@pytest.mark.parametrize("symbol", list(REAL_SERIES))
 def test_real_bars(symbol, real):
-    rows = real(symbol)
-    z = TM.s_of(END)
-    T = TM.s_of("2021-06-15 12:00")
-    for tf, b in rows.items():
-        assert int(b.tc[-1]) <= z and bool(b.complete.all()), tf                 # nothing after 2026-11-13
+    got = real(symbol)
+    z = T3.s_of(END)
+    d0 = T3.s_of("2021-01-01")
+    T = T3.s_of("2021-06-15 12:00")                                  # a cut inside dv
+    check(got.end_s == z and got.last_m1 + 60 <= z, (symbol, "nothing at or after 2026-11-13 00:00 UTC is loaded"))
+    for tf, b in got.bars.items():
+        check(int(b.tc[-1]) <= z and bool(b.complete.all()), (symbol, tf, "complete bars to the cut"))
+        dv = (b.t >= d0) & (b.tc <= z)            # this file's dv: the bars that open on or after 2021-01-01 and
+        k0 = int(np.flatnonzero(dv)[0])           # close by 2026-11-13 (the oracle's docstring); k0 its first bar
         for source, vol in b.vols.items():
-            what = (tf, source)
-            # PREREG 6.7's assertion: no ten-bar window without volume, but for Binance's outages on BTC 1H
-            runs = zero_runs(vol)
-            want = ZERO_RUNS.get((symbol, tf, source), [])
-            assert [(str(TM.utc(int(b.t[s0])))[:16], str(TM.utc(int(b.t[s1])))[:16]) for s0, s1 in runs] == want
+            what = (symbol, tf, source)
+            # PREREG 6.7's assertion: the ten-bar windows without volume are exactly those of the runs of ten or more
+            # bars without volume, and none closes after 2021-01-01 (which series have runs, and when, is DATA.md's)
             zb = O.zero_volume_bars(vol, 10)
-            assert zb == [t for s0, s1 in runs for t in range(s0 + 9, s1 + 1)], what
-            assert all(int(b.tc[t]) <= TM.s_of("2021-01-01") for t in zb), what     # none inside dv
-            r = O.vst(b.o, b.h, b.l, b.c, vol)
-            # every value exists where it should: vw is na exactly on those windows, the line never
-            assert np.array_equal(np.flatnonzero(np.isnan(r["vw"][9:])) + 9, np.array(zb, np.int64)), what
-            assert not np.isnan(r["st"][9:]).any(), what
-            assert valid_from(r["knn"]) == 11 and valid_from(r["st_wma"]) == 108, what
+            check(zb == [t for s0, s1 in zero_runs(vol) for t in range(s0 + 9, s1 + 1)],
+                  (*what, "the zero-volume windows are those of the runs"))
+            check(all(int(b.tc[t]) <= d0 for t in zb), (*what, "no zero-volume window closes after 2021-01-01"))
+            r = oracle(what, b.o, b.h, b.l, b.c, vol)
+            # every value exists where it should: vw is na exactly on those windows, the line never; the vote and the
+            # line's average from their first bars of the warm-up table (bars 11 and 108)
+            check(np.array_equal(np.flatnonzero(np.isnan(r["vw"][9:])) + 9, np.array(zb, np.int64))
+                  and not np.isnan(r["st"][9:]).any(), (*what, "vw na exactly on those windows, st never"))
+            check(valid_from(r["knn"]) == 11 and valid_from(r["st_wma"]) == 108,
+                  (*what, "the vote from bar 11 and sT from bar 108, as the warm-up table says"))
             # the helpers and the independent formulation, bit for bit
-            assert same(r["atr"], I.atr(b.h, b.l, b.c, 10)) and same(r["price"], I.wma(b.c, 20)), what
-            assert same(r["wcv"], I.wma(b.c * vol, 10)) and same(r["wv"], I.wma(vol, 10)), what
+            check(same(r["atr"], I.atr(b.h, b.l, b.c, 10)) and same(r["price"], I.wma(b.c, 20))
+                  and same(r["wcv"], I.wma(b.c * vol, 10)) and same(r["wv"], I.wma(vol, 10)),
+                  (*what, "study 1's helpers, bit for bit"))
             with np.errstate(invalid="ignore", divide="ignore"):
                 vw = r["wcv"] / r["wv"]
-            assert same(r["vw"], vw), what
+            check(same(r["vw"], vw), (*what, "the centre is wcv / wv"))
             lo, hi, st, d = ref_bands(vw, r["atr"], b.c)
-            assert same(r["lo"], lo) and same(r["hi"], hi) and same(r["st"], st) and same(r["dir"], d), what
+            check(same(r["lo"], lo) and same(r["hi"], hi) and same(r["st"], st) and same(r["dir"], d),
+                  (*what, "the reference band loop"))
             p, s, lab = labels_np(b.c, st)
-            assert same(r["st_wma"], s) and same(r["lab"], lab), what
+            check(same(r["st_wma"], s) and same(r["lab"], lab), (*what, "the labels"))
             knn, order, ok, dist = np_vote(st, lab)
-            assert ok[18:].all() and same(r["knn"][18:], knn[18:]), what
-            assert all(np.array_equal(r[key][18:], order[18:, pos]) for pos, key in enumerate(("nb1", "nb2", "nb3")))
-            assert np.array_equal(r["tie"][18:], dist[18:, 2] == dist[18:, 3]), what
-            dv = (b.t >= TM.s_of("2021-01-01")) & (b.tc <= z)
-            assert 0.55 < r["tie"][dv].mean() < 0.59, what                         # the docstring's 56-58 %
-            check_invariants(r)
+            check(ok[18:].all() and same(r["knn"][18:], knn[18:])
+                  and all(np.array_equal(r[key][18:], order[18:, pos]) for pos, key in enumerate(("nb1", "nb2", "nb3")))
+                  and np.array_equal(r["tie"][18:], dist[18:, 2] == dist[18:, 3]),
+                  (*what, "the vote with numpy's stable argsort, from bar 18"))
+            lo_t, hi_t = TIE_SHARE[symbol]
+            check(lo_t < r["tie"][dv].mean() < hi_t, (*what, "the share of tied dv bars lies within its band"))
+            check(holds(check_invariants, r), (*what, "the contract's invariants"))
             # the equivalent form (from bar 18): the state is the agreement of the three nearest labels
             ys = np.take_along_axis(sliding_window_view(lab.astype(np.int64), 10)[:, ::-1], order[9:, :3], axis=1)
             want_s = np.where(ys.min(axis=1) == 1, 1, np.where(ys.max(axis=1) == 0, -1, 0))
-            assert np.array_equal(r["state"][18:], want_s[9:]), what
-            assert np.all(r["lab"][r["tri_up"]] == 1) and np.all(r["lab"][r["tri_dn"]] == 0), what   # VS-G's gate
+            check(np.array_equal(r["state"][18:], want_s[9:]), (*what, "the equivalent form of the vote"))
+            check(np.all(r["lab"][r["tri_up"]] == 1) and np.all(r["lab"][r["tri_dn"]] == 0), (*what, "VS-G's gate"))
             # no close exactly on a band, and no mixed vote within 1e-12 of 0 or 1 (exact equality is robust)
-            assert not np.any((b.c == r["lo"]) | (b.c == r["hi"])), what
+            check(not np.any((b.c == r["lo"]) | (b.c == r["hi"])), (*what, "no close on a band"))
             mixed = (r["knn"] > 0) & (r["knn"] < 1)
-            assert np.all(r["knn"][mixed] > 1e-12) and np.all(1 - r["knn"][mixed] > 1e-12), what
-            years = (int(b.tc[-1]) - int(b.t[0])) / (365.25 * 86400)
+            check(np.all(r["knn"][mixed] > 1e-12) and np.all(1 - r["knn"][mixed] > 1e-12),
+                  (*what, "no mixed vote within 1e-12 of 0 or 1"))
+            years = (int(b.tc[dv][-1]) - d0) / (365.25 * 86400)
             lo_y, hi_y = YEARLY[tf]
-            assert lo_y <= len(O.flips(r)) / years <= hi_y, what
-            # a cut at one T
+            check(lo_y <= sum(1 for t, _, _ in O.flips(r) if dv[t]) / years <= hi_y,
+                  (*what, "the dv flips a year lie within the broad band"))
+            # a cut at one T (inside dv)
             i = int(np.searchsorted(b.tc, T, side="right")) - 1
-            part = O.vst(b.o[:i + 1], b.h[:i + 1], b.l[:i + 1], b.c[:i + 1], vol[:i + 1])
-            assert all(same(part[k], r[k][:i + 1]) for k in O.KEYS), what
-            # the docstring's claims about the readings
+            part = oracle(what, b.o[:i + 1], b.h[:i + 1], b.l[:i + 1], b.c[:i + 1], vol[:i + 1])
+            check(all(same(part[k], r[k][:i + 1]) for k in O.KEYS),
+                  (*what, "a cut inside dv changes nothing before it"))
+            # the docstring's claims about the readings, as far as dv goes
             for key, val in UNCHANGED:
-                assert same_all(O.vst(b.o, b.h, b.l, b.c, vol, **{key: val}), r), (what, key)
-            for (key, val), first in WARMUP_ONLY.items():
-                alt = O.vst(b.o, b.h, b.l, b.c, vol, **{key: val})
-                assert all(same(alt[k][first:], r[k][first:]) for k in O.KEYS), (what, key)
+                check(same_all(oracle(what, b.o, b.h, b.l, b.c, vol, **{key: val}), r), (*what, key, val, "no change"))
+            for key, val in WARMUP_ONLY:
+                alt = oracle(what, b.o, b.h, b.l, b.c, vol, **{key: val})
+                check(diff_keys(alt, r) and all(same(alt[k][k0:], r[k][k0:]) for k in O.KEYS),
+                      (*what, key, val, "a change, and none from the first dv bar on"))
             for key, val in NN3_ONLY:
-                assert diff_keys(O.vst(b.o, b.h, b.l, b.c, vol, **{key: val}), r) in ([], ["nb3"]), (what, key)
+                check(diff_keys(oracle(what, b.o, b.h, b.l, b.c, vol, **{key: val}), r) in ([], ["nb3"]),
+                      (*what, key, val, "nb3 at most"))
             for key, val in NO_EVENT:
-                alt = O.vst(b.o, b.h, b.l, b.c, vol, **{key: val})
-                for k in ("dir", "lab", "state", "start_up", "start_dn", "tri_up", "tri_dn"):
-                    assert same(alt[k], r[k]), (what, key, k)
+                alt = oracle(what, b.o, b.h, b.l, b.c, vol, **{key: val})
+                check(all(same(alt[k], r[k]) for k in ("dir", "lab", "state", "start_up", "start_dn", "tri_up",
+                                                       "tri_dn")),
+                      (*what, key, val, "no direction, label, state or signal"))

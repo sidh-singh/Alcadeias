@@ -350,3 +350,124 @@ These change no number of the study. They are written before any PPST result exi
      TradingView's `pine_rma` would restart its average from the next true range.
    - **Why.** Spec 3.5 requires study 1's `tradeiq_ind.atr` bit for bit, and that function carries the NaN on.
    - **Affects:** nothing; no row uses an ATR period of 1, and no market overflows.
+
+## 9. Reconciliation of record (load3)
+
+Written 29 Nov 2026, after the plan's freeze and before any rule of study 4 was run. This is the reconciliation the
+plan requires on the shim's bars (PREREG 3.3, 5.6; 9.2, step 5). Sections 1-8 above describe the draft
+reconciliation on study 2's loader bars and stay as written. Everything below is about indicator values and event
+counts: no PPST rule was run and no profit or loss was computed. Counts come from `dv` only. Every check over the
+whole span is reported as pass or fail only.
+
+**What changed in the tests.**
+- The real-bar fixtures of `tests/test_tradeiq3_ind_ppst.py` (the reconciliation) and
+  `tests/test_tradeiq3_ind_ppst_b.py` (port B's own tests) load their bars through study 4's shim:
+  `tradeiq3_market.load3(symbol, end="2026-11-13")`, then `Context3(mk).bars(tf)`.
+  - The end is exclusive. It is `load3`'s own default before both freezes, written out so that the tests read the
+    same bars after the freezes.
+  - The last M1 bar read ends by 2026-11-13 00:00 UTC.
+- The volumes are the ones `Context3` serves: every market's tick volume and, for BTC, the Binance volume of the
+  klines that `load3` sets (PREREG 2.3).
+- Port A's own tests (`tests/test_tradeiq3_ind_ppst_a.py`) use synthetic bars only, so there was nothing to move.
+- No PPST test calls study 2's loader any more. `tests/test_tradeiq3_static.py` finds nothing in the three files and
+  tolerates no draft load for `ppst`.
+- Each real-bar check now reports pass or fail only.
+  - A failure names the series, the reading and the keys that differ (for the recorded counts, the `dv` counts).
+  - It prints no array, value, bar or count outside `dv`. A plain `assert` on an expression holding arrays would
+    let pytest print them, from the data start.
+
+**The series: ten.**
+- Gold and BTC at 1H, 4H and 1D, from each data start of PREREG 2.1 (gold 2016-01-03, BTC 2018-01-01).
+- The 4H bars of the four claim markets (PREREG 5.6, 6.11). EURUSDm, GBPUSDm and USDJPYm start in their first store
+  month (2017-11), USTECm in its own (2020-06).
+- All of them run to 2026-11-13 00:00 UTC, exclusive.
+
+**What was compared, and the result.** Port A was compared with port B on every bar from each series' data start:
+floats by their 64 bits with NaN on the same bars, the trend and the signals exactly.
+
+| Check | Series | Result |
+|---|---|---|
+| All 15 keys under the script's readings | all ten | pass |
+| The same under each of the 14 alternative readings, the three other tie readings included | all ten | pass |
+| Each volume source as `v`, both ports: the tick volume, and on BTC also the Binance volume of `load3`'s klines | all ten | pass: no bit changes |
+| The event tables: every pivot (kind, bar, confirmation bar, value) and every flip (bar, side, line) | all ten | pass |
+| Truncation (5.6), both ports: each series cut after its last bar closing at or before 2024-01-01, and again at 2026-11-01 (PREREG 7.5's cuts) | all ten | pass |
+| The recorded `dv` counts, both ports | all ten | pass. Gold and BTC are unchanged from section 6 |
+| The `dv` counts of the three other tie readings, both ports | the six gold and BTC series | pass, unchanged from section 6 |
+| No crossed bands and no pivot of exactly 0 on `dv` | all ten | pass |
+| The bars themselves | all ten | pass: they start at the data start, nothing is at or after the cut, they are complete and finite, BTC's klines (and only BTC's) are set by `load3`, and every volume is finite |
+| Port B's own real-bar checks: study 1's `tradeiq_ind.atr` bit for bit, the test file's independent formulation, the first values, the nesting of the tie readings, a cut inside `dv` | all ten | pass |
+
+- **Identical.** Every comparison passed on the first run. No mismatch was found, nothing was fixed, and no tolerance
+  was used.
+- The synthetic, hand-made, overflow and own-test parts of the reconciliation (sections 2-5 of the test file) read no
+  market bars. They were rerun with it and pass.
+- **Running it.** All three files together ran 448 tests (272 in the reconciliation, 103 in port A's file, 73 in port
+  B's). None was skipped. They took 86 s at a peak of 1.8 GB, through the agents' memory lock.
+
+**Is the new test sharp?** Four misreadings were planted in copies of port B, each as a changed default. The copies
+were kept in scratch, outside the repository. Only the real-bar tests were run against each copy:
+
+| Misreading of port B | Caught on |
+|---|---|
+| Ties: an equal neighbour allowed on the older side (trap 1) | five of the six markets. On USTECm 4H the bars give this reading nothing to act on |
+| The line drawn from the previous bar's bands (trap 10) | all six markets |
+| The bands taken from the previous bar's centre (trap 6) | all six markets |
+| A pivot used on its own bar, a look-ahead (traps 2, 13) | all six markets. The truncation check alone catches it on gold, BTC, GBPUSDm and USTECm |
+
+**`dv` on the claim markets.**
+- PREREG 3.1 defines `dv` for gold and BTC. On the claim markets the counts use the same span and the same rule: a
+  bar counts when it closes after 2021-01-01 00:00 and its fill (the first M1 bar at or after its close) comes before
+  2026-11-13 00:00.
+- On nine of the ten series these are exactly the bars that close inside the span. On USTECm 4H one such bar is left
+  out:
+  - the store holds no USTECm M1 bar from 2026-11-12 00:00 to the cut;
+  - so the 4H bar that opens on 2026-11-11 at 20:00 closes at 2026-11-12 00:00, and it would fill only after
+    2026-11-13 00:00;
+  - the test records this one bar (`_DV_EDGE`).
+
+**The `dv` counts.**
+- **Gold and BTC.** Section 6's tables hold on `load3`'s bars for both ports, unchanged: the flips and signals per
+  year, the pivots, the bars with both pivots, and the pivots and flips under the tie readings.
+- **The claim markets, 4H.** Both ports give the same counts, which are counted as in section 6. The window is 2,142
+  days (5.86 years).
+
+| Series | Bars | Flips (buys / sells) | Flips a year | Trend up | Pivots (highs / lows) | Pivots a year | Both | Crossed |
+|---|---|---|---|---|---|---|---|---|
+| EURUSDm 4H | 9,419 | 78 / 79 | 26.8 | 46.7% | 1,306 / 1,321 | 448 | 105 | 0 |
+| GBPUSDm 4H | 9,434 | 78 / 79 | 26.8 | 48.5% | 1,304 / 1,332 | 449 | 79 | 0 |
+| USDJPYm 4H | 9,431 | 82 / 81 | 27.8 | 61.0% | 1,321 / 1,316 | 450 | 116 | 0 |
+| USTECm 4H | 9,191 | 90 / 90 | 30.7 | 54.3% | 1,280 / 1,285 | 437 | 129 | 0 |
+
+**The claim markets' signals per year** (buys / sells; the 2026 column ends on 13 November):
+
+| Series | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | All |
+|---|---|---|---|---|---|---|---|
+| EURUSDm 4H | 12 / 12 | 12 / 12 | 15 / 15 | 12 / 13 | 15 / 14 | 12 / 13 | 78 / 79 |
+| GBPUSDm 4H | 12 / 12 | 11 / 12 | 15 / 14 | 13 / 14 | 16 / 15 | 11 / 12 | 78 / 79 |
+| USDJPYm 4H | 16 / 15 | 12 / 13 | 14 / 14 | 13 / 13 | 16 / 15 | 11 / 11 | 82 / 81 |
+| USTECm 4H | 16 / 16 | 14 / 15 | 17 / 16 | 17 / 18 | 14 / 14 | 12 / 11 | 90 / 90 |
+
+- No bar of the claim markets' `dv` has crossed bands or a pivot of exactly 0. So the readings that act only there
+  (traps 4 and 8) cannot act on these bars either.
+- Their rows (6.11) are information only, and they read the script's readings alone.
+
+**Readings this pass made** (proposed for `DEVIATIONS.md`; none changes a number of the study):
+1. **`dv` on the claim markets.** PREREG 3.1 names only gold and BTC, so its span and rule are applied to the claim
+   markets as they stand. The USTECm 4H edge bar falls out by that rule.
+2. **Every alternative reading on the claim markets.** They are compared there too, although the claim rows read
+   only the script's readings (6.11).
+3. **"Both BTC volume sources where volume is read" (5.6).** PPST reads no volume. Both sources are passed to both
+   ports to show that no bit changes.
+4. **5.6's truncation check on the real bars.** Each series is cut after its last bar closing at or before each of
+   7.5's cuts (2024-01-01, 2026-11-01), under the script's readings, for both ports.
+5. **The load end is written out** as 2026-11-13, which is `load3`'s default before both freezes. So these tests read
+   the same bars once both freezes exist.
+6. **When a fixture skips.** It skips when the store lacks the series' first month or 2026-11, or when `load3` raises
+   `FileNotFoundError` (the store or the klines are incomplete). The run of record had no skip.
+7. **Real-bar checks report pass or fail only**, as described above.
+
+**Open.**
+- Section 3's table of 25 misreadings was run on study 2's loader bars. Four of those misreadings were planted again
+  here, on `load3`'s bars.
+- `DATA.md` part 1 (2.4, 3.7) has the job of listing USTECm's empty 2026-11-12 among the holes longer than an hour.

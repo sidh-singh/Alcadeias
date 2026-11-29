@@ -428,3 +428,203 @@ From the repository root, through the lock wrapper (it waits for a free slot and
 At the reconciliation: 874 passed and 6 skipped in 79 s. Port A's file: 320 passed, 3 skipped; port B's: 94 passed;
 the reconciliation: 460 passed, 3 skipped. The 6 skips are port A's TSF over one bar, which both ports refuse, in its
 own file and again in the replay. The real-bar tests skip when the tick store is absent.
+
+## 11. Reconciliation of record (load3)
+
+Written 29 Nov 2026, once the shim existed (PREREG 3.3, 5.6), before any rule of study 4 was run for profit or loss.
+As in sections 4 and 7, every count here comes from `dv`. A check that reads the whole span, the bars before
+2021-01-01 included, is reported as passed or failed only (PREREG 3.4, 11 item 9): no value, count or date of those
+bars is given here, in the tests or in their output.
+
+**What changed.**
+- **The bars come from the shim.** The real-bar fixtures of the reconciliation (`tests/test_tradeiq3_ind_pmax.py`,
+  `real_bars`) and of port B's own test (`tests/test_tradeiq3_ind_pmax_b.py`) use
+  `tradeiq3_market.load3(symbol, end="2026-11-13")` and `Context3(mk).bars(tf)`. `load3` loads each market from its
+  data start (`DATA_START`, its store's first month; PREREG 2.1, 5.6) to 2026-11-13 00:00 UTC, exclusive. The end
+  is given explicitly: it is `load3`'s own default before both freezes, and with it the tests read the same bars
+  after the freezes too.
+  - Study 2's `load(symbol, end="2026-11-13")` and `Context` are no longer called, and port B's test no longer
+    imports `tradeiq_market`. The static scan (`tests/test_tradeiq3_static.py`) therefore gives `pmax` no draft
+    exemption.
+  - Port A's own test (`tests/test_tradeiq3_ind_pmax_a.py`) reads synthetic bars only. It has no real-bar fixture and
+    is unchanged.
+- **Volume.** The script reads none. Both volume sources are still passed as `v`, to show it:
+  - every market's tick volume (`Context3.volume(tf, source="tick")`);
+  - for BTC, the Binance BTCUSDT volume of the 1h klines that `load3` sets on the market (PREREG 2.3; the default
+    source of `Context3.volume`).
+  - The test checks that BTC's klines were set by `load3` with the shim's `last_day`, and that no other market has
+    any.
+- **Four more series:** the 4H bars of EURUSDm, GBPUSDm, USDJPYm and USTECm (PREREG 5.6, 6.11), each from its first
+  store month.
+- **A truncation check on the real bars** (PREREG 5.6). Each series is cut after its last bar closing by 2024-01-01,
+  and again by 2026-11-01 (PREREG 7.5's cuts, both inside `dv`). On every bar it keeps, each port gives the bits of
+  the full series.
+- **The constants the drafts recorded about the whole span are gone:**
+  - port B's flip counts from the data start are replaced by the flips on `dv`, with the docstring's flips a year
+    from 2021 on gold and BTC;
+  - the bars by which the SMA seed (reading 9) and the start down (reading 6, -1) give the script's values are
+    replaced by one check: every key is identical on every bar from the first `dv` bar on;
+  - the sanity bounds that read the whole span (on the labels, the bars and the flips a year) are replaced by bounds
+    on `dv` and by the check that each series opens in its first store month.
+  - **Kept:** the contract's warm-up, which is the same on any bars. At the defaults the ATR's first value is on
+    bar 9, so the line is missing on bars 0-8, no label falls before bar 10, and reading 7 adds its one buy on
+    bar 9. These say nothing about a market.
+- **What a failure prints.**
+  - Every real-bar check of the reconciliation goes through `check`: pass or fail, with the series and the check's
+    name, and for the `dv` counts those counts. `check_identical` names only the keys that differ.
+  - An error raised on the real bars (by a port, an assertion or numpy) is reported by its type only (`quietly`).
+  - Port B's real-bar test runs each step through `real_step`, which reports the step's name and the error's type.
+  - These failures are raised after the error's handler has ended. So pytest prints neither an assertion's
+    introspection nor a chained message. This was checked on planted failures in scratch, also with `-l` and
+    `--tb=long`.
+- **Nothing else.** No port changed. No constant recorded for gold or BTC changed.
+
+**What was compared.** Port A against port B, as in section 3: all 16 outputs on every bar, from each market's data
+start to 2026-11-13, by their 64 bits, with missing values on the same bars.
+- **10 series:** gold and BTC at 1H, 4H and 1D, and the four claim markets at 4H.
+- **On each series:**
+  - the script's readings;
+  - each of the 14 alternative reading values, in each port's own names;
+  - each volume source as `v`;
+  - the label and price-cross tables;
+  - the truncation at both cuts;
+  - I1 on every bar;
+  - the checks of what cannot act on these bars.
+- **The `dv` counts of both ports, against those recorded:**
+  - section 7's counts: bars, and buys, sells, price buys and price sells per year;
+  - section 4's label events that each alternative changes;
+  - port B's flips on `dv`.
+- **Port B's own real-bar test, on the same 10 series:**
+  - its contract checks, the one-step formulation and the segment closed form of the bands;
+  - a cut at 2021-06-15 12:00, and the volume sources;
+  - no tie, so readings 3 and 5 change nothing;
+  - readings 4 and 6 (0), which remove every flip by construction, and reading 7's one buy.
+  - On gold and BTC also the claims of its docstring that can be checked on `dv` (its section 6).
+
+**The result: every check passed.**
+- **All 10 series are identical in the two ports**, on every key and every bar:
+  - under the script's readings;
+  - under each of the 14 alternatives;
+  - with each volume source.
+- **Gold and BTC: every count recorded on study 2's loader's bars holds unchanged on `load3`'s bars.** That covers
+  section 7's tables (bars, labels and price crosses per year and side) and section 4's label events per
+  alternative.
+- **The checks over the whole span pass on all 10 series:**
+  - nothing at or after 2026-11-13 00:00 UTC is in memory;
+  - each market's data start is the plan's: gold's and BTC's first M1 bar, the claim markets' first store month;
+  - BTC's klines are set by `load3` with the shim's `last_day`;
+  - every bar is complete and finite;
+  - I1 holds on every bar, and the labels alternate from a sell;
+  - no average lies exactly on a level it is tested against, no band is exactly 0, and hl2 is never exactly on the
+    line;
+  - the ATR is above 0 from its first value;
+  - removing later bars changes no earlier value.
+- **Port B's own real-bar test passes on `load3`'s bars.** On gold and BTC that includes:
+  - readings 1, 4 and 6 (0) remove every flip;
+  - reading 9 moves no flip;
+  - readings 6 (-1) and 9 give every key bit for bit from the first `dv` bar on;
+  - the flips a year from 2021 are the docstring's (68.7 / 20.3 / 2.4 and 95.7 / 24.4 / 4.3).
+- **The run.** The three files pass together through the study's memory lock: 908 passed and 6 skipped, in 109 s and
+  100 s on two runs, at a maximum resident set of 1.6 and 2.0 GB.
+  - Port A's file: 320 passed, 3 skipped.
+  - Port B's: 98 passed, 6 of them on the real bars.
+  - The reconciliation: 490 passed, 3 skipped; 42 of the passed tests are on the real bars.
+  - The 6 skips are port A's TSF over one bar, as in section 10. No real-bar test was skipped.
+- **The static scan.** Its own scan finds nothing and tolerates no draft load in the five PMAX files (both ports
+  and the three tests), and `pmax` is no longer among the pending drafts. At the end of this work the whole of
+  `tests/test_tradeiq3_static.py` passed (168 tests), with no port draft left to switch.
+
+**The claim markets on `dv`.**
+- `dv` here is gold's and BTC's span, 2021-01-01 to 2026-11-13, with the same decision bars: a bar counts if it closes
+  after 2021-01-01 00:00 UTC and its fill comes before 2026-11-13 00:00 (PREREG 4.1).
+- The claim rows are scored on `cw` (to 2026-11-01), which lies inside this span.
+- **One edge bar.** USTECm's store holds no M1 bar from 2026-11-12 00:00 to the cut. So its 4H bar of 2026-11-11
+  20:00, which closes at 2026-11-12 00:00, would fill after the cut and is not a decision bar. Every other series of
+  this section and of section 7 has none.
+- Counts of labels and price crosses only. The window is 5.86 years long; the 2026 column ends on 13 November.
+
+| Series | Bars | Buys / sells | Labels a year | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Price buys / sells | A year | Per label |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| EURUSDm 4H | 9,419 | 57 / 58 | 19.6 | 20 | 18 | 20 | 17 | 25 | 15 | 168 / 169 | 57.5 | 2.93 |
+| GBPUSDm 4H | 9,434 | 50 / 51 | 17.2 | 14 | 21 | 17 | 15 | 17 | 17 | 155 / 156 | 53.0 | 3.08 |
+| USDJPYm 4H | 9,431 | 56 / 55 | 18.9 | 21 | 13 | 18 | 17 | 24 | 18 | 168 / 167 | 57.1 | 3.02 |
+| USTECm 4H | 9,191 | 68 / 69 | 23.4 | 24 | 27 | 23 | 25 | 22 | 16 | 185 / 185 | 63.1 | 2.70 |
+
+Per year, buys / sells (2021 to 2026): EURUSDm 10 / 10, 9 / 9, 10 / 10, 8 / 9, 13 / 12, 7 / 8; GBPUSDm 7 / 7,
+10 / 11, 9 / 8, 7 / 8, 9 / 8, 8 / 9; USDJPYm 11 / 10, 6 / 7, 9 / 9, 9 / 8, 12 / 12, 9 / 9; USTECm 12 / 12, 13 / 14,
+12 / 11, 12 / 13, 11 / 11, 8 / 8. Price buys / sells: EURUSDm 28 / 28, 24 / 24, 31 / 31, 22 / 23, 31 / 30, 32 / 33;
+GBPUSDm 27 / 27, 27 / 28, 22 / 21, 20 / 21, 40 / 39, 19 / 20; USDJPYm 33 / 32, 24 / 25, 31 / 31, 24 / 23, 33 / 33,
+23 / 23; USTECm 34 / 34, 30 / 31, 38 / 37, 32 / 33, 26 / 26, 25 / 24. The tests record all of them
+(`_DV_COUNTS`, `_DV_READING_EVENTS`, `_DV_EDGE` in the reconciliation; `DV_FLIPS` in port B's test).
+
+**What each alternative changes on the claim markets' `dv`** (label events changed, as in section 4; EURUSDm /
+GBPUSDm / USDJPYm / USTECm):
+- **Every label disappears** (115 / 101 / 111 / 137 changed; no label is left on `dv`) under the previous bar's raw
+  band (row 1), this bar's bands for the flip (row 4) and the start at 0 (row 6). These are the same three readings
+  that remove every label on gold and BTC.
+- **The ratchet's test (row 2):**
+  - the previous bar's average removes 2 / 0 / 0 / 2 labels and adds as many (4 / 0 / 0 / 4 changed);
+  - the previous close removes 115 / 101 / 110 / 136 of the script's labels and adds 1 / 0 / 4 / 0
+    (116 / 101 / 114 / 136 changed).
+- **0 changes** under every other alternative:
+  - the relaxed strictness of the ratchet and of the flip;
+  - the start down;
+  - a cross with a missing value;
+  - the EMA's SMA seed;
+  - both readings of the ATR's bar 0;
+  - integer division;
+  - VAR and WWMA's start.
+- So, as on gold and BTC, none of the script's ambiguities moves a label on `dv`. Only the spec's misreadings do.
+- **Comparison with gold and BTC.** On 4H the claim markets label 17.2 to 23.4 times a year (0.33 to 0.45 a week),
+  near gold's 20.3 and BTC's 24.4.
+
+**Readings made here** (proposed entries for `DEVIATIONS.md`, written before any PMAX rule result exists):
+1. **The load's end.**
+   - The fixtures call `load3(symbol, end="2026-11-13")` rather than relying on `load3`'s default.
+   - The two are the same before both freezes. After them the explicit end keeps PREREG 5.6's span, "to
+     2026-11-13", as `run` keeps its own (3.3).
+2. **The claim markets' `dv`.**
+   - The shim's `WINDOWS["dv"]` names gold and BTC only.
+   - The counts above use the same span and decision bars on the claim markets, as `ppst.md` and `ps.md` do. The claim
+     rows' own windows (`cw` and its halves) lie inside that span.
+3. **The claim markets' readings.**
+   - Their rows read the script's readings only (6.11: V(PMAX) and K7).
+   - Every alternative is still compared bit for bit there, with its `dv` label events recorded. It costs little, and
+     it shows that no ambiguity moves a label there either.
+   - Port B's docstring describes gold and BTC only, so its claims are checked there only.
+   - On the claim markets, port B's test runs its contract checks, its formulations, its no-tie check and the
+     readings that act by construction.
+4. **Whole-span constants.**
+   - The drafts' counts and bars about the whole span are replaced by `dv` ones, as listed above.
+   - The contract's warm-up facts, the same on any bars, are kept as checks.
+5. **Volume.** Both sources are passed as `v` on BTC (5.6: "with both BTC volume sources where volume is read"). PMAX
+   reads none, so this only shows that it reads none.
+6. **Reporting, not a reading of the plan.**
+   - Real-bar failures print `dv` counts at most, and errors print their type only, as above.
+   - A missing store or kline folder skips the real-bar tests. The variable `ALCADEIAS_STORE_DIR` is removed while
+     loading, so the repository's own store is read.
+
+**Still open** (not part of this task's files):
+- Port B's docstring (`tests/tradeiq3_oracle_pmax.py`, "What the readings change on our bars") still holds the
+  draft's whole-span counts and warm-up bars, which PREREG 11, item 9 lists. The tests no longer re-check those
+  numbers.
+- Port A's docstring still shows study 2's `load` and `Context` in its usage example. That is text, not a call, so
+  the scan passes, but it should name `load3` and `Context3`.
+- Sections 3, 6, 7, 9 and 10 above describe the draft reconciliation on study 2's loader, as written (PREREG 11,
+  item 9).
+- PREREG 3.5's merge check for the PMAX series (W = 53) belongs to `DATA.md`.
+
+**Disclosure: what this work printed.**
+- A scratch script outside the repository reused the reconciliation's `real_bars`. Per series it printed:
+  - whether the two ports agree on every bar under every reading (they do);
+  - the other whole-span checks above, as pass or fail;
+  - the `dv` counts above, the `dv` edge count and whether the gold and BTC counts equal those recorded (they do).
+- A second scratch script printed USTECm's 4H bars from 2026-11-10 to the cut (open and close times, and whether
+  each fills before the cut), the time of its last M1 bar before the cut, and the count of its M1 bars from
+  2026-11-12 to the cut (0). All of it is in November 2026, inside `dv`'s span.
+- A third printed, per claim market, the labels left on `dv` under rows 1, 4 and 6 (0), and the labels that row 2's
+  two alternatives remove and add on `dv`: the counts above.
+- The test runs printed their pass and skip summaries only.
+- Nothing about a bar before 2021-01-01 was printed or recorded.
+- The port drafts' scratch logs were not opened.
+- No rule was run, no trade list was made, and no profit or loss was computed.

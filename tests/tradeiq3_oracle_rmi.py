@@ -10,6 +10,8 @@ A literal, bar-by-bar transcription of the script's logic in plain Python (the s
 only to take the inputs and to return the outputs), written to be obviously correct rather than fast. It was written
 from the script and the specification only. Port A's code was not read; its module docstring was read once, after
 this port and its tests were written, only to confirm that the KEYS names and dtypes agree (they did, unchanged).
+The keyword ``osc`` (the RMI-R rows) was added later the same way, from the script, PREREG 5.6 and 6.3 and the
+specification, with port A and its tests unopened.
 Line numbers L1-L101 are those of the plain-text copy ``textutil -convert txt -stdout "RMI Trend Sniper
 Indicator.rtf"`` of the owner's folder (101 lines, 3,528 characters; sha256 of the RTF 6080b700...cc4d; third-party
 code: it is cited, never copied). The lines that compute are L8-L9 (the state), L19, L21-L25, L31-L37, L40-L46,
@@ -55,9 +57,11 @@ Pine value rules used throughout (the spec's section 3):
 
 The contract (identical in both ports, compared key by key)
 -----------------------------------------------------------
-``rmi(o, h, l, c, v, *, length=14, pmom=66, nmom=30, **readings)`` returns a dict with exactly the keys ``KEYS``, in
-that order, each an array of len(c) values, one per bar, bar 0 = the first bar given, each the value at that bar's
-close. The names are the spec's (section 10). Display-only keys are marked (d).
+``rmi(o, h, l, c, v, *, length=14, pmom=66, nmom=30, osc="rsi_mfi", **readings)`` returns a dict with exactly the keys
+``KEYS``, in that order, each an array of len(c) values, one per bar, bar 0 = the first bar given, each the value at
+that bar's close. The names are the spec's (section 10). Display-only keys are marked (d). ``osc`` picks the line x
+that L25 defines and the tests of L31-L33 and L36 read (below): the script's average, as written, or the RSI alone
+under ``osc="rsi"``. The key ``rsi_mfi`` is that line under either.
 
 =========  =======  ====================================================================================================
 key        dtype    value at bar t (the script's names; first value with the defaults, bars counted from 0)
@@ -74,13 +78,14 @@ lower      float64  ``math.sum(volume * (ta.change(tp) >= 0 ? 0 : tp), 14)``. A 
                     before bar 13
 mf         float64  L24: 100 - 100 / (1 + upper / lower): 100 where lower = 0 < upper, NaN where both are 0.
                     NaN before bar 13
-rsi_mfi    float64  L25: ``math.avg`` of rsi and mf = (rsi + mf) / 2. NaN before bar 14, and wherever mf is NaN
+rsi_mfi    float64  L25: the line x, ``math.avg`` of rsi and mf = (rsi + mf) / 2. NaN before bar 14, and wherever
+                    mf is NaN. Under ``osc="rsi"`` the RSI itself (rsi, bit for bit)
 e          float64  L34's 5-bar ``ta.ema`` of the close: alpha = 2 / 6, seeded with the first close (the house reading).
                     From bar 0. (L37's call site computes the same values: ``rmi_trace`` returns it as ``e_sell``.)
 de         float64  L34's 1-bar change of e (``ta.change``): e[t] - e[t-1]. NaN on bar 0
-p_mom      bool     L31-L34: rsi_mfi[t-1] < 66, rsi_mfi > 66, rsi_mfi > 30 and de > 0, all strict; false where any
-                    operand is na. First possible bar 15
-n_mom      bool     L36-L37: rsi_mfi < 30 and de < 0, a LEVEL test, not a cross. First possible bar 14
+p_mom      bool     L31-L34: x[t-1] < 66, x > 66, x > 30 and de > 0, all strict, x being the line rsi_mfi (the RSI
+                    under ``osc="rsi"``); false where any operand is na. First possible bar 15
+n_mom      bool     L36-L37: x < 30 and de < 0, a LEVEL test, not a cross. First possible bar 14
 positive   bool     L8, L40-L46: the state after this bar's update (false before the first event)
 negative   bool     the same for the negative state. After the first event exactly one of the two is true
 BUY        bool     L92, L100: positive on this bar and not on the bar before (false on bar 0, whose previous
@@ -104,8 +109,8 @@ min        float64  (d) L82: RWMA minus Band
 
 In general (any ``length`` N and ``momentum`` k; the script's k is 1): dc from bar k; up, down and rsi from bar
 N + k - 1; upper, lower and mf from bar N - 1; rsi_mfi from bar N + k - 1; n_mom from bar N + k - 1 and p_mom from
-bar N + k at the earliest. ATR30, m, Band, S, weight, num, tw and rwma do not depend on the inputs (their lengths are
-the constants 30, 20 and 20).
+bar N + k at the earliest, under either ``osc``. ATR30, m, Band, S, weight, num, tw and rwma do not depend on the
+inputs (their lengths are the constants 30, 20 and 20).
 
 The inputs are the chart's bars, oldest first: the bid OHLC and the volume (gold: tick volume; BTC: Binance BTCUSDT
 spot volume, with Exness tick volume as a sensitivity, the spec's section 7). ``o`` is not read (nothing reads
@@ -113,8 +118,9 @@ spot volume, with Exness tick volume as a sensitivity, the spec's section 7). ``
 signature. ``v`` is required: L24's ``ta.mfi`` reads ``volume``. Prices and volumes must be finite (Pine's handling of
 an na bar is not ported). The script's inputs (L13-L15): ``length`` (``Length``, an integer >= 1; the RSI's two
 averages and the MFI), ``pmom`` and ``nmom`` (int inputs compared as floats, trap 14; any finite number is accepted
-here). The display inputs L16-L18 (``filleshow`` and two colours) change no key and are not accepted: ``filleshow``
-only hides the plots (L73-L76, L84-L85), and RWMA is computed either way.
+here). ``osc`` is the study's, not the script's (below). The display inputs L16-L18 (``filleshow`` and two colours)
+change no key and are not accepted: ``filleshow`` only hides the plots (L73-L76, L84-L85), and RWMA is computed either
+way.
 
 What is known when (no look-ahead)
 ----------------------------------
@@ -134,13 +140,12 @@ The bar loop, in the script's order (the default readings)
 4. L24: tp = hlc3; with dtp = tp - tp[1], the positive term is volume x (0 if dtp <= 0 else tp), the negative term is
    volume x (0 if dtp >= 0 else tp) (on bar 0 dtp is na and both are volume x tp); upper and lower are their 14-bar
    sums; mf = 100 - 100 / (1 + upper / lower).
-5. L25: rsi_mfi = (rsi + mf) / 2.
-6. L31-L34: p_mom when rsi_mfi[t-1] < pmom < rsi_mfi[t], rsi_mfi[t] > nmom and de[t] > 0, with e = EMA5(close)
-   (alpha = 2 / 6, the first close as seed) and de[t] = e[t] - e[t-1].
-7. L36-L37: n_mom when rsi_mfi[t] < nmom and de[t] < 0 (the second call site's EMA, the same values).
+5. L25: rsi_mfi = (rsi + mf) / 2, the line x the tests read (rsi_mfi = rsi under ``osc="rsi"``).
+6. L31-L34: p_mom when x[t-1] < pmom < x[t], x[t] > nmom and de[t] > 0, with e = EMA5(close) (alpha = 2 / 6, the
+   first close as seed) and de[t] = e[t] - e[t-1].
+7. L36-L37: n_mom when x[t] < nmom and de[t] < 0 (the second call site's EMA, the same values).
 8. L40-L46: a p_mom bar sets positive and clears negative; then an n_mom bar clears positive and sets negative.
-   p_mom needs rsi_mfi above nmom and n_mom needs it below nmom, so they never hold together and the order never
-   matters.
+   p_mom needs x above nmom and n_mom needs it below nmom, so they never hold together and the order never matters.
 9. L51-L55: m = min(ATR30 x 0.3, close x 0.003); Band = m[t-20] / 2 x 8.
 10. L58-L62, L66: S = sum20(BarRange); weight = BarRange / S; num = sum20(close x weight); tw = sum20(weight);
     rwma = num / tw.
@@ -196,6 +201,37 @@ Trap 12 (a zero range sum: 0 / 0 is na, and its na stays 20 bars in num and tw) 
 from ``math.sum``'s na rule (na while any of the window's values is na); trap 14 (int thresholds compared as floats)
 leaves no choice (an int is exact as a double); traps 15-16 concern display or features the script lacks.
 
+The line the tests read: ``osc`` (the RMI-R rows, PREREG 6.3)
+-------------------------------------------------------------
+``osc`` is an input of the study's rows, not a reading of the script: it is not in ``READINGS``, and ``OSCS`` lists
+its two values, the script's first. Anything else (another case, padding, None, a bool, a number) is refused.
+
+* ``osc="rsi_mfi"`` (the default) is the script as written. Four operands read L25's average: L31 its value on the
+  bar before against pmom, L32 and L33 its value against pmom and against nmom, L36 its value against nmom.
+* ``osc="rsi"`` is the RSI-only reading of the RMI-R rows (PREREG 6.3: RSI(14) alone in place of x, to ask whether
+  volume helps). L23's rsi takes the average's place as the line x of L25, so it is what those four operands read,
+  and its history with it: L31 compares the previous bar's RSI with pmom (the line's history ``rsi_mfi_1``), not the
+  previous bar's average. Nothing else changes: the levels pmom and nmom (L33's included), both EMA call sites and
+  their changes, the state of L40-L46, the signals and the band. L24 still runs on every bar, so ``v`` is still
+  required, and ``upper``, ``lower`` and ``mf`` hold the same values as under the default, read by nothing now. The
+  key ``rsi_mfi`` is the line: the RSI, bit for bit. (This port's first draft of the keyword kept L25's average in
+  ``rsi_mfi`` and fed the RSI to the four operands only; the reconciliation of record settled the key as the line,
+  ``tests/test_tradeiq3_ind_rmi.py``. No event or state differs between the two.) ``rmi_trace``'s ``x`` is the line
+  the tests read on each bar, ``rsi_mfi`` under either value.
+
+What follows (``tests/test_tradeiq3_ind_rmi_b.py`` checks each, section 6, on synthetic bars only):
+
+* Under ``osc="rsi"`` the volume moves only ``upper``, ``lower`` and ``mf``. Every other key, every signal included,
+  is the same for any volume, none at all included.
+* The warm-up does not move under the defaults. rsi exists from bar 14, as the average does, so n_mom can first hold
+  on bar 14 and p_mom on bar 15 (PREREG 3.5 gives RMI-R the RMI's W = 77). Where both money flows are 0 (14 bars
+  without volume, or without a moving typical price), mf is 0 / 0 = na, so the average is na and the script cannot
+  signal; the RSI is a number there, so the RSI-only line can.
+* Every reading composes with it as with the average. The readings of L21-L23 (1-5) act on the RSI-only line as they
+  act on the RSI inside the average. Under ``rma_seed="first"`` that line starts on bar 1, where the average starts on
+  bar 13, so a signal can come on bar 1. ``buy_prev`` and ``sell_test`` (6, 7) test the RSI on the bar before. Under
+  v6's lazy ``and`` (9), each EMA call site runs where the RSI's operands before it hold.
+
 What the readings change on our bars
 ------------------------------------
 Measured on 29 Nov 2026 with this file on the study's 1H, 4H and 1D bars of both symbols, from
@@ -238,9 +274,10 @@ volume; all to 2026-11-13 00:00 UTC. These are indicator values and event counts
 Outside the contract
 --------------------
 ``events(r)`` lists (bar, side) per BUY (+1) or SELL (-1). ``rmi_trace`` returns the contract's keys and
-``EXTRA_KEYS``: the gain and loss series of L21-L22 (``gain``, ``loss``), L37's call site (``e_sell``, ``de_sell``)
-and the label prices of L91 and L93 (``label_sell``, ``label_buy``, NaN off the signal bars). ``Change``, ``Sma``,
-``Sum``, ``Rma``, ``Ema``, ``Atr`` and ``Mfi`` are the call sites, usable on their own (the tests do).
+``EXTRA_KEYS``: the gain and loss series of L21-L22 (``gain``, ``loss``), L37's call site (``e_sell``, ``de_sell``),
+the label prices of L91 and L93 (``label_sell``, ``label_buy``, NaN off the signal bars) and the line the tests read
+(``x``: equal to rsi_mfi, the average or, under ``osc="rsi"``, the RSI). ``Change``, ``Sma``, ``Sum``, ``Rma``,
+``Ema``, ``Atr`` and ``Mfi`` are the call sites, usable on their own (the tests do).
 """
 
 from __future__ import annotations
@@ -251,7 +288,7 @@ from typing import Dict, List, Tuple
 import numpy as np
 
 __all__ = [
-    "KEYS", "EXTRA_KEYS", "NAN", "READINGS",
+    "KEYS", "EXTRA_KEYS", "NAN", "READINGS", "OSCS",
     "is_na", "nz", "pmax", "pmin", "pdiv",
     "Change", "Sma", "Sum", "Rma", "Ema", "Atr", "Mfi",
     "rmi", "rmi_trace", "events",
@@ -266,7 +303,10 @@ KEYS = ("dc", "up", "down", "rsi", "tp", "upper", "lower", "mf", "rsi_mfi",
 _BOOL_KEYS = ("p_mom", "n_mom", "positive", "negative", "BUY", "SELL")
 _FLOAT_KEYS = tuple(k for k in KEYS if k not in _BOOL_KEYS)
 
-EXTRA_KEYS = ("gain", "loss", "e_sell", "de_sell", "label_buy", "label_sell")
+EXTRA_KEYS = ("gain", "loss", "e_sell", "de_sell", "label_buy", "label_sell", "x")
+
+# the line L31-L33 and L36 read (an input of the study's RMI-R rows, PREREG 6.3; not a reading): the script's first
+OSCS = ("rsi_mfi", "rsi")
 
 # keyword -> its values, the script's reading first (``momentum``, an integer >= 1, is checked apart)
 READINGS: Dict[str, tuple] = {
@@ -372,6 +412,13 @@ def _reading(name: str, value):
         elif isinstance(value, str) and value == allowed:
             return allowed
     raise ValueError(f"{name}: one of {READINGS[name]!r} is expected, got {value!r}")
+
+
+def _osc(value) -> str:
+    """One of ``OSCS``, a string equal to it ("RSI", "rsi " or None do not pass)."""
+    if isinstance(value, str) and value in OSCS:
+        return OSCS[OSCS.index(value)]
+    raise ValueError(f"osc: one of {OSCS!r} is expected, got {value!r}")
 
 
 def _arrays(o, h, l, c, v):
@@ -536,7 +583,7 @@ class Mfi:
 
 # ───────────────────────────── the script ─────────────────────────────
 
-def _run(o, h, l, c, v, length, pmom, nmom, momentum, loss, rma_seed, rsi_guard, div0, buy_prev, sell_test,
+def _run(o, h, l, c, v, length, pmom, nmom, osc, momentum, loss, rma_seed, rsi_guard, div0, buy_prev, sell_test,
          ema_seed, lazy_and, range_mean, band_delay, start_state) -> Tuple[Dict[str, np.ndarray],
                                                                             Dict[str, np.ndarray]]:
     """The bar loop: (the contract's arrays, the EXTRA_KEYS arrays). Each statement cites the line it transcribes."""
@@ -545,6 +592,7 @@ def _run(o, h, l, c, v, length, pmom, nmom, momentum, loss, rma_seed, rsi_guard,
     length = _length(length, "length")
     pm = _real(pmom, "pmom")
     nm = _real(nmom, "nmom")
+    osc = _osc(osc)
     momentum = _length(momentum, "momentum")
     loss = _reading("loss", loss)
     rma_seed = _reading("rma_seed", rma_seed)
@@ -581,7 +629,7 @@ def _run(o, h, l, c, v, length, pmom, nmom, momentum, loss, rma_seed, rsi_guard,
     negative = start_state == "negative"             # L9   the state negative (a var), likewise
     positive_1 = None                                # positive one bar back: na on bar 0
     negative_1 = None                                # negative one bar back
-    rsi_mfi_1 = NAN                                  # rsi_mfi one bar back
+    rsi_mfi_1 = NAN                                  # rsi_mfi one bar back (the line's history: L31)
     high_1 = NAN                                     # high[1] (for ta.atr)
     close_1 = NAN                                    # close[1]
     closes: List[float] = []                         # the series close (for band_delay="close")
@@ -613,12 +661,18 @@ def _run(o, h, l, c, v, length, pmom, nmom, momentum, loss, rma_seed, rsi_guard,
 
         tp = (high + low + close) / 3                                        # L24  hlc3
         mf = mfi_24(tp, volume)                                              # L24  mf
-        rsi_mfi = (rsi + mf) / 2                                             # L25  math.avg of rsi and mf
+        if osc == "rsi_mfi":
+            rsi_mfi = (rsi + mf) / 2                                         # L25  math.avg of rsi and mf
+        else:
+            rsi_mfi = rsi                                                    # (RMI-R: L23's rsi in place of x)
 
-        # L31-L34  p_mom: the previous rsi_mfi under pmom, this one over pmom and over nmom, the 5-bar EMA rising
-        prev_ok = (rsi_mfi_1 < pm) if buy_prev == "lt" else (rsi_mfi_1 <= pm)   # L31 (reading 6: <=)
-        over_p = rsi_mfi > pm                                                # L32
-        over_n = rsi_mfi > nm                                                # L33
+        # the line the four operands of L31-L33 and L36 read, with its history (L31's bar before)
+        x, x_1 = rsi_mfi, rsi_mfi_1
+
+        # L31-L34  p_mom: the previous x under pmom, this one over pmom and over nmom, the 5-bar EMA rising
+        prev_ok = (x_1 < pm) if buy_prev == "lt" else (x_1 <= pm)            # L31 (reading 6: <=)
+        over_p = x > pm                                                      # L32
+        over_n = x > nm                                                      # L33
         if lazy_and and not (prev_ok and over_p and over_n):                 # (reading 9: v6 skips the call)
             e, de = NAN, NAN
         else:
@@ -626,11 +680,11 @@ def _run(o, h, l, c, v, length, pmom, nmom, momentum, loss, rma_seed, rsi_guard,
             de = change_34(e)                                                # L34  its 1-bar change
         p_mom = prev_ok and over_p and over_n and de > 0                     # L31-L34
 
-        # L36-L37  n_mom: rsi_mfi under nmom and the 5-bar EMA falling
+        # L36-L37  n_mom: x under nmom and the 5-bar EMA falling
         if sell_test == "level":
-            below = rsi_mfi < nm                                             # L36
+            below = x < nm                                                   # L36
         else:
-            below = rsi_mfi_1 >= nm and rsi_mfi < nm                         # (reading 7: ta.crossunder)
+            below = x_1 >= nm and x < nm                                     # (reading 7: ta.crossunder)
         if lazy_and and not below:
             e_s, de_s = NAN, NAN
         else:
@@ -715,6 +769,7 @@ def _run(o, h, l, c, v, length, pmom, nmom, momentum, loss, rma_seed, rsi_guard,
             extra["label_buy"][t] = bottom - (band / 2)                      # L93  half a band under min
         if sell:
             extra["label_sell"][t] = top + (band / 2)                        # L91  half a band over max
+        extra["x"][t] = x
 
         rsi_mfi_1 = rsi_mfi                                                  # the histories of the next bar
         positive_1, negative_1 = positive, negative
@@ -722,26 +777,27 @@ def _run(o, h, l, c, v, length, pmom, nmom, momentum, loss, rma_seed, rsi_guard,
     return {k: out[k] for k in KEYS}, extra
 
 
-def rmi(o, h, l, c, v=None, *, length=14, pmom=66, nmom=30,
+def rmi(o, h, l, c, v=None, *, length=14, pmom=66, nmom=30, osc="rsi_mfi",
         momentum=1, loss="neg_min", rma_seed="sma", rsi_guard="script", div0="ieee", buy_prev="lt",
         sell_test="level", ema_seed="first", lazy_and=False, range_mean="own_sum", band_delay="min",
         start_state="none") -> Dict[str, np.ndarray]:
     """
     TZack88's RMI Trend Sniper on the bars (o, h, l, c) with volume ``v``, oldest first: the contract of the module
     docstring, a dict with the keys ``KEYS``, every array of len(c). ``length``, ``pmom`` and ``nmom`` are the
-    script's inputs (L13-L15); the other keywords are the readings of the module docstring, every default the
+    script's inputs (L13-L15); ``osc`` is the line the tests read, the script's average or, for the RMI-R rows, the
+    RSI alone (one of ``OSCS``); the other keywords are the readings of the module docstring, every default the
     script's.
     """
-    out, _ = _run(o, h, l, c, v, length, pmom, nmom, momentum, loss, rma_seed, rsi_guard, div0, buy_prev, sell_test,
-                  ema_seed, lazy_and, range_mean, band_delay, start_state)
+    out, _ = _run(o, h, l, c, v, length, pmom, nmom, osc, momentum, loss, rma_seed, rsi_guard, div0, buy_prev,
+                  sell_test, ema_seed, lazy_and, range_mean, band_delay, start_state)
     return out
 
 
 def rmi_trace(o, h, l, c, v=None, **kw) -> Dict[str, np.ndarray]:
     """``rmi``'s keys followed by ``EXTRA_KEYS`` (outside the contract; the keywords are ``rmi``'s)."""
-    params = dict(length=14, pmom=66, nmom=30, momentum=1, loss="neg_min", rma_seed="sma", rsi_guard="script",
-                  div0="ieee", buy_prev="lt", sell_test="level", ema_seed="first", lazy_and=False,
-                  range_mean="own_sum", band_delay="min", start_state="none")
+    params = dict(length=14, pmom=66, nmom=30, osc="rsi_mfi", momentum=1, loss="neg_min", rma_seed="sma",
+                  rsi_guard="script", div0="ieee", buy_prev="lt", sell_test="level", ema_seed="first",
+                  lazy_and=False, range_mean="own_sum", band_delay="min", start_state="none")
     unknown = set(kw) - set(params)
     if unknown:
         raise TypeError(f"rmi_trace: unexpected keyword(s) {sorted(unknown)}")

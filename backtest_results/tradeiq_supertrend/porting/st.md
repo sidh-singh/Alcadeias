@@ -419,3 +419,161 @@ These are written before any ST rule result exists. Nothing here changes the sig
      the multiple-testing count without adding information). This note proposes only two things:
      - that the duplication be recorded before any result exists;
      - that the reviewed `ta.supertrend` port of `tradeiq3_ind_common.py` confirm it on the same bars.
+
+## 10. Reconciliation of record (load3)
+
+Written 29 Nov 2026, after the plan's freeze, as PREREG 3.3 and 5.6 require: the reconciliation of record runs on the
+bars of study 4's shim. **This section says nothing about bars before 2021-01-01.** Every count in it comes from `dv`
+(2021-01-01 to 2026-11-13). Every statement about the whole series (from the data start) is a check, reported as pass
+or fail. No rule was run, and no profit or loss was computed.
+
+**What changed in the tests.**
+- **The bars come from the shim.** The real-bar fixtures of `tests/test_tradeiq3_ind_st.py` and
+  `tests/test_tradeiq3_ind_st_b.py` now load with `tradeiq3_market.load3(symbol, end="2026-11-13")`, which is load3's
+  own end before both freezes, and build the bars with `Context3(mk).bars(tf)`.
+  - The volume is what `Context3` serves: the tick volume, and for BTC the Binance volume from the klines `load3` sets
+    (PREREG 2.3).
+  - `tests/test_tradeiq3_ind_st_a.py` loads no market data and needed no change.
+  - None of the three files calls study 2's loader any more. The static scan (`tests/test_tradeiq3_static.py`) finds
+    nothing in them, and it tolerates no draft load for this script: the reconciliation uses `load3`.
+- **Recorded constants come from `dv` only.** The first reconciliation also recorded three whole-series facts per
+  series: the bar count from the data start, the bar of the first flip and the number of flips (section 7). They are
+  no longer recorded or checked. The `dv` counts recorded then are kept, and they hold unchanged on load3's bars.
+- **Real-bar checks report pass or fail only.** A failed check names the series and the check, never a value, a bar
+  or a count. A bare `assert` would have let pytest print arrays from the data start.
+- **New: TradingView's `ta.supertrend`, the control ST-PINE (PREREG 6.1).** Both ports gained it on 29 Nov 2026,
+  written independently: port A's `pine_supertrend` in `tradeiq3_ind_st.py` (PREREG 5.6 puts this built-in in the ST
+  port, so there is no common module), and port B's in the oracle (`pine_supertrend`, with its call site
+  `Supertrend`). Both take `(o, h, l, c, *, factor=3.0, atr_period=10)` and return `trend` (+1 up, the plan's sign),
+  `line`, `buy` and `sell`.
+  - This supersedes section 6's "Neither port transcribes it" and its mention of `tradeiq3_ind_common.py`.
+  - It answers the second proposal of section 9: the reviewed port confirms the finding on the same bars (below).
+
+**The series.** Ten series, from each market's data start to 2026-11-13 00:00 UTC; nothing at or after that instant
+was loaded.
+- XAUUSDm and BTCUSDm at 1H, 4H and 1D, from gold's 2016-01-03 and BTC's 2018-01-01.
+- The 4H bars of the claim markets EURUSDm, GBPUSDm, USDJPYm and USTECm (PREREG 6.11), from their first store month.
+
+**What was compared on the real bars, and the result.** Every check passed, on all ten series.
+
+| What | Runs | Result |
+|---|---|---|
+| The script (`st`), all 11 outputs on every bar from the data start | the defaults; each of the 8 readings; their `ta.supertrend`-like combination; `change_atr=False`, alone and with trap 1's alternative (12 runs per series and port) | identical, bit for bit |
+| `st` with each volume source (none, tick volume, BTC's Binance volume) | both ports | the same bits: no volume is read |
+| ST-PINE (`pine_supertrend`), all 4 outputs on every bar | the defaults (factor 3, ATR 10: the inputs of every ST-PINE row) | identical, bit for bit |
+| The event tables of both functions | bar, open and close time, side, close, line; for the script also the level the close crossed | identical. Each alternates from its start's side: a sell for the script, which starts up, and a buy for ST-PINE, which starts down |
+| Truncation | the bars cut at 2021-01-01, 2024-01-01 and 2026-11-01 (PREREG 7.5's look-ahead cuts) | both functions, both ports: the full run's values on every bar before the cut |
+| The third opinion `external._supertrend` | its own Wilder ATR, and fed port A's ATR | the same flip bars from bar 10 on; the same trend from bar 9 on |
+| ST-PINE against the script's port under its `ta.supertrend`-like readings | port A's documented relation (its docstring) | holds on every bar: same trend and events, same line from bar 1 on |
+| Gold and BTC: the readings that change nothing (section 4) | the `>=` ratchet and flip, the current band, the zero fallback, the start down | as section 4 says, on every bar |
+| Port B's own real-bar test (gold and BTC) | the script's invariants as before; ST-PINE's: study 1's ATR, the manual's steps in a vectorised form, the warm-up map, the events, a cut | all hold |
+
+**What was compared on synthetic bars (ST-PINE).** All identical, bit for bit:
+- **The contract.** The same keys, dtypes, signature and defaults in both ports. The same inputs are refused (bad bars,
+  bad periods and factors, bools, strings, extra keywords) and the same are accepted.
+- **Both ports' own tests, replayed.** Every case of each port's own ST-PINE tests (`test_pine*`: 59 in port A's file,
+  36 in port B's) runs as written. Meanwhile each of its calls is also made in the other port and compared. That is 729
+  calls from port A's tests and 1,671 from port B's, so the hand paths of both are checked in both.
+- **Random series.** 1,500 of them, of six kinds: walks, trends, flat runs, gaps, exact ties and prices through zero.
+  `atr_period` runs from 1 to 100, and `factor` from -3 to 10, with 0 and -0.0 included.
+- **Built for the exact cases.** Tie walks, on which closes sit exactly on the bands on hundreds of bars and the two
+  bands meet. Flat runs. A wide first ATR bar. Frozen stretches, where ST-PINE parts from the script's
+  `ta.supertrend`-like readings.
+- **Short series and truncation.** Every series of 0-30 bars under six input sets. Cuts in the warm-up, at the first
+  events and at the end, with changed bars after the cut.
+- **Magnitudes beyond any chart.** 120 series at 1e-310 to 8e307, with factors of ±1e300 so that the bands overflow.
+
+**Is it sharp?** One misreading at a time was planted in memory, and the synthetic ST-PINE part was run against it.
+- Port B's seven alternatives (`PINE_READINGS`): the flip against the previous band, a reset at a tie, the raw
+  fallback, the start test on this bar's ATR, the start up, the previous trend from the direction, and `>=` in the
+  flip.
+- Ten misreadings of port A, through its own test transcription (`PineReference`): the same seven, plus the order-free
+  `max` / `min` of the script, an SMA ATR and the built-in's sign.
+- Each of the 17 is caught: 4 to 125 of the 131 synthetic ST-PINE tests fail. Unplanted, all 131 pass.
+
+**The counts on `dv`** (the harness's decision bars: they close after 2021-01-01 00:00 and fill before 2026-11-13
+00:00). Gold's and BTC's are those of section 7, unchanged on load3's bars. The claim markets' are new, and recorded in
+the test for both ports. Counts only.
+
+| Series | Bars | Buys / sells | Flips a year | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|
+| EURUSDm 4H | 9,419 | 127 / 127 | 43.3 | 41 | 44 | 55 | 36 | 43 | 35 |
+| GBPUSDm 4H | 9,434 | 133 / 134 | 45.5 | 50 | 35 | 48 | 45 | 44 | 45 |
+| USDJPYm 4H | 9,431 | 127 / 126 | 43.1 | 45 | 43 | 54 | 34 | 42 | 35 |
+| USTECm 4H | 9,191 | 143 / 143 | 48.8 | 49 | 54 | 54 | 46 | 42 | 41 |
+
+- About 0.8 to 0.9 flips a week on 4H, as on gold and BTC.
+- USTECm 4H has one bar that closes inside the span but has no M1 bar between its close and the cut. Its fill would
+  come after the cut, so it is not a `dv` bar. No other series has one.
+
+**ST-PINE against the script on `dv`.**
+
+| Series | `dv` bars where the flips differ | where the trend differs | where the line differs (by its bits) |
+|---|---|---|---|
+| each of the ten series | 0 | 0 | 0 |
+
+- ST-PINE's buys, sells and yearly counts on `dv` are therefore the script's, on every series: the tables above and in
+  section 7.
+- On `dv`, ST-PINE is the script, bar for bar. This confirms with the reviewed ports what section 6 found with a
+  scratch transcription, and the check now runs in the test for both ports.
+- Nothing is said here about windows outside `dv`.
+
+**The one divergence: an infinite true range.**
+- **Where.** It is in the ATR, which both functions share. A true range is a difference of two prices, so it is finite
+  unless two prices of opposite signs lie more than about 1.8e308 apart. If it is infinite, Wilder's average can turn
+  NaN:
+  - with `atr_period` 1, its update is 1 × TR + 0 × the previous value, and 0 × ∞ is NaN;
+  - inf - inf can arise only if the first bar's high lies below its low by that much (only the first bar's true
+    range, its high - low, can be negative) and a later true range is infinite.
+- **How the ports part.** From the next bar study 1's `tradeiq_ind.rma` keeps the NaN for good. Port B's call site
+  instead takes the branch the reference `pine_rma` takes when its previous value is missing (the SMA of its own call
+  site), and recovers.
+- **Not fixed.** PREREG 5.6 makes the verified `tradeiq_ind.atr` port A's ATR, and that file is frozen. Port B's call
+  sites are shared with `st`, whose `atr` output parts the same way. The test
+  `test_pine_the_one_divergence_an_infinite_true_range` pins the case by hand.
+- **No effect on the study.** Its prices are positive, so its true ranges are finite. The first reconciliation's tests
+  of extreme magnitudes used positive prices only, which is why they could not meet the case.
+- **No other mismatch.** Apart from it, nothing compared differs between the ports: not on synthetic bars, not on
+  the ten real series, and not under any reading. Nothing needed fixing, so neither port file changed.
+
+**What it means for the plan.**
+- On `dv`, on gold and on BTC, ST-PINE's six rows (LS and LO on 1H, 4H and 1D, with F0, X0 and S2) read the same events
+  as the ST base rows with F0, X0 and S2.
+- So on every window inside `dv` (`d`, `v`, `dv`, `cw`, `cw-a`, `cw-b`) they would trade the same signals.
+- The decision on the rows belongs to the plan's owner (section 9, item 2).
+
+**Readings made here** (proposed for `DEVIATIONS.md`, before `run`):
+1. **The span of the claim markets' counts.** PREREG 3.1 defines `dv` for gold and BTC. The claim markets' counts use
+   the same span (2021-01-01 to 2026-11-13) with the same decision-bar rule.
+2. **The comparison with the script.** "ST-PINE against ST on `dv`" counts the `dv` decision bars on which a buy or a
+   sell is on one and not the same on the other. The trend and the line (by its bits) are compared on the same bars.
+3. **The ATR's domain.** The bit-for-bit agreement holds for bars whose true ranges keep Wilder's average out of NaN:
+   no infinite true range with `atr_period` 1, and no first bar whose high lies 1.8e308 below its low. The study's
+   bars are inside it.
+4. **Input types.** Port A accepts any real number type as `factor` and `atr_period` (a `fractions.Fraction`, for
+   example), while port B accepts Python and numpy ints and floats only. This holds for `st`'s inputs too. No value is
+   affected, since the study passes floats and ints. It is not changed here: these helpers belong to `st`, which was
+   reconciled earlier.
+5. **More checks on more series.** The third opinion and the truncation check now run on the claim markets too, with
+   the truncation check at three cuts. They report pass or fail only.
+6. **The load's end.** The fixtures give `load3` the end 2026-11-13 explicitly. That is its own default before both
+   freezes, and it keeps the reconciliation on PREREG 5.6's span after them too.
+7. **The volume.** `st` is run with the PREREG's volume (BTC's Binance volume from load3's klines, the others' tick
+   volume), and compared with the other source and with none. The script reads no volume, so this only shows that
+   (PREREG 5.6: "with both BTC volume sources where volume is read"). `pine_supertrend` takes no volume.
+8. **The store.** The fixtures clear `ALCADEIAS_STORE_DIR` while they load, so the repository's own store is read, as
+   in the PPST reconciliation.
+
+**Not changed by this work** (the port files change only to fix a mismatch, and there was none):
+- Two docstrings are now out of date. Port A's module docstring still says that ST-PINE's reconciliation with port B
+  "is still to come". Port B's still says its ST-PINE "has not been run on market data here".
+- Port B's docstring still names study 2's loader as the source of its measurements and of the first reconciliation.
+- Port B's section "What the readings change on our bars" still holds the whole-series counts that PREREG 11, item 9,
+  lists, and so does section 7 of this note. They stay as written (PREREG 11, item 9).
+
+**Running it.** All three test files pass together through the study's memory lock: 478 tests in 52 s, at a peak of
+1.8 GB of memory, none skipped.
+- That is 221 in the reconciliation (56 of them on the real bars), 171 in port A's file and 86 in port B's (2 on the
+  real bars).
+- Without the real bars (`-k "not real_bars"`), 420 pass in 18 s.
+- The static scan passes as well: 168 tests, none skipped.
