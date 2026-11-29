@@ -402,3 +402,192 @@ study 4's `DATA.md` print.
 **What it means.** No period is dropped and no eligible set differs from the plan, so nothing here changes a rule, a
 window or a set: the decisions are those `BUILD.md` fixed at 05:17 IST. Can move: no result, except the reading on
 the T2 of `xau_top2_msd`, which moves only that information.
+
+## 6. PREREG 12, item 6: the study 4 ports this round reads, admitted at commit 2fc12a3
+
+- PREREG 12, item 6: `tradeiq3_ind_st.py`, `tradeiq3_ind_ppst.py` and `tradeiq3_ind_pmax.py` (the ports of ST, PPST
+  and PMAX: those filters, and the Turtle's six exits of the three families).
+- PREREG 12, item 6: `tradeiq3_ind_rmi.py`, `tradeiq3_ind_smb.py`, `tradeiq3_ind_vst.py` and `tradeiq3_ind_at.py`
+  (the ports of RMI, SMB, VST and AT: those filters, and the Turtle's `X-AT-D1`).
+- PREREG 12, item 6: `tradeiq3_ind_ps.py`, for completeness. No row of this round reads the PS port: PSX is computed
+  from study 1's EMAs and records no port blob (entry 2, item 3). Only the round's test
+  `test_psx_is_precision_snipers_own_trend_state` calls it, on synthetic bars. `bot_filters2.PORT_MODULES` has no key
+  for it, so the gate never asks for it (`item6_logged("ps")` raises `KeyError`).
+
+Written on 29 Nov 2026 at about 06:45 IST, before any Development row that reads a study-4 port. Queue 2 (the
+Development singles of the filters that read no port) was running, and no row of a `dev_<base>.csv`,
+`warmup_<symbol>.csv` or `eligible.csv` recorded a study-4 port blob (the only blob recorded is study 2's MSD port, on
+gold's warm-up rows). `bot_filters2.item6_logged`, which `dev` waits for (`require_ready`), finds the lines above:
+each names its ports' files on the line itself, as entry 2, item 35 requires. This entry is written before these
+ports' merge checks and eligibility (`warmup --ports`), which PREREG 11, step 4 lists before it. That moves nothing:
+`dev` still waits for both, and what `warmup` prints is `BUILD.md`'s (4.4). `dv` below is study 4's name for
+2021-01-01 to 2026-11-13. Everything is named by kind: no value, count or date of a bar before 2021-01-01 is given.
+
+**(a) What the port work printed or wrote about bars outside `dv` after this plan's freeze.** By PREREG 12, item 6
+("When"), whatever the port drafts wrote after about 02:20 IST counts as written after the freeze (about 03:20 IST).
+Three stages of work followed.
+
+*The drafts after about 02:20 IST* (workflow `wf_4426aa80-815`, to about 02:55 IST). Study 4's `DEVIATIONS.md`, entry
+2, lists them per script and by kind, with where each sits; it also lists the agents' read-backs of their own notes
+and the drafts' collected result (`ports_results.json`, about 02:57). In short:
+
+1. **ST, PPST and PMAX.** Nothing: their agents had ended by about 02:05. Their final reports in the collected result
+   repeat kinds that PREREG 12, item 6 lists (for example ST's whole-span flips and first-flip bars, and PPST's
+   whole-span event counts).
+2. **RMI.** Nothing about bars outside `dv`: a passage of `porting/rmi.md` with test counts, and a test summary.
+3. **SMB.** In `porting/smb.md`: the exact number of gold 1D bars from each of two later starts, shortly before `dv`, to
+   `dv`; that any start up to a date before `dv` gives the same `dv` values; where the six series' exact pivot ties lie
+   relative to `dv`; that the swing indexes shift with a later start. The console showed those 1D counts for both
+   symbols. The collected result names the date of an SMB pivot tie.
+4. **VST.** In `porting/vst.md`, in `tests/test_tradeiq3_ind_vst.py` and in scratch logs that were printed to the
+   console: for four later starts, the bars each leaves before `dv` and what it changes on `dv`, and whether the latest
+   leaves W 1D bars before `dv`; VS-H's direction against ST's port over the whole span (equal on every bar under ST's
+   `ta.supertrend`-like readings, and as written different only before ST's first flip, whose bar range is given), with
+   both lines' whole-span flip counts, the flips they do not share and the last bars on which they differ. The test also
+   holds a bound on the first bars where the as-written direction may differ, and reports pass or fail.
+5. **PS.** The whole of `porting/ps.md`, written then: statements on every bar from the data start; a whole-series count
+   of the 1H bars on which two day anchors differ; warm-up lengths; that no label comes before the script's own start
+   date; in its section 9, by kind, what scratch runs before 02:20 printed, and the months, inside `e1`, in which the
+   outputs of two start dates last differ; and, outcome-adjacent, how gold 1D's runs from two start dates differ in the
+   closed and open model trades they carry into the first `dv` bars. Its tests gained checks over every bar (pass or
+   fail) and docstring lines that state these findings. The console showed each series' bar count from the data start,
+   and that 1H count.
+6. **AT.** The whole of `porting/at.md`: per series, the merge bars of two later starts as bar counts and dates (some
+   inside `e0`), run B's start dates, how far gold's first bar lies from the data start, the bars after which the line
+   and the RSI's two averages merge, BTC 1H's longest zero-volume run (and the longest such run's length on 4H) and the
+   merge bar after it, with its date, the start modes, that some readings act only in the first days or months of the
+   data, and statements on every bar; and text written and then removed (dates on which readings stop acting, the dates
+   by which BTC's zero line is gone, port B's old whole-span count of opposite signals one bar apart). Port B's
+   docstring had its section on what the readings change cut back to `dv` facts; it keeps statements that some readings
+   act only in the first days or months of the data, and statements on every bar. A comment in port B's test now ties
+   its whole-span count of BTC 1H bars with both money flows 0 to the longest outage. For about eleven minutes a test
+   comment gave gold 1D's label count from the data start, which a failing test run printed. Scratch logs and the
+   console held BTC's zero-volume runs over the whole span, with their merge bars and dates, port B's real-bar test with
+   its whole-span constants, port B's old docstring in a diff, and the note's lines that held such dates.
+
+*The drafts' read-backs and collected result.* Their agents read back the notes, tests and docstrings they were editing
+(SMB its whole note, VST parts of `vst.md`, PS parts of `ps.md`), and PS read parts of `st.md`; these showed again kinds
+listed here. The collected result (`ports_results.json`, about 02:57) holds the agents' final reports: mostly `dv`
+counts, but the port B agents' test summaries, the ST reconciliation's counts and the notes and open issues repeat kinds
+listed here or in PREREG 12, item 6: PPST's whole-span event counts, PS's label counts from the script's own start date,
+ST's whole-span flips and first-flip bars, the date of an SMB pivot tie, the dates of BTC 1H's zero-volume runs, a merge
+date inside gold's `e0`, the months in which PS's two start dates last differ, and the dates of the gold 1H flips that
+ST's 2-decimal reading moves.
+
+*Study 4's hygiene pass* (02:57-04:00 IST; entry 1 of this file and of study 4's). It reworded quotes and added,
+removed or changed no fact about bars. Its copies of the files as they were before it (locally under
+`.git/study4_hygiene_before/`, outside the public repository, and in the session's scratch folder) hold the drafts'
+facts as they then stood.
+
+*The port-finishing work* (workflow `wf_10df62c4-bd7`, about 04:20-06:05 IST). The reports of its twelve agents are
+kept in the session's scratch folder (`study4/ports/ports_finish_results.json`, saved at about 06:08; keys
+`add:st:A`, `add:st:B`, `add:rmi:A`, `add:rmi:B` and `record:<key>`), and each porting note gained a section
+"Reconciliation of record". For every port (ST, PPST, PMAX, RMI, SMB, VST, AT and PS), the reconciliation of record
+ran through the memory lock on `load3`'s bars from each data start to 2026-11-13, with nothing at or after that
+instant loaded, recorded counts from `dv` only, and printed pass or fail only. Every check that reads the bars before
+2021-01-01 reports pass or fail. A failure names the series, the reading, the check, the keys that differ or `dv`
+counts; an error on the real bars is reported by its type; the test runs printed their pass and skip summaries. No
+rule was run, no trade list was made and no profit or loss was computed. Beyond that, per port, by each agent's report
+and by its note's section of record:
+
+7. **ST.** The two agents that wrote ST-PINE (`pine_supertrend`) in port A and in port B used synthetic bars only and
+   loaded no market data; port B's agent planted its mistakes in a scratch copy of port B, beside a copy of port B's
+   test, which repeat what those files then held. The record agent dropped the first reconciliation's whole-series
+   constants from the tests (bar counts from the data start, the first-flip bars, whole-series flip counts), which stay
+   in `st.md` section 7, in port B's docstring and in commit 14e705a, and it kept scratch copies of `st.md` and the
+   three test files as they were, which repeat them. Its scratch run printed `dv` counts and pass or fail only. `st.md`
+   section 10 names nothing before 2021-01-01 but the plan's data starts (PREREG 2.1).
+8. **PPST.** The record agent's scratch scripts printed only `dv` counts, dates inside `dv` and pass or fail; four
+   copies of port B with a planted misreading, each beside copies of the three test files, were kept in scratch.
+   `ppst.md` section 9 names nothing before 2021-01-01 but the plan's data starts and the claim markets' first store
+   months.
+9. **PMAX.** The record agent replaced port B's test constants about the whole span (flip counts from the data start,
+   the warm-up bars by which two readings give the script's values, whole-span bounds) with `dv` counts and
+   pass-or-fail checks, and kept the plan's data starts as checks. It kept scratch copies of `pmax.md` and the three
+   test files as they were, which repeat the old constants. Its scratch scripts printed `dv` counts, pass or fail and
+   bar times of November 2026 only, and it did not open the drafts' scratch logs. Port B's docstring still holds the
+   drafts' whole-span counts, warm-up bars and dates. `pmax.md` section 11 names no date before 2021-01-01.
+10. **RMI.** The two agents that wrote RMI-R's line (`osc="rsi"`) in port A and in port B used synthetic bars only; port
+    B's agent kept a scratch copy of the committed port B. The record agent fixed port B's `rsi_mfi` under `osc="rsi"`
+    (the one mismatch). It kept scratch copies of both ports, of the reconciliation and of port B's test (as committed,
+    and as they were before its edits), and copies of port B with a planted misreading or a control, some beside copies
+    of the three test files; the copies of port B repeat its committed docstring's whole-span measurements. Its scratch
+    outputs hold `dv` counts and pass or fail. `rmi.md` section 9 names nothing before 2021-01-01 but the plan's data
+    starts and the claim markets' first store months.
+11. **SMB.** The record agent dropped the tests' whole-span constants (bar counts from the data start; in port B's
+    real-bar test, whole-span counts, the dates of a pivot tie and of a swallowed break before 2021-01-01, and the 4H
+    statistics table's counters and rates). To do so it read the old test files and `smb.md`, and one review diff
+    displayed the removed lines again in its session: committed content, of kinds PREREG 12, item 6 lists, copied
+    into no file or report. Its scratch probe printed pass or fail over the whole span, `dv` counts, `dv`
+    closest-approach shares and `dv`'s length in years. It did not open the drafts' scratch logs or the whole-span
+    section of port B's docstring. `smb.md` section 10 names nothing before 2021-01-01 but the start date of the
+    later-start check of trap 15, an input of that check, whose result is read on `dv` bars only.
+12. **VST.** The record agent dropped the tests' whole-span constants (bar counts from the data start, the dates of BTC
+    1H's zero-volume runs, the warm-up bars from which some readings stop changing a value, and a bound on where ST's
+    port parts from VS-H), which stay in `vst.md` sections 1-8, in port B's docstring and in commit 14e705a, and it kept
+    scratch copies of the two test files as they were, which repeat them. For its sharpness check it planted four
+    misreadings in scratch copies of port B, each beside copies of the three test files, and ran the real-bar tests on
+    EURUSDm 4H, pass or fail; the copies of port B repeat its docstring's whole-span facts. Reading the repository (the
+    plan, `vst.md` sections 1-8, port B's docstring, the draft tests and study 4's `DATA.md`), it saw the facts about
+    bars before 2021-01-01 that those files print, and it displayed some: `DATA.md`'s zero-volume, kline-gap and span
+    tables, `data_zero_volume.csv`, and the rows of `holes.csv` on USTECm in November 2026 (inside `dv`). The
+    reconciliation now compares each series' zero-volume runs with `data_zero_volume.csv` (`DATA.md` part 1), pass or
+    fail. Its scratch scan printed `dv` counts, margins and shares, and pass or fail. It did not open the drafts'
+    scratch logs. `vst.md` section 9 names no date before 2021-01-01.
+13. **AT.** The record agent dropped the tests' whole-span constants (bar counts from the data start, the merge bars of
+    two later starts, a label floor counted from the data start, port B's whole-span count of bars with both money
+    flows 0, and bounds on the merge of a start one year later), which stay in commit 14e705a and in `at.md` sections
+    6 and 9. It reports that it printed or recorded nothing new about bars before 2021-01-01. `at.md` section 10 names
+    nothing before 2021-01-01 but the plan's data starts and PREREG 3.5's own example of a start 182 days later.
+14. **PS.** The record agent's scratch script printed, per claim market, whether the two ports agree, the tick and the
+    `dv` counts. It printed or recorded nothing about a bar before 2021-01-01, and it did not open the drafts' scratch
+    logs. Port B's real-bar smoke test keeps its draft design (thresholds over the bars from the script's own start
+    date), reported as pass or fail. `ps.md` section 10 names nothing before 2021-01-01 but the year of that start date,
+    an input of PS's start-date rows. The SMB agent found that the reconciliation's `real_check` calls `pytest.fail`
+    inside its `except` block, so on a failure pytest could print the original error's message through the exception
+    chain. Port B's `real_step` (`tests/test_tradeiq3_ind_ps_b.py`) does the same, in a module whose assertions are
+    rewritten. No real-bar test failed, so nothing was printed; both helpers are study 4's to fix.
+15. **The collected result** (`ports_finish_results.json`) repeats, by value, a few of the constants that the tests no
+    longer assert: the warm-up bars of item 9 and of item 12, as bar numbers from the data start, VST's bound, and the
+    floors that PMAX's old sanity checks set on whole-span label and bar counts, all committed in 14e705a. Its only
+    dates before 2021-01-01 are the plans' (the data starts, and PREREG 3.5's example of a start 182 days later) and two
+    start dates that are inputs (PS's own, and that of SMB's later-start check). Its other counts are from `dv` or from
+    synthetic bars, or follow from the scripts' code (where each warm-up ends).
+16. **Copies and read-backs.** The scratch copies above (of files before an edit, or with a planted misreading)
+    repeat what those files held, the drafts' whole-span facts included where a file holds them (PREREG 12, item 6,
+    "Where"). The agents that edited a port B file or a test had its committed text before them; only the SMB and VST
+    agents report such a display. Both repeat kinds listed here or in PREREG 12, item 6.
+17. **This entry.** Writing it, its author read study 4's `DEVIATIONS.md`, `ports_finish_results.json`, the notes'
+    sections of record and `ps.md` section 9. They showed again some kinds above (the bar numbers of item 15, the
+    months of item 5, the plan's data starts). Its own scans of those texts printed only how many dates they hold. It
+    loaded no market data, computed nothing about bars and copies none of those facts here.
+
+**(b) The admission** (entry 2, item 22; entry 4). Each port is admitted as reconciled of record (study 4's PREREG
+5.6) at commit 2fc12a3 (29 Nov 2026, 06:08 IST). At that commit port A and port B are identical bit for bit on
+`load3`'s bars (gold's and BTC's 1H, 4H and 1D, and, for every port but AT, which has no claim-market row, the claim
+markets' 4H), after RMI's one mismatch was fixed in port B; every port test that reads real bars reads `load3`'s, and
+study 4's static scan finds no draft load left. The files admitted are port A's, with these git blob ids
+(`git rev-parse 2fc12a3:<path>`; a row records the first 12 hex digits, entry 2, item 24):
+
+- `backtesting/research/tradeiq3_ind_st.py`: `c8118961851e907f4ba701cbd5b43ef6ac5ce5d0`
+- `backtesting/research/tradeiq3_ind_ppst.py`: `e5615672104308d4557cc8a68707ae29b62a879d`
+- `backtesting/research/tradeiq3_ind_pmax.py`: `cf11f7780def37fc90e810272d26289248cb0867`
+- `backtesting/research/tradeiq3_ind_rmi.py`: `a3177ee23a8ac28bfd5e0f659a74781bfc342418`
+- `backtesting/research/tradeiq3_ind_smb.py`: `08f41ae7875d8625afac5720ba35b171a3d3f843`
+- `backtesting/research/tradeiq3_ind_vst.py`: `f68e38651adaa48311310b6716a2941a3709ae63`
+- `backtesting/research/tradeiq3_ind_at.py`: `7c4db655d08ebc13db75087f3b2f91f3f7101c8e`
+- `backtesting/research/tradeiq3_ind_ps.py`: `5816afb4f15b2632a01aabcbd48ff094dc2dbcb7` (no row reads it)
+
+When this was written, the working tree's files had these blobs. Since 14e705a, commit 2fc12a3 changed two of them:
+ST's gained `pine_supertrend` beside `st`, which is unchanged, and RMI's gained the input `osc`, whose default
+(`"rsi_mfi"`) gives the committed port's bits on synthetic and real bars (`rmi.md` section 9). This round calls each
+port with the script's defaults (`port_run`), so it reads the values it would have read at 14e705a. A later change of
+a port before this round's freeze reruns every round 2 row that reads it, and everything chosen from those rows,
+logged in this file (PREREG 3.2); the recorded blobs make those rows stale (entry 2, items 24 and 29). After this
+round's freeze, a change is a deviation of both studies, and the exam runs on the blob that `FINALISTS.md` records.
+
+**(c) What it can move.** Nothing. The plan is frozen, so no rule, filter, window, threshold or row changes because of
+what (a) lists (PREREG 12, item 6). The admission fixes which port blobs the rows of ST, PMAX, PPST, AT, RMI, VST and
+SMB (and the Turtle's exits) read; it moves no value. Can move: no result.
+
+(Checked and corrected before any result, 29 Nov 2026.)

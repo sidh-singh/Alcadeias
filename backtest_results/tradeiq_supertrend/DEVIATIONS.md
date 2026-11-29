@@ -640,3 +640,613 @@ Written before any rule result exists. The rule reads trade lists only, never a 
   ratios, which are computed over fewer rows. Each row's own scores and qualification are unchanged, since a duplicate
   is still scored. Its trades equal those of the row it copies on `dv` only; on the exam windows they can differ
   (SNP-2020's do, and AT-ALT's were not counted).
+
+## 6. The port-finishing work (29 Nov 2026, about 04:20-06:05 IST), before any rule result
+
+Written on 29 Nov 2026 at about 06:55 IST, before any rule result exists. This is the entry that entry 3, items 9 and 34
+leave open, and every report of the reconciliation of record asks for it. The work is workflow `wf_10df62c4-bd7`, which
+ran from about 04:20 to 06:05 IST; its files were committed in 2fc12a3 (06:08 IST). It did four things:
+- it wrote ST-PINE's `ta.supertrend` (`pine_supertrend`) and RMI-R's line (`osc="rsi"`) in port A and in port B,
+  independently, and reconciled them (5.6);
+- it fixed one output of RMI's port B, under `osc="rsi"`; apart from the two additions and this fix, no port file
+  changed;
+- it moved every port test that reads real bars to the shim's `load3` and `Context3` (3.3);
+- it ran the reconciliation of record on `load3`'s bars (5.6; 9.2, step 5): gold and BTC 1H / 4H / 1D for all eight
+  scripts, and the 4H bars of EURUSDm, GBPUSDm, USDJPYm and USTECm for ST and the six.
+
+Each porting note got a section "Reconciliation of record (load3)": `st.md` section 10, `ppst.md` 9, `rmi.md` 9, `ps.md`
+10, `pmax.md` 11, `smb.md` 10, `vst.md` 9 and `at.md` 10. The agents' final reports are kept in the session's scratch
+folder (`study4/ports/ports_finish_results.json`, keys `add:st:A`, `add:st:B`, `add:rmi:A`, `add:rmi:B` and
+`record:<key>`). Each item below was read from those reports and checked against the notes and the files as committed.
+No rule was run, no trade list was made and no profit or loss was computed. Every count given here comes from `dv`; what
+concerns bars before 2021-01-01 is named by kind only. Round 2's admissions of these ports belong to its own file (its
+entry 2, item 22).
+
+**What it added: ST-PINE (PREREG 6.1).**
+
+- **Port A**: `pine_supertrend(o, h, l, c, *, factor=3.0, atr_period=10)` in `backtesting/research/tradeiq3_ind_st.py`,
+  beside `st`, which is unchanged; it was written without reading port B. It returns `PINE_KEYS`: `trend` (int8, +1 up,
+  the plan's sign), `line`, `buy` and `sell`, one value per bar, each final at its bar's close. The ST rule module calls
+  it with factor 3 and ATR 10 and reads exactly these keys.
+- **Port B**: the same function in `tests/tradeiq3_oracle_st.py`, with its call site `Supertrend` (built on port B's own
+  ATR call site, the class that the script's ATR uses), `PINE_READINGS` (seven misreadings, for the sharpness checks
+  only), `pine_run` and `pine_flips`. Port B's `st` and its earlier helpers are unchanged.
+- **Their tests**, on synthetic bars only. Port A's file passes 171 tests (59 new cases), and each of 17 misreadings
+  planted in memory fails 2 to 54 of the new ones. Port B's 36 new tests pass with its 48 earlier synthetic ones; of 23
+  planted mistakes 21 are caught, and the 2 others are equivalent mutants (they compute the same doubles).
+- **The readings** below are both writers', with their own numbers (port A's R1-R13, port B's R1-R13). The two ports
+  read the function alike, and the reconciliation of record finds them identical bit for bit (items 17 and 22).
+
+1. **The definition (A R1, B R1).** ST-PINE is TradingView's reference function for `ta.supertrend`, the Pine example of
+   the manual's entry, since the built-in's native code is unpublished. Neither writer could read the manual's page as
+   text (it is rendered by script). Both wrote the function from the reference as known, and checked it: against
+   TradingView's help-page description of the steps (port A), against `spec_vstai.md`'s account of the VST script, which
+   restates the same steps around another centre (both; port B also line by line against the script's l.63-83), and
+   against VST port A's `centre="hl2"` path, bit for bit on synthetic bars (port A). No Pine text was copied. Port B
+   asks that a reviewer compare the function with the live manual text. Can move: ST-PINE's six rows, if that text
+   differs from the reference as written.
+2. **The ATR (A R2, B R2).** `ta.atr(atr_period)` is study 1's verified `tradeiq_ind.atr`, the ATR `st` uses: Wilder's
+   average of the true range (high - low on bar 0), seeded with the SMA of the first `atr_period` true ranges. Port B's
+   own call sites give it bit for bit. Can move: nothing on these bars; item 18 gives the one domain where the two ports
+   part.
+3. **The source and the arithmetic (A R3, B R3).** The source is hl2 = (high + low) / 2, fixed, since the built-in takes
+   none. The raw bands are hl2 + (factor x ATR) and hl2 - (factor x ATR): the product is rounded, then the sum, with no
+   fused multiply-add and no rounding to the display precision; they are na while the ATR is. Can move: nothing; another
+   order of operations could move last bits only.
+4. **The previous bands (A R4, B R4).** They are the bands the previous bar ended with, after its ratchet, and 0.0 where
+   they are na (the one-argument `nz`), not this bar's raw band as in the script (trap 4c). Can move: the warm-up only.
+5. **The ratchet (A R5, B R5).** It is taken literally. The lower band takes its raw value when that is strictly above
+   the previous band, or when the previous close is strictly below the previous band, and keeps the previous band
+   otherwise; the upper band mirrors it. So a previous close exactly on the band keeps it, where the script resets it
+   (trap 4b). When the raw band equals the previous one, the previous operand is kept with its own bits (a choice
+   between two operands, not the script's order-free `max` / `min`), which only the sign of a zero can show. A
+   comparison with na is false. Can move: an exact tie or a signed zero only; on `dv` ST-PINE equals ST on every bar
+   (item 17).
+6. **The start (A R6, B R7).** The direction is down (the plan's -1) on every bar whose previous bar has no ATR, bars 0
+   to `atr_period` - 1, so the first ATR bar has no test however wide it is. The first event comes on bar `atr_period`
+   at the earliest, and it is a buy. The script starts up and can flip a bar earlier (trap 4, spec trap 8). The help
+   page's "until the ATR is calculated" could be read as this bar's ATR; that reading flips up on bar `atr_period` - 1
+   on almost every series (with `atr_period` of 3 or more). Can move: each series' first event, in its warm-up.
+7. **The flip test and the previous trend (A R7, B R8, B R9).** After a down bar the trend turns up if the close is
+   strictly above this bar's final upper band; after an up bar it turns down if the close is strictly below this bar's
+   final lower band (trap 4a: this bar's bands, not the previous bar's). Which test applies is read as the reference
+   reads it: down when the previous line equals the previous final upper band (after `nz`) exactly, up otherwise; the
+   previous direction is not used instead. When the previous bar's two bands coincide (an ATR of 0, a factor of 0, or
+   bands that meet exactly), an up bar is read as down, and the trend can turn down with no price move. This is ported
+   as written. Can move: nothing on `dv`, where ST-PINE equals ST on every bar (item 17).
+8. **The line in the warm-up (A R8, B R6).** It is exported as the reference computes it, for positive prices: 0.0 on
+   bar 0, na on bars 1 to `atr_period` - 2, a band from bar `atr_period` - 1 on; with `atr_period` 1, 0.0 on bar 0 as
+   well. The native built-in may show na there. No ST-PINE row reads the line (they use X0 and S2), but the
+   reconciliation compares it. Can move: nothing; no rule reads the line before its first band.
+9. **The sign and the events (A R9, B R10, B R11).** `trend` is minus TradingView's direction: +1 means up, the line
+   being the lower band, under the price; that is the plan's sign and `st`'s (6.1, spec trap 3). `buy` is the trend
+   turning +1 and `sell` its turning -1, as for the ST rows; both are false on bar 0. The first event is a buy, and the
+   events alternate. The built-in has no signal output of its own. Can move: nothing; it fixes what the rows read.
+10. **The inputs (A R10, B R12).** `factor` is any finite number (0, negatives and -0.0 included; a bool is refused);
+    `atr_period` an integer of at least 1 (an integral float is accepted, a bool is not); the prices finite, 1-D and of
+    equal length. `factor` and `atr_period` are keyword-only, and there are no reading keywords: the alternatives live
+    in the tests (port A's test transcription, port B's `PINE_READINGS`). TradingView's own input bounds are not
+    modelled. Can move: nothing; every ST-PINE row uses factor 3 and ATR 10.
+11. **The open and the volume (A R11, B R12).** `o` is checked (its length, its finiteness) but never read, and there is
+    no volume argument. Non-finite intermediate values (an overflow near 1.8e308) are followed literally: a comparison
+    with na is false and `nz` gives 0.0. Can move: nothing on any market.
+12. **ST-PINE against the script (A R12).** `st` under its `ta.supertrend`-like readings (the zero fallback, the
+    non-strict ratchet, the current band and the start down) gives the same final bands from bar `atr_period` - 1 on,
+    and the same trend and events on every bar, except where `st` flips on that bar (a bar wider than 2 x factor x ATR)
+    and from the bar after two coinciding bands; its line differs on bar 0 only. Port A's docstring states it, both
+    ports' tests assert it, and the reconciliation of record finds it on every bar of the ten real series. Can move:
+    nothing.
+13. **The evidence and the docstrings (A R13, B R13).** Both writers used synthetic bars and the repository's specs and
+    sources only; neither loaded market data. Port A's usage example now loads through `load3` and `Context3`, and its
+    sentence that the built-in control belongs to the rules was replaced, since 5.6 puts `ta.supertrend` in the ST port;
+    `st.md` section 6's mention of `tradeiq3_ind_common.py` is superseded by its section 10. Port B's docstring still
+    says that its ST-PINE has not been run on market data (the third open point). Can move: nothing.
+
+**What it added: RMI-R's line, `osc` (PREREG 6.3).**
+
+- **Port A**: a keyword-only input `osc` of `rmi`, among its readings (`READINGS["osc"] = "rsi_mfi"`; the choices
+  "rsi_mfi" and "rsi"). The default, "rsi_mfi", is the script as ported, bit for bit. Under "rsi" the output `rsi_mfi`
+  is a copy of the RSI and the events are those of the RSI line; only ten outputs can differ from the default
+  (`rsi_mfi`, `p_mom`, `n_mom`, `positive`, `negative`, `BUY`, `SELL`, `RWMA`, `max` and `min`). Any other value is
+  refused, and the volume is still required. The RMI rule module calls it with a constant volume of 1
+  (`RSI_ONLY_VOLUME`). Its tests: 100 pass (25 new cases), and 10 planted mistakes are all caught. Its docstring changed
+  too (A R8): the usage example loads through the shim (`load3`, `Context3`, `Context3.volume`) in place of study 2's
+  `M2.load` and `M2.Context`, and gains an RMI-R line; the status paragraph says that the earlier reconciliation ran on
+  study 2's loader bars under every reading but `osc`, and that `osc` is reconciled with port B in the reconciliation of
+  record; the data paragraph names `Context3.volume`.
+- **Port B**: a keyword-only input `osc` after `nmom` (`OSCS`, the same two values), kept out of its `READINGS` because
+  it is an input of the rows, not a misreading, with a history of the RSI (removed by the fix below) and a trace key
+  `x`, the line the tests read. Its writer worked from the Pine source, the plan and the spec without opening port A or
+  its tests. Its first draft kept L25's average in `rsi_mfi` under "rsi" (its R3): the one mismatch, below. Its tests:
+  74 pass (31 new cases), and 17 planted misreadings are all caught, while two controls that compute the same doubles
+  pass.
+- **What both read alike.** The RSI replaces x in the four operands that read it, the bar before's included; the levels,
+  the strict tests, the EMA's direction and the state are unchanged; the volume is still required and the MFI still
+  computed. Their settled readings are those of the reconciliation (items 33-38).
+- **Information from the writers.** With `momentum` above 1, `osc="rsi"` gives the classic Relative Momentum Index (trap
+  1's alternative; port A's R7); no row uses it. Where both money flows are 0 over 14 bars, the MFI is na and the script
+  cannot signal, while RMI-R can (port B's R7); on `dv` no bar of the ten series has both money flows 0 (`rmi.md`
+  sections 6 and 9).
+
+**The one port B fix (RMI, `osc="rsi"`).**
+
+- **The mismatch.** Under `osc="rsi"`, port B's `rsi_mfi` held L25's average (computed, read by no test), and its line
+  sat in the trace only; port A's `rsi_mfi` holds the line itself, the RSI. It was the only difference: on 300 random
+  synthetic series `rsi_mfi` differed in 159 and nothing else did; every event, state and other output agreed.
+- **Settled for port A**, for four reasons. 6.3 replaces x itself ("RSI(14) alone in place of x"), and the contract's
+  output for x is `rsi_mfi` (`rmi.md` section 2). By the first reconciliation's rule each output is its expression as
+  the script read that way computes it, and read as RMI-R the script computes x = RSI at L25. The events stay a function
+  of `rsi_mfi` and the EMA under every input, whereas the average would move with a volume that RMI-R does not read. And
+  the RMI rule module and its tests already read `rsi_mfi` as the RSI under `osc="rsi"`.
+- **The fix.** Port B's L25 is the RSI under `osc="rsi"` (its `rsi_mfi` equals `rsi`, its separate RSI history is gone,
+  its trace key `x` is unchanged), with its docstring and its own tests changed to match. Port A was not changed. A hand
+  test (`test_mismatch_6`) pins the case.
+- **Its effect.** Only `rsi_mfi` under `osc="rsi"`; no event or state moved under any reading. Under the default line
+  both ports give the bits of the committed ones (14e705a), in 2,028 synthetic runs and on all ten real series with
+  every volume source, so whatever reads the script's line reads the same values as before.
+- **On the test side** (no port changed): the replay of port B's own tests no longer fails on its four cases that
+  compose `osc="rsi"` with port B's own readings, which port A does not have; they are compared with port A's
+  transcription instead. Before the fix the reconciliation had 58 failures (53 replays on the `rsi_mfi` mismatch, those
+  4 cases and the contract test without `osc`); after it, none.
+
+**The switch to `load3` (all eight scripts).**
+
+- Every real-bar fixture, of the reconciliations and of port B's own tests, now loads with
+  `tradeiq3_market.load3(symbol, end="2026-11-13")` and builds its bars with `Context3(mk).bars(tf)`; PS's and SMB's
+  call `load3(symbol)`, whose default end is the same instant before both freezes. Port A's own tests read synthetic
+  bars only (ST's and RMI's gained synthetic cases; the other six are unchanged).
+- The volumes are those `Context3` serves: every market's tick volume and, for BTC, the Binance volume of the klines
+  that `load3` sets (2.3); the tests check that `load3` set them.
+- No port test calls study 2's `load` or `Context` any more. The static scan (`tests/test_tradeiq3_static.py`) passes
+  its 168 tests with none skipped: no draft load is pending, and no key keeps the draft tolerance of entry 4, items 22
+  and 24, since every reconciliation now uses `load3`.
+- The recorded constants now come from `dv` only. Where the draft tests recorded whole-span constants (bar counts from
+  the data start, first-flip bars, whole-span flip and label counts, AT's count of bars with both MFI sums 0, merge
+  bars, the dates of a pivot tie, of a swallowed break and of zero-volume runs, whole-span bounds, and SMB's
+  statistics-table counters and rates), the agents removed them or replaced them with `dv` counts or pass-or-fail
+  checks. Every real-bar check now reports pass or fail only (but see the second open point).
+
+**The reconciliation of record: the result per script.**
+
+Each series runs from its market's data start to 2026-11-13 00:00 UTC (exclusive), through the agents' memory lock. Port
+A and port B were compared on every bar, floats by their 64 bits with na on the same bars, flags and integers exactly.
+Every comparison passed: the two ports are identical on every key and every bar of every series named below, the claim
+markets included, and no tolerance was used. Every `dv` constant recorded for gold and BTC at the drafts' reconciliation
+holds unchanged on `load3`'s bars, for both ports. The claim markets' `dv` counts are new, and the tests record them
+(their 4H series have 9,419, 9,434, 9,431 and 9,191 `dv` bars: EURUSDm, GBPUSDm, USDJPYm and USTECm). No real-bar test
+skipped.
+
+- **ST** (10 series: gold and BTC 1H / 4H / 1D, the claim markets' 4H). `st`'s 11 keys under the defaults, each of its 8
+  readings, their `ta.supertrend`-like combination and `change_atr=False` (alone and with trap 1's alternative), with
+  each volume source; ST-PINE's 4 keys; the event tables; cuts at 2021-01-01, 2024-01-01 and 2026-11-01; the third
+  opinion `external._supertrend`; port A's documented relation of ST-PINE to `st`. 478 tests pass: 221 in the
+  reconciliation (56 on real bars), 171 in port A's file and 86 in port B's (2 on real bars).
+- **PPST** (10 series). All 15 keys under the script's readings and each of the 14 alternatives; both volume sources;
+  the event tables (pivots and flips); cuts at 2024-01-01 and 2026-11-01; port B's own real-bar checks. 448 pass (272,
+  103 and 73).
+- **RMI** (10 series). All 28 keys under the script's readings with every volume source; port A's 11 alternatives,
+  `osc="rsi"` included; port B's 4 own readings against port A's transcription; RMI-R's line with every volume source
+  and the constant volume of 1, composed with every other reading (the line is `tradeiq_ind.rsi(close, 14)` bit for
+  bit); the event tables under both lines; cuts at 2024-01-01 and 2026-11-01. Identical after the fix above. 490 pass
+  (310, 100 and 80; 66 on real bars).
+- **PS** (10 series, 87 runs). On gold and BTC 1H / 4H / 1D, the 83 runs of `ps.md` section 3: the plan's inputs, the
+  script's own start date, no volume and BTC's tick volume, the six readings, evidence v1, both grade filters, the 17:00
+  New York VWAP day, "Conservative" on 4H, the higher-timeframe filter in both modes and alignments, and port B's four
+  keywords against port A's base. On each claim market's 4H, the plan's inputs with its own tick. All 105 outputs. On
+  the real bars the truncation check is port B's cut at one bar inside `dv`, as in the draft. 255 pass (50, 161 and 44;
+  26 on real bars: 24 in the reconciliation, 2 in port B's).
+- **PMAX** (10 series). All 16 keys under the script's readings and each of the 14 alternatives, with each volume
+  source; the label and price-cross tables; cuts at 2024-01-01 and 2026-11-01. 908 pass, and 6 skip (port A's TSF over
+  one bar, as before).
+- **SMB** (10 series, 23 runs each). The defaults, the 14 alternative values of the 11 shared readings, 'Wicks', CHoCH
+  off, the four combinations and the two swing sizes; no volume and BTC's Binance volume; the event tables; the house
+  pivots; a cut at 2021-01-01. 272 pass (108, 105 and 59).
+- **VST** (13 series: gold 1H / 4H / 1D; BTC 1H / 4H / 1D with each volume source; the claim markets' 4H). All 21
+  outputs under the script's readings and each of the 14 other cases, VS-H's hl2 centre among them; the event tables;
+  cuts at 2021-01-01, 2024-01-01 and 2026-11-01; the zero-volume windows against `DATA.md` part 1's list; the third
+  opinion for VS-H (study 4's Supertrend port). 566 pass (341, 134 and 91).
+- **AT** (15 series: gold 1H / 4H / 1D with its tick volume and with the RSI switch; BTC 1H / 4H / 1D with its Binance
+  volume, its tick volume and the RSI switch; no claim market, item 85). All 31 keys under the script's readings, the 15
+  shared alternatives on the MFI series and the 10 the RSI switch can meet; the third opinion (the RMI port's `ta.mfi`);
+  two later starts; cuts at 2021-01-01, 2024-01-01 and 2026-11-01. 294 pass (62, 181 and 51; 20 on real bars).
+- **Sharpness on `load3`'s bars** (5.6). Misreadings were planted again in scratch copies of port B, and the real-bar
+  tests run against them: PPST 4 (of the draft's 25), RMI 12 with two controls, VST 4 (of 20, on EURUSDm 4H only) and AT
+  the spec's 6; ST's 17 ran on synthetic bars. PS, PMAX and SMB rely on the drafts' sharpness checks. Every planted
+  misreading is caught: the four that change nothing on any real bar (two of RMI's, two of AT's) by the synthetic parts,
+  and PPST's tie misreading, which USTECm 4H's bars give nothing to act on, on the other five markets.
+
+**The readings of the reconciliation of record.**
+
+Each record agent made readings of its own (its report's readings, worded in its note's new section). They are listed
+one by one, with each agent's numbers (PPST's in the order of its report), and none changes a rule, filter, window,
+threshold or row of section 6. Several agents made the same reading; such items point to the first.
+
+**ST** (`record:st`; `st.md` section 10).
+
+14. **The load (R1).** The fixtures call `load3(symbol, end="2026-11-13")`, `load3`'s own end before both freezes,
+    written out so that the tests keep 5.6's span after them, and they clear `ALCADEIAS_STORE_DIR` while loading, so
+    that the repository's own store is read. Can move: nothing; it fixes which bars a later rerun reads.
+15. **The claim markets' `dv` (R2).** 3.1 defines `dv` for gold and BTC only. The claim markets' counts use the same
+    span and the harness's decision-bar rule: a bar counts when it closes after 2021-01-01 00:00 and its fill comes
+    before 2026-11-13 00:00. One USTECm 4H bar closes inside the span but would fill after the cut, so it is not a `dv`
+    bar (`DV_EDGE`); no other series has one. Can move: the claim markets' recorded counts only; their rows are scored
+    on `cw` and its halves, the FX markets' also on `e1` after both freezes (6.11).
+16. **Constants from `dv` only (R3).** `RECORDED` keeps the `dv` bars, buys, sells and flips per year. The first
+    reconciliation's whole-series constants (the bars from the data start, the first-flip bar and the whole-series
+    flips) are no longer recorded or checked, and every whole-span fact is a check that prints no value, bar or count.
+    Can move: nothing.
+17. **ST-PINE against ST on `dv` (R4).** It counts the `dv` decision bars on which a buy or a sell is in one output and
+    not the same in the other, and compares the trend and the line (by its 64 bits) on the same bars. Result: 0, 0 and 0
+    on all ten series (`RECORDED_PINE`). Can move: through entry 5 (the findings, below).
+18. **The ATR's domain (R5).** The bit-for-bit agreement holds where Wilder's average stays out of NaN: no infinite true
+    range with `atr_period` 1 (0 x infinity), and no inf - inf in its seed or update (a first bar whose high lies more
+    than about 1.8e308 below its low, then an infinite true range). Outside it, study 1's `tradeiq_ind.rma` keeps the
+    NaN for good while port B's call site seeds again, as the reference `pine_rma` reads its na test, and `st`'s `atr`
+    parts the same way. It is not fixed: 5.6 makes the frozen `tradeiq_ind.atr` port A's ATR, and port B's call sites
+    are shared with `st`. A hand test pins it. Can move: nothing; positive prices give finite true ranges.
+19. **Input types (R6).** Port A accepts any real number type (a `fractions.Fraction`, for example) as `factor` or
+    `atr_period`, port B only Python and numpy ints and floats; the same holds for `st`. Not changed. Can move: nothing;
+    the study passes floats and ints.
+20. **The volume (R7).** `st` runs with the plan's volume (BTC's Binance volume from `load3`'s klines, the others' tick
+    volume) and is compared with the other source and with none: it reads none, and this shows it (5.6).
+    `pine_supertrend` takes no volume. Can move: nothing.
+21. **More checks on more series (R8).** The third opinion `external._supertrend` and the truncation check (three cuts,
+    both functions, both ports) now run on all ten series; the check of the readings that change nothing stays on gold
+    and BTC. They report pass or fail, and all pass. Can move: nothing.
+22. **The replays (R9).** Every case of both ports' own ST-PINE tests (59 in port A's file, 36 in port B's) runs as
+    written while each call is also made in the other port: 729 and 1,671 calls, all equal bit for bit. Can move:
+    nothing.
+23. **For the plan (R10).** On `dv`, ST-PINE's events, trend and line equal ST's on every bar of every series. So on
+    gold and BTC its six rows would trade the signals of the ST base rows with F0, X0 and S2 on every window inside `dv`
+    (`d`, `v`, `dv`, `cw`, `cw-a`, `cw-b`). Nothing is reported outside `dv`. Can move: through entry 5 (the findings,
+    below).
+
+**PPST** (`record:ppst`; `ppst.md` section 9).
+
+24. **The claim markets' `dv` (R1)**, as item 15. Can move: their recorded counts only.
+25. **The USTECm 4H edge bar (R2).** The store holds no USTECm M1 bar from 2026-11-12 00:00 to the cut, so the 4H bar
+    that opens on 2026-11-11 at 20:00 closes at 2026-11-12 00:00 and would fill only after 2026-11-13 00:00: by the
+    harness's rule it is not a `dv` decision bar (`_DV_EDGE`). On the other nine series `dv` is exactly the bars that
+    close inside the span. Can move: USTECm 4H's `dv` count, by one bar (see the first open point).
+26. **The alternatives on the claim markets (R3).** All 14 are compared bit for bit there too, although the claim rows
+    read only the script's readings (6.11). Can move: nothing.
+27. **Both BTC volume sources (R4).** PPST reads no volume; both sources are passed to both ports, to show that no bit
+    changes. Can move: nothing.
+28. **Truncation on the real bars (R5).** Each series is cut after its last bar closing at or before each of 7.5's cuts
+    (2024-01-01, 2026-11-01), under the script's readings, for both ports and every key. Can move: nothing.
+29. **The load end written out (R6)**, as item 14. Can move: nothing.
+30. **The data starts (R7).** They are `load3`'s `DATA_START` (2.1; 5.6). For gold and BTC the test checks the plan's
+    first M1 bar; for the claim markets, which the plan pins to no minute, that their first M1 bar lies in their first
+    store month. Pass or fail. Can move: nothing.
+31. **When a fixture skips (R8).** When the store lacks the series' first month or 2026-11, or when `load3` raises
+    `FileNotFoundError` (the store or the klines are incomplete). Can move: nothing; a skip shows in the summary, and
+    the run of record had none.
+32. **Pass-or-fail reports (R9).** The real-bar checks go through `check()`, which calls `pytest.fail` without a
+    traceback; a failure names only the series, the reading and the keys that differ, or the `dv` counts. A bare
+    `assert` on arrays would have let pytest print them from the data start. Can move: nothing.
+
+**RMI** (`record:rmi`; `rmi.md` section 9).
+
+33. **RMI-R's line is the output `rsi_mfi` (R1).** Under `osc="rsi"` it holds a copy of the RSI, and no output holds
+    L25's average. This is port A's reading (its R2); port B's first-draft reading (its R3) is withdrawn by the fix
+    above. Can move: that output under `osc="rsi"`; no event or state.
+34. **What `osc="rsi"` replaces (R2).** The RSI takes x's place in all four operands that read it: the bar before's
+    (L31), then L32, L33 and L36. Unchanged: the levels 66 and 30, the strictness of traps 6 and 7 with their
+    alternatives, the EMA's direction (L34, L37) and the state (L40-L46). Both ports read it so, and it composes with
+    every other reading and with `momentum`. Can move: the RMI-R rows (six per symbol), which alone read it.
+35. **The volume under `osc="rsi"` (R3).** It is still required, and L24 still runs: `tp`, `upper`, `lower` and `mf` are
+    the script's, read by nothing. (The alternative that makes the MFI's outputs na and the volume optional, as AT's
+    script switch does, was not taken: the RMI script has no such switch.) So no RMI-R event reads the volume: on all
+    ten series the events and the state are the same with every volume source and with the constant volume. 3.5's
+    zero-volume rule has nothing to decide for RMI-R's events, and BTC's RMI-R rows need no klines. Can move: the
+    zero-volume decisions of `DATA.md` part 2 for BTC's RMI-R series (the findings, below).
+36. **Which RSI (R4).** L23's guarded RSI on the script's length. Under the defaults it is `tradeiq_ind.rsi(close, 14)`
+    bit for bit, the RSI of the O50 filter, checked on all ten series; under the readings of traps 1-5 it is whatever
+    they give. Can move: nothing under the defaults.
+37. **RMI-R's warm-up (R5).** Under the defaults the line starts on the same bar as the average, so 3.5's W = 77 for
+    RMI-R is unchanged; under `rma_seed="first"`, which no row uses, it starts earlier. Can move: nothing.
+38. **`osc` in the two ports' tables (R6).** Port A lists it with its readings, port B as an input of the rows; the
+    reconciliation maps it one to one, by name and by value. Can move: nothing.
+39. **The claim markets' `dv` (R7)**, as items 15 and 25. Can move: their recorded counts only.
+40. **The alternatives and RMI-R's line on the claim markets (R8).** They are compared there too, although the claim
+    rows read only the script's line and readings (6.11). The counts recorded there are the default line's `dv` signals
+    per year and its degenerate bars only; RMI-R's `dv` counts are recorded for gold and BTC, the markets of its rows.
+    Can move: nothing.
+41. **Both BTC volume sources, for RMI-R (R9).** It is compared with the Binance volume, the tick volume and the rule
+    module's constant volume of 1, its production call. Can move: nothing.
+42. **Truncation on the real bars (R10).** Each series is cut after its last bar closing at or before each of 7.5's
+    cuts, under both lines, with the study's volume, for both ports; port B's own test keeps its cut inside `dv`, now
+    under both lines. Can move: nothing.
+43. **The load end written out (R11)**, as item 14. Can move: nothing.
+44. **When a fixture skips (R12)**, as item 31. Can move: nothing.
+45. **Pass-or-fail reports (R13).** `check()` names only the series, the reading, the keys and `dv` counts, and an
+    exception is reported by its type only (`pass_or_fail`, and port B's wrapper). Can move: nothing.
+
+**PS** (`record:ps`; `ps.md` section 10).
+
+46. **The claim markets' `dv` (R1)**, as item 15, with 4.1's decision bars. The shim's `WINDOWS["dv"]` names gold and
+    BTC only; the claim rows' `cw` and its halves lie inside the span. Can move: their recorded counts only.
+47. **The claim markets' volume and tick (R2).** Their volume is `Context3.volume`'s "auto" source (2.3), which the test
+    finds equal to the tick volume on every market but BTC. Their tick is 10^-digits of the shim's contracts (EURUSDm
+    and GBPUSDm 0.00001, USDJPYm 0.001, USTECm 0.01), checked against 6.4's list. Can move: PS's claim rows
+    (information), through their tick, as 6.4 sets it.
+48. **The claim markets' start (R3).** Each market starts at its `DATA_START` (5.6), and PS's entry start date is the
+    first bar's open time: 6.4's declared deviation, applied to them as to gold and BTC, since 6.11 runs PS's rows there
+    with 6.4's settings. Can move: PS's claim rows only (information); the start date's effect on `dv` was not counted
+    there.
+49. **The claim markets' inputs (R4).** Only the plan's inputs are reconciled there, the only ones V(PS) and K(PS) read
+    (6.11; 5.6, "every input value a row uses"); the alternatives, 6.4's input rows and port B's keywords are reconciled
+    on gold and BTC only. Can move: nothing, since no claim row reads another input.
+50. **The VWAP day on the claim markets (R5)** is the UTC day of the bar's open time (6.4), as on gold; the bars of a
+    Sunday evening, where the week opens, form a day of their own. Can move: PS's claim rows (information).
+51. **BTC's volume (R6).** The klines `load3` sets, with the shim's last-day rule (entry 4, item 1), which the test
+    asserts; BTC's tick volume is `Context3.volume(tf, source="tick")`, the series the drafts read. Can move: nothing.
+52. **Complete bars only (R7)**, as in the drafts; the test checks that every bar of the load is complete, on all six
+    markets. Can move: nothing.
+53. **Reporting (R8, a test design).** Assertion rewriting is off in the reconciliation module (`PYTEST_DONT_REWRITE`);
+    messages name `dv` bars only (`why_dv`); an error on the real bars is reported by its type (`real_check`); port B's
+    real-bar test names only the failed step (`real_step`); a missing store or kline folder skips. Can move: nothing;
+    but see the second open point on `real_check` and `real_step`.
+54. **Port B's real-bar smoke test (R9)** keeps its draft design: the script's own default start date, and lower bounds
+    over the bars from it (labels per side, the warm-up done, finite series), reported as pass or fail only. Can move:
+    nothing.
+
+**PMAX** (`record:pmax`, its items 1-8 and 4a; `pmax.md` section 11).
+
+55. **The load end written out (1)**, as item 14, as `run` keeps its own (3.3). Can move: nothing.
+56. **The claim markets' `dv` (2)**, as items 15 and 25; the same reading as `ppst.md` and `ps.md`. Can move: their
+    recorded counts only.
+57. **The claim markets' readings (3).** Their rows read the script's readings only (6.11: V(PMAX) and K7), but each of
+    the 14 alternative values is compared there bit for bit, its `dv` label events recorded. Port B's docstring claims
+    concern gold and BTC and are checked there only; on the claim markets port B's test runs its contract checks, its
+    formulations, its no-tie check and the readings that act by construction. Can move: nothing.
+58. **Whole-span constants replaced by `dv` ones (4; 3.4; 11, item 9).** Port B's flips from the data start became its
+    flips on `dv` (`DV_FLIPS`), with its docstring's `dv` rates. The bars from which the SMA seed (reading 9) and the
+    start at -1 (reading 6) give the script's values became one check: every key bit for bit from the first `dv` bar on.
+    The sanity bounds over the whole span became bounds on `dv`, and a check that each series opens in its first store
+    month. Can move: nothing.
+59. **Kept as checks (4a).** The contract's warm-up facts, which follow from the periods and hold on any bars, and the
+    plan's data-start constants (2.1), checked against the shim's `DATA_START`. Can move: nothing.
+60. **The volume (5).** PMAX reads none: both sources are passed as `v` and change no bit, and the test checks that
+    `load3` set BTC's klines with the shim's last day, and no other market's. Can move: nothing.
+61. **Truncation on the real bars (6)**, at 7.5's two cuts, both inside `dv`: both ports give the full series' bits on
+    every bar kept. Can move: nothing.
+62. **The claim markets' start (7).** Each starts at the shim's `DATA_START`; the check is that its first M1 bar lies in
+    that month, since the plan pins no first minute for them. Can move: nothing.
+63. **Reporting (8).** Real-bar failures name the series and the check, and give `dv` counts or the keys that differ at
+    most; errors give their type only. The failure is raised after the handler has ended, so pytest prints neither an
+    assertion's introspection nor a chained message (checked on planted failures, also with `-l` and `--tb=long`). Can
+    move: nothing.
+
+**SMB** (`record:smb`; `smb.md` section 10).
+
+64. **The claim markets' `dv` (R1)**, as item 15. Can move: their recorded counts only.
+65. **The claim markets' inputs (R2).** Their rows read the script's defaults only (6.11), but every shared reading,
+    'Wicks', CHoCH off, the four combinations and the two swing sizes are reconciled there too. Recorded there: the
+    defaults' `dv` counts, 'Wicks' on `dv`, and what the six readings that are moot on gold and BTC change on `dv`. Can
+    move: nothing.
+66. **The claim markets' start and volume (R3).** Their `DATA_START` (5.6) and their tick volume, which SMB does not
+    read. The later-start check of trap 15 runs on gold and BTC only: no claim row needs it, and its start does not fit
+    USTECm's span. Can move: nothing.
+67. **A `dv` finding on the claim markets (R4).** Readings that are moot on gold's and BTC's `dv` are not all moot
+    there. On EURUSDm 4H each pivot-tie reading adds 2 `dv` signals and removes 1. On GBPUSDm 4H one `dv` close sits
+    exactly on an armed level, so the inclusive break adds 1 signal and removes 1, and the tie readings move one swing
+    low but no signal. On USDJPYm and USTECm none of the six changes anything. On all four no `dv` bar breaks both sides
+    (under 'Wicks' too), no signal bar follows a signal bar and no swing equals its level. Can move: nothing; the claim
+    rows read the defaults (strict ties, reading 14; the strict break as written).
+68. **Reporting (R5).** `check()` raises the failure without a traceback and `from None`, with messages that name `dv`
+    bars only; an error on the real bars, an assertion inside a helper included, is reported by its type and not chained
+    (`on_real`, `real_step`). Can move: nothing.
+69. **The constants (R6).** Port B's check of the closest close to an armed level now uses the `dv` minimum in place of
+    its old whole-span bound, and its fact checks read `dv` only. Its whole-span checks are structural (the contract, no
+    volume read, the invariants, the closed forms, the mirror, a cut inside `dv`, the trade statistics moving only the
+    trackers and counters), pass or fail. The script's statistics table is no longer computed on real bars, and its
+    counters are compared with closed forms only (5.6). Can move: nothing.
+
+**VST** (`record:vst`; `vst.md` section 9).
+
+70. **The claim markets' `dv` (R1)**, as items 15 and 25 (`DV_EDGE`). Can move: their recorded counts only.
+71. **The claim markets' volume and start (R2).** Their Exness tick volume through `Context3.volume` (2.3), the only
+    volume V(VST) and K(VST) read there, from their `DATA_START` (5.6). Can move: nothing.
+72. **Every case on the claim markets (R3).** All 14 alternative readings and centres (VS-H's hl2 among them), the event
+    tables, truncation, section 4's checks and the third opinion run there too, although their rows read the script's
+    defaults (6.11). Can move: nothing.
+73. **Truncation on the real bars (R4)**, at 2021-01-01, 2024-01-01 and 2026-11-01, under the script's readings, for
+    both ports and every volume source. Can move: nothing.
+74. **No whole-span constant is asserted (R5).** The draft tests' bar counts from the data start, the dates of BTC 1H's
+    zero-volume runs, the warm-up merge bars and a bound on where the Supertrend port as written parts from VS-H are
+    gone. Pass-or-fail checks replace them: the warm-up readings and the EMA centre's SMA seed change something
+    somewhere and nothing from the first `dv` bar on; the Supertrend port as written differs from VS-H only before its
+    own first flip; the zero-volume windows are exactly those of the runs of ten or more bars, none on `dv`. Can move:
+    nothing.
+75. **The warm-up bars that the script fixes (R6)**, from its code (`vst.md` section 1's table), and the bars from which
+    numpy's vote and the Supertrend port's bands are compared, stay as checks; none was measured on the market's bars.
+    Can move: nothing.
+76. **The zero-volume runs against `DATA.md` (R7).** Each series' runs are compared, pass or fail, with `DATA.md` part
+    1's list (`data_zero_volume.csv`; 6.7: each decision is `DATA.md`'s), under its source names; the test skips without
+    the file. Can move: nothing; it ties the test to part 1's file (the open points, below).
+77. **More of section 6 recorded (R8).** The flips and circles per year, VS-G, and VS-H's flips, triangles and circles
+    on `dv`, for both ports. Gold's and BTC's equal section 6's on `load3`'s bars; the claim markets' are new. Can move:
+    nothing.
+78. **VS-H's volume (R9).** Its counts use each symbol's first volume source (BTC: Binance); VS-H reads no volume, which
+    the third-opinion test checks for each source. Can move: nothing.
+79. **The load end written out (R10)**, as item 14. Can move: nothing.
+80. **When a fixture skips (R11)**, as item 31; any other `load3` error fails, reported by its type. Can move: nothing.
+81. **Port B's real-bar bands (R12).** Its band on the share of tied distances is 52-59 % on the claim markets, whose
+    `dv` shares are 53.5-57.6 %, and unchanged on gold and BTC; its broad band of flips a year keeps its bounds but is
+    read on port B's own `dv` (the bars that open on or after 2021-01-01 and close by the cut). Can move: nothing.
+82. **The "changes nothing at all" claims (R13)** of port B stay as pass-or-fail checks over the whole span, now on the
+    claim markets too (`flip_band` previous, `lab_before` na, `lab_strict` False, `circle_bar0` True, `ema_seed` sma,
+    `loops` up); the reconciliation's `flip_band="previous"` check works the same way. Can move: nothing.
+83. **Reporting (R14).** Pass or fail, through `pytest.fail` without a traceback; messages name the series, the reading,
+    the keys that differ or `dv` counts; an exception on the real bars (a port, the ST port, the shim) is reported by
+    its type; helpers that assert are wrapped, so that their arrays are never printed. Can move: nothing.
+
+**AT** (`record:at`, its items 1-9; `at.md` section 10).
+
+84. **The load end written out (1)**, as item 14. Can move: nothing.
+85. **No claim market for AT (2).** 5.6's clause on the claim markets' 4H bars covers the series a rule reads. 6.11's
+    claim rows are ST's and the six's (PPST, RMI, PS, PMAX, SMB and VST; 1.2), and no row reads AT's line (XTL, XAT,
+    XAX) on a claim market. So AT's reconciliation of record covers gold and BTC 1H / 4H / 1D only. Can move: nothing.
+86. **Both BTC volume sources (3).** The Binance volume of `load3`'s klines (`Context3.volume(tf)`, whose last day the
+    test checks) and the tick volume (`source="tick"`, AT-TICK); gold reads its tick volume. Can move: nothing.
+87. **Truncation on the real bars (4)**, at 2021-01-01, as in the draft, and at 7.5's two cuts, for both ports and every
+    series: each port's cut run against its full run, and the two cut runs against each other. Port B's own test keeps
+    its cut inside `dv`. Can move: nothing.
+88. **Run B of the two later starts (5)** counts its 7- and 182-day offsets from the market's first M1 bar, 3.5's data
+    start as `tradeiq3_data.py` (its reading 5) reads it, no longer from each timeframe's first bar as the draft did.
+    Pass or fail only; the merge checks of record are `DATA.md`'s. Can move: nothing here; the test now reads 3.5 as
+    `DATA.md` part 2 will.
+89. **Constants from `dv` only (6).** Dropped: `RECORDED`'s bar counts from the data start; `MERGE`, the merge bars
+    outside `dv`, now a check that every key but the RSI agrees on every `dv` bar and that the merge comes before `dv`;
+    and the floor on the labels over the whole span, now more than 30 labels on `dv`. In port B's test, the count of
+    bars with both MFI sums 0 over the whole span became 0 on `dv` (on every series), and the bounds on the merge of a
+    start one year later became pass or fail; its labels a year, flat stretches and alternation of the labels read `dv`.
+    The dropped values are not repeated. Can move: nothing.
+90. **Reporting (7).** `check()` and `check_identical()` name the series, the reading, the check and the keys that
+    differ (`dv` counts may appear). The `real_bar_test` decorator reports any other error by its type, without a
+    traceback and `from None`; `passes()` wraps port B's assert-based invariants; a scratch probe confirmed that no
+    array value leaks. Can move: nothing.
+91. **When a fixture skips (8)**, as item 31; any other `load3` error fails. Can move: nothing.
+92. **Claims about every bar that are not counts (9)** stay over the whole span, as pass or fail: in port B's test the
+    vectorised formulation, the invariants, the first values, `from_one` moving only the four counters, and no MFI or
+    RSI of exactly 50 on any bar; in the reconciliation, `switch_strict` and `label_filter="alternate"` changing nothing
+    on any bar, and the last-bit readings moving some bit. Can move: nothing.
+
+**The findings that bear on rows.**
+
+- **ST-PINE equals ST on `dv`, bar for bar** (items 17 and 23), on gold and BTC, and on the claim markets, where it has
+  no row. Its six rows (LS and LO on 1H, 4H and 1D, with F0, X0 and S2) read the events of ST's base rows with the same
+  tokens on every window inside `dv`. Entry 5 applies: `select` compares their x1.0 trade lists on `dv`, and an ST-PINE
+  row whose list is identical to its ST row's is reported as that row's duplicate, is not ranked and is counted once in
+  7.9 (the decision that `record:st`'s fourth open point leaves to the plan's owner, and which entry 5 takes). This
+  confirms with the reviewed ports what entry 3, item 2 found with a scratch transcription. Nothing is said here about
+  the windows outside `dv`: entry 3, item 2's remark on the warm-up rests on bars outside `dv` and is information only.
+  Can move: through entry 5, which of the two rows is named, and 7.9's count of trials.
+- **RMI-R reads no volume** (item 35). 3.5 Part 3 concerns the series that read volume, among them the MFI of RMI, and
+  RMI-R's events do not read the MFI. So `DATA.md` part 2 has no zero-volume decision to make for BTC's RMI-R series,
+  and BTC's zero-volume runs cannot make them not examinable on any window. Can move: the examinability of BTC's RMI-R
+  rows on the exam windows, if part 2 treated them as reading volume; nothing on the selection windows, where no such
+  run lies (entry 3, item 21).
+- **RMI's default line is unchanged** (the fix, above), and so is ST's `st`: every row that reads the script's line
+  reads the values of the committed ports. Can move: nothing.
+- **SMB's moot readings on the claim markets** (item 67) and **AT's lack of claim rows** (item 85) change no row: the
+  claim rows read the defaults, and 6.11 gives AT none.
+- None of these findings changes a rule, filter, window, threshold or row: the rows stay as section 6 lists them.
+
+**What any agent displayed or printed about bars before 2021, by kind.**
+
+- **The two additions** (`add:st:A`, `add:st:B`, `add:rmi:A`, `add:rmi:B`) ran on synthetic bars only. They loaded no
+  market data and printed nothing about real bars.
+- **The record agents' runs.** The tests printed their pass and skip summaries; a failure would have printed `dv` facts
+  only (but see the second open point). Their scratch scripts printed pass or fail, `dv` counts and facts of `dv` bars,
+  and for PMAX the times of USTECm's 4H bars from 2026-11-10 to the cut and of its last M1 bar before the cut. Four of
+  the eight (PS, PMAX, SMB, VST) state that they did not open the drafts' scratch logs; the other four do not mention
+  them.
+- **What was displayed while editing.** To remove the whole-span constants, the agents of ST, PMAX, SMB, VST and AT had
+  to read the committed tests that held them; PREREG 11, item 9 lists those kinds. Two reports describe what was
+  displayed. SMB's agent read its old test files and `smb.md`, and one review diff showed the removed lines again in its
+  session: whole-span counts, the dates of a pivot tie and of a swallowed break before 2021, and the 4H statistics
+  table's counters and rates; none of it was copied into a file or a report. VST's agent displayed files that already
+  print facts about bars before 2021: `DATA.md` part 1's zero-volume, kline-gap and span tables, `data_zero_volume.csv`,
+  where the runs' dates are, and `holes.csv`'s USTECm rows of November 2026, besides the plan, `vst.md` sections 1-8,
+  port B's docstring and the draft tests. It repeated none of them.
+- **What stays in the repository.** The removed constants still sit in the committed drafts (14e705a), in the notes'
+  earlier sections and in port B's docstrings ("What the readings change on our bars"), as written (PREREG 11, item 9).
+  Nothing is hidden, but no test of record rests on them any more.
+- **The notes' new sections** give counts from `dv` only and report the whole span by pass or fail. By kind: `st.md`,
+  `ppst.md`, `rmi.md` and `at.md` name the plan's data starts (2.1); `ppst.md` and `rmi.md` the claim markets' first
+  store months (spans that `DATA.md` part 1 prints, 2.4); `at.md` quotes the date that 3.5 gives for gold's data start
+  plus 182 days; `smb.md` and `ps.md` name the later start dates their checks use (inputs, not facts of the bars). One
+  kind is outcome-adjacent, on `dv` only: `ps.md` gives, for the claim markets, the "RE" labels and the "already open"
+  drops, which depend on PS's model trade, as its section 6 does for gold and BTC (11, item 9).
+- **The collected result** (`ports_finish_results.json`, about 06:08 IST). Its readings and open points repeat kinds
+  listed above: the plan's data starts and first M1 bars, 3.5's date for gold's data start plus 182 days, the merge bars
+  of PMAX's and VST's draft tests and VST's bound (whole-span warm-up facts of the drafts), PMAX's whole-span sanity
+  bounds of its draft tests (a floor on the labels and one on the bars), the label floor of PS's port B smoke test over
+  the bars from the script's start date, the later start dates of SMB's and PS's checks, and the kinds of every removed
+  constant. It gives no other value, count or date of a bar before 2021-01-01.
+- **This entry.** Its writer read the reports, the notes' new sections (and `st.md` sections 5-9), parts of the port and
+  test files, the plan and `DATA.md`, and loaded no market data. Among what it displayed are facts about bars before
+  2021 that those files already print: in `st.md` sections 5-8, the drafts' whole-span flip counts, the first-flip bars
+  with their dates, the dates of two gold 1H flips before `dv`, the closest approaches from the data start, the bars of
+  `ta.supertrend`'s first events in the warm-up and a lower bound on the bars before `dv`; in `DATA.md` part 1 and
+  `holes.csv`, gold's count of holes from the data start and its holes that touch `e0` and `e1`, with their dates and
+  lengths, two of gold's earliest holes, and USTECm's span row and its count of holes from the data start; in the plan,
+  its windows table with the notes under it, 2.4's known holes, 5.6's data starts, 6.11's bad print and the dates 3.5
+  gives for two of BTC's zero-volume runs; in port B's docstrings, the data starts and, in SMB's, gold's bar counts from
+  the data start. It computed nothing, and none of it is repeated here.
+
+**Open points that need action before `run`.**
+
+- **USTECm's empty day.** The store holds no USTECm M1 bar from 2026-11-12 00:00 to the cut (2026-11-13 00:00); that
+  makes the one USTECm 4H edge bar of the ports' `dv` counts (item 25). PPST's report asks that `DATA.md` part 1 list it
+  among the holes longer than an hour, PMAX's calls it a `DATA.md` observation, and VST's note finds it among
+  `DATA.md`'s holes. It is there: `holes.csv`, which `part1` wrote at about 04:40 IST, has the row from 2026-11-12 00:00
+  to 2026-11-13 00:00 (22.8 hours outside the scheduled closures), and `DATA.md` counts it among USTECm's holes of 2026.
+  A rerun of part 1 must keep it. PPST's report adds that the USTECm claim rows on `cw` will see it, PMAX's that it lies
+  after `cw` ends. By 3.1 and 6.11 USTECm's claim rows are scored on `cw` and its halves only (6.11 gives `e1` to the
+  three FX markets), which end on 2026-11-01, so no score of theirs reads that day. The USTECm holes they do meet are
+  those inside `cw`, which `holes.csv` lists too (among them one that runs from 2026-10-29 00:00 past `cw`'s end).
+  PMAX's listing also showed no USTECm 4H bar on 2026-11-10; `holes.csv` holds that day's hole as well, also after `cw`.
+- **PS's failure helpers.** `real_check` in the reconciliation (`tests/test_tradeiq3_ind_ps.py`) calls `pytest.fail`
+  inside its `except` block, so the failure is chained to the original error, and pytest prints that error's message
+  through the chain (SMB's agent checked this on a synthetic scratch test). Port B's `real_step`
+  (`tests/test_tradeiq3_ind_ps_b.py`) does the same, in a module whose assertions are rewritten, so an assertion's
+  message there would show the values it compares; it was found while this entry was written, by a syntax-tree scan of
+  the 24 port test files, in which no other helper calls `pytest.fail` inside an `except` block. So a failing real-bar
+  test of PS could print a value or a bar from before 2021. To be fixed in the rules review: raise the failure after the
+  handler has ended, or `from None`, as PMAX's, SMB's and AT's helpers do. No PS real-bar test failed in the run of
+  record, so nothing was printed.
+- **Stale port docstrings** (cosmetic; to be tidied in the rules review). The usage examples of port A still show study
+  2's loader (`M2.load`, `M2.Context`) in PPST, PS, PMAX, SMB, VST and AT: text, not calls, which the static scan does
+  not read. ST's port A says that ST-PINE's reconciliation with port B is still to come, and ST's port B that its
+  ST-PINE has not been run on market data; RMI's port A does not yet point to `rmi.md` section 9. Port B's docstrings of
+  ST, RMI, PMAX, SMB, VST and AT name study 2's loader as the source of the drafts' measurements. The sections "What the
+  readings change on our bars" of ST, PPST, RMI, PMAX, SMB and VST keep the drafts' whole-span facts (PREREG 11, item 9;
+  PPST's names no loader); AT's was cut back to `dv` counts in the drafts (entry 2) and keeps only statements on every
+  bar and on the first days or months of the data. Whether to cut the others back to `dv` is for the review. The notes'
+  earlier sections that the new ones supersede (for example `st.md` sections 6 and 9, `rmi.md` section 8, item 5, and
+  `smb.md` section 9) stay as written.
+
+**Open points of the reports that need no action before `run`.**
+
+- The ATR's domain (item 18) is documented and pinned by a hand test; the input types (item 19) are documented and, by
+  design, untested. Neither is changed, and both are logged here. The other way `record:st` leaves open, aligning port
+  B's `Rma` call site with `tradeiq_ind`, would change port B's `st` as well.
+- `DATA.md` part 2 (9.2, step 6) is still to be written: the merge checks of 3.5 Part 2 (PMAX's W = 53 and AT's two
+  later starts among them) and the zero-volume decisions of Part 3 for the series that read volume (none for RMI-R,
+  above). VST's reconciliation compares its runs with `data_zero_volume.csv`, which is not committed yet: the test skips
+  without the file, and fails if its columns change. PREREG 6.8 asks the porting notes to report AT's merge bar of two
+  starts: `at.md` section 6 does so for the draft (study 2's loader bars, run B counted from each timeframe's first
+  bar), while section 10, which counts run B from the first M1 bar as 3.5 does, reports pass or fail only (PREREG 11,
+  item 9). The merge bars of record are therefore part 2's (`record:at`, second open point).
+- The sharpness checks on `load3`'s bars planted part of the drafts' misreadings only (PPST 4 of 25, VST 4 of 20 on
+  EURUSDm 4H, RMI 12 with 7 of its 10 real-bar tests per copy); the full tables ran on study 2's loader bars. Some
+  counts of `vst.md` section 4 (rows 8, 12, 16, 19 and 24, and row 9's selection-sort counts beyond "nb3 at most") were
+  not recounted on `load3`'s bars.
+- VST's note (`vst.md` section 9) gives the claim markets' `dv` tie shares (53.5-57.6 %) and smallest mixed-vote margins
+  (1.0e-9 to 6.3e-5) from its scratch scan; the test asserts the tie counts (`RECORDED`) and a margin above 1e-12, not
+  those values.
+- VST's third-opinion test imports `tradeiq3_ind_st.py`, which the ST pass was changing: it passed on that file as it
+  stood at its run (05:24-05:31 IST), the version committed in 2fc12a3 (last written at about 04:45), and it needs
+  updating if ST's reading keywords change. The RMI rule module's tests, not run in this work, read `rsi_mfi` under
+  `osc="rsi"` as the RSI, the reading settled here; the reconciliation keeps its own copy of the rule module's constant
+  volume of 1. RMI port B's trace key `x` now always equals `rsi_mfi`.
+- On the claim markets PS reconciles the plan's inputs only and did not count the stop's origin, and RMI's alternatives
+  and RMI-R's line there are pass or fail, with no recorded counts.
+- PS's reconciliation module turns assertion rewriting off; it must stay off for any run on real bars before both
+  freezes.
+- PS's and SMB's fixtures call `load3(symbol)`, whose default end becomes the data end once both freezes exist. Rerun
+  then, they would load bars after 2026-11-13, and their check that nothing at or after that instant is in memory would
+  fail. Before such a rerun the end is to be written out, as the other six do (noted while this entry was written).
+- Intermediate runs of the static scan met other agents' files in mid-edit (one failure in PMAX's runs, one in SMB's);
+  the final runs pass. The rule modules and their tests, drafted at the same time, were not edited by this work; three
+  synthetic checks of the additions called them.
+
+**What it changes.** Nothing in the plan: no rule, filter, window, threshold or row changes. The ports compute what the
+drafts computed, except ST-PINE and RMI-R's line, which are new, and port B's `rsi_mfi` under `osc="rsi"`, which is now
+port A's. The findings that bear on rows are handled by entry 5 (ST-PINE) and by `DATA.md` part 2 (RMI-R's volume). None
+of this is a profit, a loss, a trade list or a score of a rule. Can move: as each item says.
+
+(Checked and corrected before any result, 29 Nov 2026.)
