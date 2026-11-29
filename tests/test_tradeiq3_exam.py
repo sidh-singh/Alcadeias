@@ -1162,3 +1162,35 @@ def test_the_exam_module_and_its_tests_pass_the_static_scan():
     for rel in ("backtesting/research/tradeiq3_exam.py", "tests/test_tradeiq3_exam.py"):
         found = STATIC.scan(rel).findings
         assert not found, "\n".join(map(str, found))
+
+
+def test_cut_markets_get_the_full_markets_vs_p_rates():
+    """PREREG 6.7 and 7.5 item 2: a VS-P row keeps each flip with p from dv; a market cut at an exam window's end
+    does not hold dv, so the exam gives the cut Context the full market's rates (tradeiq3_rules_vst's reading V6 (f))
+    and the recheck compares the same row. Synthetic hourly gold from 2020-12-01 to the end of dv; no real data."""
+    import math as _m
+    import numpy as _np
+    from backtesting.research import tradeiq3_market as _S, tradeiq3_rules_common as _C, tradeiq3_rules_vst as _RV
+    t0 = int(pd.Timestamp("2020-12-01", tz="UTC").timestamp())
+    t = t0 + 3600 * _np.arange(int((pd.Timestamp("2026-11-12 23:00", tz="UTC").timestamp() - t0) // 3600) + 1)
+    rng = _np.random.default_rng(7)
+    x = (t - t[0]) / 86400.0
+    c = 2000.0 + 60.0 * _np.sin(2 * _m.pi * x / 23.0) + 25.0 * _np.sin(2 * _m.pi * x / 4.3) + _np.cumsum(
+        rng.normal(0.0, 0.5, len(t)))
+    o = _np.concatenate(([c[0]], c[:-1]))
+    mk = _S.TMarket3("XAUUSDm", {"t": t.astype(_np.int64), "o": o, "h": _np.maximum(o, c) + 0.3,
+                                 "l": _np.minimum(o, c) - 0.3, "c": c, "spread_mean": _np.full(len(t), 0.2),
+                                 "n": rng.integers(1, 60, len(t)).astype(_np.float64)},
+                     end_s=_S.s_of("2026-11-13 00:00"))      # the market holds all of dv (its end at dv's end)
+    full = _S.Context3(mk)
+    rows = [("vst", v) for v in _RV.variants("XAUUSDm")             # 1H and 4H: hourly bars make no 1D bar
+            if (v.params or {}).get("rule") == "VS-P" and v.tf in ("1H", "4H")]
+    assert rows, "the grid has VS-P rows on gold"
+    cut = _S.Context3(_C.cut_market(mk, "2023-01-01 00:00"))
+    tf, vol = rows[0][1].tf, rows[0][1].params.get("volume", "auto")
+    with pytest.raises(ValueError):
+        _RV.placebo_rates(cut, tf, vol)              # a cut market holds no dv: the module refuses by itself
+    EX._give_placebo_rates(full, cut, rows + [("st", rows[0][1])])
+    for _key, v in rows:
+        vol = v.params.get("volume", "auto")
+        assert tuple(_RV.placebo_rates(cut, v.tf, vol)) == tuple(_RV.placebo_rates(full, v.tf, vol))

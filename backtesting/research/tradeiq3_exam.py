@@ -1237,6 +1237,25 @@ def _market(pre: Pre, symbol: str):
     return mk
 
 
+def _give_placebo_rates(full_ctx, cut_ctx, rows) -> None:
+    """VS-P (PREREG 6.7) keeps each flip with p = triangles / flips of its symbol, timeframe and side on ``dv``. A
+    market cut at an exam window's end (7.5 item 2) does not hold all of ``dv``, so ``tradeiq3_rules_vst`` refuses to
+    compute those rates there and asks for the full market's (``use_placebo_rates``, its reading V6 (f)). Give the cut
+    Context the full market's rates for every (timeframe, volume) a VS-P row of ``rows`` reads; other rows read
+    nothing of this. The rates are dv's by definition, so the recheck compares the same row."""
+    from . import tradeiq3_rules_vst as RV
+    done = set()
+    for key, v in rows:
+        p = dict(getattr(v, "params", None) or {})
+        if key != "vst" or p.get("rule") != "VS-P":
+            continue
+        tf, volume = v.tf, p.get("volume", "auto")
+        if (tf, volume) in done:
+            continue
+        done.add((tf, volume))
+        RV.use_placebo_rates(cut_ctx, tf, RV.placebo_rates(full_ctx, tf, volume), volume)
+
+
 def _symbol_pass(pre: Pre, symbol: str, rows: Sequence[Tuple[str, object]], windows: Sequence[str],
                  cut_windows: Sequence[str], costs: Sequence[float], clean: bool, recheck_rows: bool, job: str,
                  tables, rescore_window: Optional[str] = None, extra=None) -> dict:
@@ -1276,6 +1295,7 @@ def _symbol_pass(pre: Pre, symbol: str, rows: Sequence[Tuple[str, object]], wind
                     continue                                    # the market ends there: nothing to cut
                 cm = C.cut_market(mk, z)
                 cctx = S.Context3(cm)
+                _give_placebo_rates(ctx, cctx, todo)            # VS-P reads dv's rates; a cut market lacks dv
                 chold = _exam_holes(pre.hz, cm)                 # the same rule as the full market's, to the cut
                 plan_c = [(k, v, {"window": w, "run": n, "start": a, "end": z, "costs": [float(c) for c in costs]})
                           for k, v in todo]

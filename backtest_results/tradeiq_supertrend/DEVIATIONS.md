@@ -3267,3 +3267,26 @@ sources on the page and amends the report. None of it is a profit, a loss, a tra
 an item can move exists yet. Can move: as each item says.
 
 (Checked and corrected before the exam, 29 Nov 2026.)
+
+## 11. The exam stopped in its base rate: a fix in tradeiq3_exam.py, before any exam result was read (29 Nov 2026)
+
+The first `exam` (18:25-18:28 IST) finished the champions' pass and wrote its files, then stopped in the base rate's
+look-ahead recheck (7.5 item 2, every row). On a market cut at an exam window's end, the VS-P rows (6.7) ask for their
+keep rates, which are dv's; a cut market does not hold dv, so `tradeiq3_rules_vst.placebo_rates` refused and asked for
+the full market's rates (`use_placebo_rates`, its reading V6 (f)). The exam's cut-market job did not give them.
+
+- **The fix.** `tradeiq3_exam._give_placebo_rates` gives each cut Context the full market's VS-P rates for every
+  (timeframe, volume) a VS-P row of the job reads, right after the cut Context is built in `_symbol_pass`. No other row
+  reads them. The rates are dv's by the plan's definition, so the recheck compares the same row. A test
+  (`tests/test_tradeiq3_exam.py::test_cut_markets_get_the_full_markets_vs_p_rates`, synthetic hourly gold over dv) shows
+  that the cut Context refuses by itself and returns the full market's rates after the call. No rule module, port, shim
+  or filter changed: the frozen code of `FINALISTS.md` is untouched.
+- **The first attempt's files.** An exam of record is never overwritten by other code (`_exam_of_record`), and the fix
+  changes this module's blob, so the first attempt's files were moved out of the study folder before the exam runs
+  again, unread: EXAM.md (0bf5e408b6b1...), exam.csv (64eeec19152f...), exam_buy_and_hold.csv (ad16f7411a0f...),
+  exam_checks.csv (3e518315c2f3...), exam_info.csv (fa8a7e2bfc79...), exam_runs.csv (d2757fe058a0...), exam_spread.csv
+  (6c7ec6b8ee31...), exam_trades.csv.gz (c299a2e0d884...). They are kept locally under `.git/study4_exam_attempt1/` (not
+  published). After the second exam, its champions' pass is compared with the first attempt's (the fix touches only the
+  base rate's cut rechecks of VS-P rows, so they should be identical); the result is added to this entry's follow-up.
+- **What it can move.** Nothing in the champions' exam; the base rate's VS-P rows can now be rechecked at all. No result
+  of the exam had been read when this entry was written.
