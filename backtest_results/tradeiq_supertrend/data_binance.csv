@@ -1,0 +1,25 @@
+symbol,item,result
+BTCUSDm,span (the Exness 1H bars),2018-01-01 00:00:00+00:00 .. 2026-11-13 00:00:00+00:00
+BTCUSDm,klines' last day (2.3),2026-11-26
+BTCUSDm,Binance hours,"77,592"
+BTCUSDm,Exness 1H bars,"77,495"
+BTCUSDm,Exness 1H bars matched by a kline of the same open time,"77,375"
+BTCUSDm,Exness 1H bars without a kline (volume 0),120
+BTCUSDm,gaps in the Binance series,27
+BTCUSDm,hours missing in those gaps,120
+BTCUSDm,the largest gap,32 h
+BTCUSDm,klines off the whole hour (floored to it),43
+BTCUSDm,Exness hours at or after 2026-11-13 without a kline,0
+BTCUSDm,open times increasing,pass
+BTCUSDm,correlation of 1H closes above 0.999,pass
+BTCUSDm,lag 0 the best for 1H log returns (of -2 .. +2 h),pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2018,pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2019,pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2020,pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2021,pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2022,pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2023,pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2024,pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2025,pass
+BTCUSDm,correlation of 1H closes above 0.999 in 2026,pass
+BTCUSDm,the check (2.3),pass

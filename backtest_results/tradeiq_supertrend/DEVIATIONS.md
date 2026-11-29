@@ -1990,3 +1990,31 @@ apply, SNP-2020's later F, and tests. None of it is a profit, a loss, a trade li
 each item says.
 
 (Checked and corrected before run, 29 Nov 2026.)
+
+## 8. The examinability of DATA.md part 2 differs from 6.12's expected counts (29 Nov 2026, about 15:30 IST)
+
+`DATA.md` part 2 and `tradeiq3_data examinable` ran at 15:22-15:23 IST (through the memory lock). PREREG 6.12 says
+"`DATA.md`'s counts can change these numbers. The rule decides, not this table; a change is logged before `grid`".
+They changed:
+
+| Symbol | Selectable (6.12) | Not examinable (6.12) |
+|---|---|---|
+| XAUUSDm | 466 (478) | 52 (40) |
+| BTCUSDm | 466 (492) | 52 (26) |
+
+- **Where the difference lies, by kind** (`data_status.csv`; no value of a sealed bar is given):
+  - SMB: all 14 of its 1D rows on each symbol are not examinable (warm-up) on the required window (gold `e2`, BTC
+    `e1`); 6.12 expected 2 (the E200 rows). SMB's 1D state keeps the last swing levels, and its merge check (3.5
+    Part 2) does not merge before those windows, as `porting/smb.md` predicted ("a late 1D merge bar").
+  - PS: all 14 of its 1D rows on BTC are not examinable (warm-up) on `e1`; 6.12 expected 2. Gold's 16 are as
+    expected. PS's 1D label series carries the script's model state, and its merge check does not merge before
+    BTC's `e1`.
+  - RMI: 4 of its 1D rows on BTC are not examinable (warm-up) on `e1`; 6.12 expected 2.
+  - Every other family equals 6.12, and so do the VST information and not-eligible counts and the 56 claim rows.
+- **What it moves.** These rows are run, scored and reported like every row; they are not selectable (7.2), so they
+  cannot be champions or finalists. No rule, filter, window, threshold or row changes: the rule of 3.5 decided from
+  bar counts and merge checks only, before any rule result existed.
+- **Timing.** The plan asks for this entry before `grid`. `grid` ran at 15:23:31 IST, eight seconds after the
+  counts were written, in the same queue, and `run` began right after; this entry was written while `run` computed
+  its first parts, before any result of a rule was read or used. `grid` only enumerates the rows and reads no data;
+  the counts do not change what `run` computes.

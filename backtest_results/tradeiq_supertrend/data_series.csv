@@ -1,0 +1,212 @@
+symbol,series,tf,volume,F,F_time,W,W_used,merge,exact,zero_run,day_first,bars,how
+XAUUSDm,ATR(14),1H,,13,2016-01-04 12:00,76,76,False,,0,,63998,"Wilder from bar 13, plus 63"
+XAUUSDm,ATR(14),4H,,13,2016-01-06 00:00,76,76,False,,0,,17297,"Wilder from bar 13, plus 63"
+XAUUSDm,ATR(14),1D,,13,2016-01-21 00:00,76,76,False,,0,,2796,"Wilder from bar 13, plus 63"
+XAUUSDm,"ST (10, 3)",1H,,9,2016-01-04 08:00,53,53,True,,0,,63998,"ATR(10) from bar 9, plus 44"
+XAUUSDm,"ST (10, 3)",4H,,9,2016-01-05 08:00,53,53,True,,0,,17297,"ATR(10) from bar 9, plus 44"
+XAUUSDm,"ST (10, 3)",1D,,9,2016-01-15 00:00,53,53,True,,0,,2796,"ATR(10) from bar 9, plus 44"
+XAUUSDm,ST-PINE,1H,,9,2016-01-04 08:00,53,53,True,,0,,63998,"ATR(10) from bar 9, plus 44"
+XAUUSDm,ST-PINE,4H,,9,2016-01-05 08:00,53,53,True,,0,,17297,"ATR(10) from bar 9, plus 44"
+XAUUSDm,ST-PINE,1D,,9,2016-01-15 00:00,53,53,True,,0,,2796,"ATR(10) from bar 9, plus 44"
+XAUUSDm,PPST,1H,,11,2016-01-04 10:00,53,53,True,,0,,63998,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+XAUUSDm,PPST,4H,,9,2016-01-05 08:00,53,53,True,,0,,17297,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+XAUUSDm,PPST,1D,,9,2016-01-15 00:00,53,53,True,,0,,2796,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+XAUUSDm,PMAX,1H,,9,2016-01-04 08:00,53,53,True,,0,,63998,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+XAUUSDm,PMAX,4H,,9,2016-01-05 08:00,53,53,True,,0,,17297,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+XAUUSDm,PMAX,1D,,9,2016-01-15 00:00,53,53,True,,0,,2796,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+XAUUSDm,RMI,1H,auto,14,2016-01-04 13:00,77,77,True,,14,,63998,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+XAUUSDm,RMI,4H,auto,14,2016-01-06 04:00,77,77,True,,14,,17297,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+XAUUSDm,RMI,1D,auto,14,2016-01-22 00:00,77,77,True,,14,,2796,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+XAUUSDm,RMI-R,1H,,14,2016-01-04 13:00,77,77,True,,0,,63998,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+XAUUSDm,RMI-R,4H,,14,2016-01-06 04:00,77,77,True,,0,,17297,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+XAUUSDm,RMI-R,1D,,14,2016-01-22 00:00,77,77,True,,0,,2796,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+XAUUSDm,PS labels,1H,auto,165,2016-01-12 22:00,165,165,True,,20,1H 4H,63998,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+XAUUSDm,PS labels,4H,auto,267,2016-03-07 12:00,267,267,True,,20,1H 4H,17297,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+XAUUSDm,PS labels,1D,auto,267,2017-01-25 00:00,267,267,True,,20,1H 4H,2796,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+XAUUSDm,SNP-X,1H,,1,2016-01-04 00:00,49,49,False,,0,,63998,EMA(21); EMA(34) from bar 0
+XAUUSDm,SNP-X,4H,,1,2016-01-04 00:00,79,79,False,,0,,17297,EMA(21); EMA(34) from bar 0
+XAUUSDm,SNP-X,1D,,1,2016-01-05 00:00,79,79,False,,0,,2796,EMA(21); EMA(34) from bar 0
+XAUUSDm,SMB,1H,,50,2016-01-06 01:00,50,50,True,tp tp1 tp2 sl,0,,63998,the first confirmable swing (pivots 25 / 25)
+XAUUSDm,SMB,4H,,50,2016-01-14 00:00,50,50,True,tp tp1 tp2 sl,0,,17297,the first confirmable swing (pivots 25 / 25)
+XAUUSDm,SMB,1D,,50,2016-03-16 00:00,50,50,True,tp tp1 tp2 sl,0,,2796,the first confirmable swing (pivots 25 / 25)
+XAUUSDm,SMB-CH,1H,,51,2016-01-06 02:00,51,51,False,,0,,63998,the previous bar's 50-bar channel
+XAUUSDm,SMB-CH,4H,,51,2016-01-14 04:00,51,51,False,,0,,17297,the previous bar's 50-bar channel
+XAUUSDm,SMB-CH,1D,,51,2016-03-17 00:00,51,51,False,,0,,2796,the previous bar's 50-bar channel
+XAUUSDm,VST,1H,auto,,,117,117,True,,10,,63998,the spec's first bar free of warm-up artefacts; ATR(10): 53
+XAUUSDm,VST,4H,auto,,,117,117,True,,10,,17297,the spec's first bar free of warm-up artefacts; ATR(10): 53
+XAUUSDm,VST,1D,auto,,,117,117,True,,10,,2796,the spec's first bar free of warm-up artefacts; ATR(10): 53
+XAUUSDm,VS-H,1H,,,,117,117,True,,0,,63998,"the spec's first bar free of warm-up artefacts; ATR(10): 53 (VS-H reads hl2, no volume)"
+XAUUSDm,VS-H,4H,,,,117,117,True,,0,,17297,"the spec's first bar free of warm-up artefacts; ATR(10): 53 (VS-H reads hl2, no volume)"
+XAUUSDm,VS-H,1D,,,,117,117,True,,0,,2796,"the spec's first bar free of warm-up artefacts; ATR(10): 53 (VS-H reads hl2, no volume)"
+XAUUSDm,AT,1H,auto,14,2016-01-04 13:00,17,17,True,at,14,,63998,ATR = SMA(14) of TR from bar 14; labels need AT three bars back
+XAUUSDm,AT,4H,auto,14,2016-01-06 04:00,17,17,True,at,14,,17297,ATR = SMA(14) of TR from bar 14; labels need AT three bars back
+XAUUSDm,AT,1D,auto,14,2016-01-22 00:00,17,17,True,at,14,,2796,ATR = SMA(14) of TR from bar 14; labels need AT three bars back
+XAUUSDm,AT-C,1H,auto,,,18,18,True,,14,,63998,the Confirmed alarms one bar later
+XAUUSDm,AT-C,4H,auto,,,18,18,True,,14,,17297,the Confirmed alarms one bar later
+XAUUSDm,AT-C,1D,auto,,,18,18,True,,14,,2796,the Confirmed alarms one bar later
+XAUUSDm,AT-R,1H,,,,77,77,True,,0,,63998,"RSI(14) from bar 14, plus 63"
+XAUUSDm,AT-R,4H,,,,77,77,True,,0,,17297,"RSI(14) from bar 14, plus 63"
+XAUUSDm,AT-R,1D,,,,77,77,True,,0,,2796,"RSI(14) from bar 14, plus 63"
+XAUUSDm,HMA(200),4H,,212,2016-02-23 16:00,212,212,False,,0,,17297,"WMA(200) from bar 199, then WMA(14)"
+XAUUSDm,EMA(200),1H,,0,2016-01-03 23:00,461,461,False,,0,,63998,"from bar 0 (first-value seed), plus 461"
+XAUUSDm,EMA(200),4H,,0,2016-01-03 20:00,461,461,False,,0,,17297,"from bar 0 (first-value seed), plus 461"
+XAUUSDm,EMA(200),1D,,0,2016-01-03 00:00,461,461,False,,0,,2796,"from bar 0 (first-value seed), plus 461"
+XAUUSDm,SMA(200),1H,,199,2016-01-14 08:00,199,199,False,,0,,63998,the window
+XAUUSDm,SMA(200),4H,,199,2016-02-19 16:00,199,199,False,,0,,17297,the window
+XAUUSDm,SMA(200),1D,,199,2016-10-19 00:00,199,199,False,,0,,2796,the window
+XAUUSDm,"ADX(14, 14)",1H,,27,2016-01-05 02:00,90,90,False,,0,,63998,"ADX from bar 27, plus 63"
+XAUUSDm,"ADX(14, 14)",4H,,27,2016-01-08 08:00,90,90,False,,0,,17297,"ADX from bar 27, plus 63"
+XAUUSDm,"ADX(14, 14)",1D,,27,2016-02-12 00:00,90,90,False,,0,,2796,"ADX from bar 27, plus 63"
+XAUUSDm,EMA(50) of 1D,1D,,0,2016-01-03 00:00,116,116,False,,0,,2796,"from bar 0, plus 116"
+XAUUSDm,the slope of that EMA(50),1D,,1,2016-01-05 00:00,117,117,False,,0,,2796,one bar more
+XAUUSDm,RSI(14),1H,,14,2016-01-04 13:00,77,77,False,,0,,63998,"from bar 14, plus 63"
+XAUUSDm,RSI(14),4H,,14,2016-01-06 04:00,77,77,False,,0,,17297,"from bar 14, plus 63"
+XAUUSDm,RSI(14),1D,,14,2016-01-22 00:00,77,77,False,,0,,2796,"from bar 14, plus 63"
+XAUUSDm,SMA(20) of volume,1H,auto,19,2016-01-04 18:00,20,20,False,,20,,63998,the window
+XAUUSDm,SMA(20) of volume,4H,auto,19,2016-01-07 00:00,20,20,False,,20,,17297,the window
+XAUUSDm,SMA(20) of volume,1D,auto,19,2016-02-02 00:00,20,20,False,,20,,2796,the window
+XAUUSDm,study 2's ribbon,1D,,33,2016-02-21 00:00,76,76,True,,0,,2796,its ATR(14); ALMA(34) and stdev(34) from bar 33
+XAUUSDm,study 2's dashboard,4H,,1630,2017-01-20 20:00,,1630,True,,0,,17297,"F: the first bar at which every dashboard row its label reads has a value (gold: the weekly row, 2017-01-21; BTC: DATA.md)"
+XAUUSDm,study 2's Heikin Ashi,4H,,,,7,7,True,,0,,17297,the Heikin Ashi open's memory (alpha = 1/2); the streak state is left to the merge check
+XAUUSDm,PPST (PP-TIE-L),4H,,9,2016-01-05 08:00,53,53,True,,0,,17297,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check); PP-TIE-L: pivot ties 'left'"
+XAUUSDm,PPST (PP-TIE-R),4H,,9,2016-01-05 08:00,53,53,True,,0,,17297,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check); PP-TIE-R: pivot ties 'right'"
+XAUUSDm,PPST (PP-TIE-B),4H,,9,2016-01-05 08:00,53,53,True,,0,,17297,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check); PP-TIE-B: pivot ties 'both'"
+XAUUSDm,PS labels (SNP-A),1H,auto,165,2016-01-12 22:00,165,165,True,,20,1H 4H,63998,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-A's labels: the grade filter A+ Only
+XAUUSDm,PS labels (SNP-A),4H,auto,267,2016-03-07 12:00,267,267,True,,20,1H 4H,17297,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-A's labels: the grade filter A+ Only
+XAUUSDm,PS labels (SNP-A),1D,auto,267,2017-01-25 00:00,267,267,True,,20,1H 4H,2796,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-A's labels: the grade filter A+ Only
+XAUUSDm,PS labels (SNP-AA),1H,auto,165,2016-01-12 22:00,165,165,True,,20,1H 4H,63998,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-AA's labels: the grade filter A+ and A
+XAUUSDm,PS labels (SNP-AA),4H,auto,267,2016-03-07 12:00,267,267,True,,20,1H 4H,17297,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-AA's labels: the grade filter A+ and A
+XAUUSDm,PS labels (SNP-AA),1D,auto,267,2017-01-25 00:00,267,267,True,,20,1H 4H,2796,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-AA's labels: the grade filter A+ and A
+XAUUSDm,PS labels (SNP-V1),4H,auto,267,2016-03-07 12:00,267,267,True,,20,4H,17297,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-V1's labels: evidence model v1
+XAUUSDm,PS labels (SNP-2020),4H,auto,6326,2020-01-02 00:00,267,6326,True,,20,4H,17297,"the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-2020's labels: the script's start date, 2020-01-01"
+XAUUSDm,PS labels (SNP-NY),4H,auto,267,2016-03-07 12:00,267,267,True,,20,4H,17297,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-NY's labels: the VWAP day at 17:00 New York
+XAUUSDm,AT-ALT,4H,auto,14,2016-01-06 04:00,17,17,True,at,14,,17297,ATR = SMA(14) of TR from bar 14; labels need AT three bars back; AT-ALT's labels: a repeated same-side label dropped
+BTCUSDm,ATR(14),1H,,13,2018-01-01 13:00,76,76,False,,0,,77495,"Wilder from bar 13, plus 63"
+BTCUSDm,ATR(14),4H,,13,2018-01-03 04:00,76,76,False,,0,,19390,"Wilder from bar 13, plus 63"
+BTCUSDm,ATR(14),1D,,13,2018-01-14 00:00,76,76,False,,0,,3233,"Wilder from bar 13, plus 63"
+BTCUSDm,"ST (10, 3)",1H,,9,2018-01-01 09:00,53,53,True,,0,,77495,"ATR(10) from bar 9, plus 44"
+BTCUSDm,"ST (10, 3)",4H,,9,2018-01-02 12:00,53,53,True,,0,,19390,"ATR(10) from bar 9, plus 44"
+BTCUSDm,"ST (10, 3)",1D,,9,2018-01-10 00:00,53,53,True,,0,,3233,"ATR(10) from bar 9, plus 44"
+BTCUSDm,ST-PINE,1H,,9,2018-01-01 09:00,53,53,True,,0,,77495,"ATR(10) from bar 9, plus 44"
+BTCUSDm,ST-PINE,4H,,9,2018-01-02 12:00,53,53,True,,0,,19390,"ATR(10) from bar 9, plus 44"
+BTCUSDm,ST-PINE,1D,,9,2018-01-10 00:00,53,53,True,,0,,3233,"ATR(10) from bar 9, plus 44"
+BTCUSDm,PPST,1H,,9,2018-01-01 09:00,53,53,True,,0,,77495,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+BTCUSDm,PPST,4H,,9,2018-01-02 12:00,53,53,True,,0,,19390,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+BTCUSDm,PPST,1D,,9,2018-01-10 00:00,53,53,True,,0,,3233,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+BTCUSDm,PMAX,1H,,9,2018-01-01 09:00,53,53,True,,0,,77495,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+BTCUSDm,PMAX,4H,,9,2018-01-02 12:00,53,53,True,,0,,19390,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+BTCUSDm,PMAX,1D,,9,2018-01-10 00:00,53,53,True,,0,,3233,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+BTCUSDm,RMI,1H,auto,14,2018-01-01 14:00,77,77,True,,14,,77495,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+BTCUSDm,RMI,4H,auto,14,2018-01-03 08:00,77,77,True,,14,,19390,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+BTCUSDm,RMI,4H,tick,14,2018-01-03 08:00,77,77,True,,14,,19390,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+BTCUSDm,RMI,1D,auto,14,2018-01-15 00:00,77,77,True,,14,,3233,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+BTCUSDm,RMI-R,1H,,14,2018-01-01 14:00,77,77,True,,0,,77495,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+BTCUSDm,RMI-R,4H,,14,2018-01-03 08:00,77,77,True,,0,,19390,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+BTCUSDm,RMI-R,1D,,14,2018-01-15 00:00,77,77,True,,0,,3233,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+BTCUSDm,PS labels,1H,auto,165,2018-01-07 23:00,165,165,True,,20,1H 4H,77495,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+BTCUSDm,PS labels,4H,auto,267,2018-02-14 12:00,267,267,True,,20,1H 4H,19390,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+BTCUSDm,PS labels,4H,tick,267,2018-02-14 12:00,267,267,True,,20,1H 4H,19390,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+BTCUSDm,PS labels,1D,auto,267,2018-09-25 00:00,267,267,True,,20,1H 4H,3233,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+BTCUSDm,SNP-X,1H,,1,2018-01-01 01:00,49,49,False,,0,,77495,EMA(21); EMA(34) from bar 0
+BTCUSDm,SNP-X,4H,,1,2018-01-01 04:00,79,79,False,,0,,19390,EMA(21); EMA(34) from bar 0
+BTCUSDm,SNP-X,1D,,1,2018-01-02 00:00,79,79,False,,0,,3233,EMA(21); EMA(34) from bar 0
+BTCUSDm,SMB,1H,,50,2018-01-03 02:00,50,50,True,tp tp1 tp2 sl,0,,77495,the first confirmable swing (pivots 25 / 25)
+BTCUSDm,SMB,4H,,50,2018-01-09 08:00,50,50,True,tp tp1 tp2 sl,0,,19390,the first confirmable swing (pivots 25 / 25)
+BTCUSDm,SMB,1D,,50,2018-02-20 00:00,50,50,True,tp tp1 tp2 sl,0,,3233,the first confirmable swing (pivots 25 / 25)
+BTCUSDm,SMB-CH,1H,,51,2018-01-03 03:00,51,51,False,,0,,77495,the previous bar's 50-bar channel
+BTCUSDm,SMB-CH,4H,,51,2018-01-09 12:00,51,51,False,,0,,19390,the previous bar's 50-bar channel
+BTCUSDm,SMB-CH,1D,,51,2018-02-21 00:00,51,51,False,,0,,3233,the previous bar's 50-bar channel
+BTCUSDm,VST,1H,auto,,,117,117,True,,10,,77495,the spec's first bar free of warm-up artefacts; ATR(10): 53
+BTCUSDm,VST,4H,auto,,,117,117,True,,10,,19390,the spec's first bar free of warm-up artefacts; ATR(10): 53
+BTCUSDm,VST,4H,tick,,,117,117,True,,10,,19390,the spec's first bar free of warm-up artefacts; ATR(10): 53
+BTCUSDm,VST,1D,auto,,,117,117,True,,10,,3233,the spec's first bar free of warm-up artefacts; ATR(10): 53
+BTCUSDm,VS-H,1H,,,,117,117,True,,0,,77495,"the spec's first bar free of warm-up artefacts; ATR(10): 53 (VS-H reads hl2, no volume)"
+BTCUSDm,VS-H,4H,,,,117,117,True,,0,,19390,"the spec's first bar free of warm-up artefacts; ATR(10): 53 (VS-H reads hl2, no volume)"
+BTCUSDm,VS-H,1D,,,,117,117,True,,0,,3233,"the spec's first bar free of warm-up artefacts; ATR(10): 53 (VS-H reads hl2, no volume)"
+BTCUSDm,AT,1H,auto,14,2018-01-01 14:00,17,17,True,at,14,,77495,ATR = SMA(14) of TR from bar 14; labels need AT three bars back
+BTCUSDm,AT,4H,auto,14,2018-01-03 08:00,17,17,True,at,14,,19390,ATR = SMA(14) of TR from bar 14; labels need AT three bars back
+BTCUSDm,AT,4H,tick,14,2018-01-03 08:00,17,17,True,at,14,,19390,ATR = SMA(14) of TR from bar 14; labels need AT three bars back
+BTCUSDm,AT,1D,auto,14,2018-01-15 00:00,17,17,True,at,14,,3233,ATR = SMA(14) of TR from bar 14; labels need AT three bars back
+BTCUSDm,AT-C,1H,auto,,,18,18,True,,14,,77495,the Confirmed alarms one bar later
+BTCUSDm,AT-C,4H,auto,,,18,18,True,,14,,19390,the Confirmed alarms one bar later
+BTCUSDm,AT-C,1D,auto,,,18,18,True,,14,,3233,the Confirmed alarms one bar later
+BTCUSDm,AT-R,1H,,,,77,77,True,,0,,77495,"RSI(14) from bar 14, plus 63"
+BTCUSDm,AT-R,4H,,,,77,77,True,,0,,19390,"RSI(14) from bar 14, plus 63"
+BTCUSDm,AT-R,1D,,,,77,77,True,,0,,3233,"RSI(14) from bar 14, plus 63"
+BTCUSDm,HMA(200),4H,,212,2018-02-05 08:00,212,212,False,,0,,19390,"WMA(200) from bar 199, then WMA(14)"
+BTCUSDm,EMA(200),1H,,0,2018-01-01 00:00,461,461,False,,0,,77495,"from bar 0 (first-value seed), plus 461"
+BTCUSDm,EMA(200),4H,,0,2018-01-01 00:00,461,461,False,,0,,19390,"from bar 0 (first-value seed), plus 461"
+BTCUSDm,EMA(200),1D,,0,2018-01-01 00:00,461,461,False,,0,,3233,"from bar 0 (first-value seed), plus 461"
+BTCUSDm,SMA(200),1H,,199,2018-01-09 09:00,199,199,False,,0,,77495,the window
+BTCUSDm,SMA(200),4H,,199,2018-02-03 04:00,199,199,False,,0,,19390,the window
+BTCUSDm,SMA(200),1D,,199,2018-07-19 00:00,199,199,False,,0,,3233,the window
+BTCUSDm,"ADX(14, 14)",1H,,27,2018-01-02 03:00,90,90,False,,0,,77495,"ADX from bar 27, plus 63"
+BTCUSDm,"ADX(14, 14)",4H,,27,2018-01-05 12:00,90,90,False,,0,,19390,"ADX from bar 27, plus 63"
+BTCUSDm,"ADX(14, 14)",1D,,27,2018-01-28 00:00,90,90,False,,0,,3233,"ADX from bar 27, plus 63"
+BTCUSDm,EMA(50) of 1D,1D,,0,2018-01-01 00:00,116,116,False,,0,,3233,"from bar 0, plus 116"
+BTCUSDm,the slope of that EMA(50),1D,,1,2018-01-02 00:00,117,117,False,,0,,3233,one bar more
+BTCUSDm,RSI(14),1H,,14,2018-01-01 14:00,77,77,False,,0,,77495,"from bar 14, plus 63"
+BTCUSDm,RSI(14),4H,,14,2018-01-03 08:00,77,77,False,,0,,19390,"from bar 14, plus 63"
+BTCUSDm,RSI(14),1D,,14,2018-01-15 00:00,77,77,False,,0,,3233,"from bar 14, plus 63"
+BTCUSDm,SMA(20) of volume,1H,auto,19,2018-01-01 19:00,20,20,False,,20,,77495,the window
+BTCUSDm,SMA(20) of volume,4H,auto,19,2018-01-04 04:00,20,20,False,,20,,19390,the window
+BTCUSDm,SMA(20) of volume,1D,auto,19,2018-01-20 00:00,20,20,False,,20,,3233,the window
+BTCUSDm,study 2's ribbon,1D,,33,2018-02-03 00:00,76,76,True,,0,,3233,its ATR(14); ALMA(34) and stdev(34) from bar 33
+BTCUSDm,study 2's dashboard,4H,,1469,2018-09-02 20:00,,1469,True,,0,,19390,"F: the first bar at which every dashboard row its label reads has a value (gold: the weekly row, 2017-01-21; BTC: DATA.md)"
+BTCUSDm,study 2's Heikin Ashi,4H,,,,7,7,True,,0,,19390,the Heikin Ashi open's memory (alpha = 1/2); the streak state is left to the merge check
+BTCUSDm,PPST (PP-TIE-L),4H,,9,2018-01-02 12:00,53,53,True,,0,,19390,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check); PP-TIE-L: pivot ties 'left'"
+BTCUSDm,PPST (PP-TIE-R),4H,,9,2018-01-02 12:00,53,53,True,,0,,19390,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check); PP-TIE-R: pivot ties 'right'"
+BTCUSDm,PPST (PP-TIE-B),4H,,9,2018-01-02 12:00,53,53,True,,0,,19390,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check); PP-TIE-B: pivot ties 'both'"
+BTCUSDm,PS labels (SNP-A),1H,auto,165,2018-01-07 23:00,165,165,True,,20,1H 4H,77495,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-A's labels: the grade filter A+ Only
+BTCUSDm,PS labels (SNP-A),4H,auto,267,2018-02-14 12:00,267,267,True,,20,1H 4H,19390,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-A's labels: the grade filter A+ Only
+BTCUSDm,PS labels (SNP-A),1D,auto,267,2018-09-25 00:00,267,267,True,,20,1H 4H,3233,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-A's labels: the grade filter A+ Only
+BTCUSDm,PS labels (SNP-AA),1H,auto,165,2018-01-07 23:00,165,165,True,,20,1H 4H,77495,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-AA's labels: the grade filter A+ and A
+BTCUSDm,PS labels (SNP-AA),4H,auto,267,2018-02-14 12:00,267,267,True,,20,1H 4H,19390,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-AA's labels: the grade filter A+ and A
+BTCUSDm,PS labels (SNP-AA),1D,auto,267,2018-09-25 00:00,267,267,True,,20,1H 4H,3233,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-AA's labels: the grade filter A+ and A
+BTCUSDm,PS labels (SNP-V1),4H,auto,267,2018-02-14 12:00,267,267,True,,20,4H,19390,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-V1's labels: evidence model v1
+BTCUSDm,PS labels (SNP-2020),4H,auto,4379,2020-01-01 00:00,267,4379,True,,20,4H,19390,"the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it; SNP-2020's labels: the script's start date, 2020-01-01"
+BTCUSDm,AT-ALT,4H,auto,14,2018-01-03 08:00,17,17,True,at,14,,19390,ATR = SMA(14) of TR from bar 14; labels need AT three bars back; AT-ALT's labels: a repeated same-side label dropped
+EURUSDm,ATR(14),4H,,13,2017-11-03 04:00,76,76,False,,0,,14496,"Wilder from bar 13, plus 63"
+EURUSDm,"ST (10, 3)",4H,,9,2017-11-02 12:00,53,53,True,,0,,14496,"ATR(10) from bar 9, plus 44"
+EURUSDm,PPST,4H,,9,2017-11-02 12:00,53,53,True,,0,,14496,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+EURUSDm,PMAX,4H,,9,2017-11-02 12:00,53,53,True,,0,,14496,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+EURUSDm,RMI,4H,auto,14,2017-11-03 08:00,77,77,True,,14,,14496,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+EURUSDm,PS labels,4H,auto,267,2018-01-03 16:00,267,267,True,,20,1H 4H,14496,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+EURUSDm,SMB,4H,,50,2017-11-13 00:00,50,50,True,tp tp1 tp2 sl,0,,14496,the first confirmable swing (pivots 25 / 25)
+EURUSDm,VST,4H,auto,,,117,117,True,,10,,14496,the spec's first bar free of warm-up artefacts; ATR(10): 53
+EURUSDm,EMA(200),4H,,0,2017-11-01 00:00,461,461,False,,0,,14496,"from bar 0 (first-value seed), plus 461"
+EURUSDm,"ADX(14, 14)",4H,,27,2017-11-07 08:00,90,90,False,,0,,14496,"ADX from bar 27, plus 63"
+EURUSDm,EMA(50) of 1D,1D,,0,2017-11-01 00:00,116,116,False,,0,,2340,"from bar 0, plus 116"
+GBPUSDm,ATR(14),4H,,13,2017-11-03 04:00,76,76,False,,0,,14511,"Wilder from bar 13, plus 63"
+GBPUSDm,"ST (10, 3)",4H,,9,2017-11-02 12:00,53,53,True,,0,,14511,"ATR(10) from bar 9, plus 44"
+GBPUSDm,PPST,4H,,9,2017-11-02 12:00,53,53,True,,0,,14511,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+GBPUSDm,PMAX,4H,,9,2017-11-02 12:00,53,53,True,,0,,14511,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+GBPUSDm,RMI,4H,auto,14,2017-11-03 08:00,77,77,True,,14,,14511,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+GBPUSDm,PS labels,4H,auto,267,2018-01-03 16:00,267,267,True,,20,1H 4H,14511,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+GBPUSDm,SMB,4H,,50,2017-11-13 00:00,50,50,True,tp tp1 tp2 sl,0,,14511,the first confirmable swing (pivots 25 / 25)
+GBPUSDm,VST,4H,auto,,,117,117,True,,10,,14511,the spec's first bar free of warm-up artefacts; ATR(10): 53
+GBPUSDm,EMA(200),4H,,0,2017-11-01 00:00,461,461,False,,0,,14511,"from bar 0 (first-value seed), plus 461"
+GBPUSDm,"ADX(14, 14)",4H,,27,2017-11-07 08:00,90,90,False,,0,,14511,"ADX from bar 27, plus 63"
+GBPUSDm,EMA(50) of 1D,1D,,0,2017-11-01 00:00,116,116,False,,0,,2342,"from bar 0, plus 116"
+USDJPYm,ATR(14),4H,,13,2017-11-03 04:00,76,76,False,,0,,14509,"Wilder from bar 13, plus 63"
+USDJPYm,"ST (10, 3)",4H,,9,2017-11-02 12:00,53,53,True,,0,,14509,"ATR(10) from bar 9, plus 44"
+USDJPYm,PPST,4H,,9,2017-11-02 12:00,53,53,True,,0,,14509,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+USDJPYm,PMAX,4H,,9,2017-11-02 12:00,53,53,True,,0,,14509,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+USDJPYm,RMI,4H,auto,14,2017-11-03 08:00,77,77,True,,14,,14509,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+USDJPYm,PS labels,4H,auto,267,2018-01-03 16:00,267,267,True,,20,1H 4H,14509,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+USDJPYm,SMB,4H,,50,2017-11-13 00:00,50,50,True,tp tp1 tp2 sl,0,,14509,the first confirmable swing (pivots 25 / 25)
+USDJPYm,VST,4H,auto,,,117,117,True,,10,,14509,the spec's first bar free of warm-up artefacts; ATR(10): 53
+USDJPYm,EMA(200),4H,,0,2017-11-01 00:00,461,461,False,,0,,14509,"from bar 0 (first-value seed), plus 461"
+USDJPYm,"ADX(14, 14)",4H,,27,2017-11-07 08:00,90,90,False,,0,,14509,"ADX from bar 27, plus 63"
+USDJPYm,EMA(50) of 1D,1D,,0,2017-11-01 00:00,116,116,False,,0,,2342,"from bar 0, plus 116"
+USTECm,ATR(14),4H,,13,2020-06-03 04:00,76,76,False,,0,,10115,"Wilder from bar 13, plus 63"
+USTECm,"ST (10, 3)",4H,,9,2020-06-02 12:00,53,53,True,,0,,10115,"ATR(10) from bar 9, plus 44"
+USTECm,PPST,4H,,9,2020-06-02 12:00,53,53,True,,0,,10115,"ATR(10) from bar 9, plus 44 (the centre's memory is left to the merge check)"
+USTECm,PMAX,4H,,9,2020-06-02 12:00,53,53,True,,0,,10115,"ATR(10) from bar 9, plus 44 (EMA(10): 23)"
+USTECm,RMI,4H,auto,14,2020-06-03 08:00,77,77,True,,14,,10115,"RSI(14) from bar 14, plus 63 (EMA(5): 12)"
+USTECm,PS labels,4H,auto,267,2020-07-31 12:00,267,267,True,,20,1H 4H,10115,the script's own warm-up (1H 55 x 3; 4H and 1D 89 x 3); every average fits inside it
+USTECm,SMB,4H,,50,2020-06-11 08:00,50,50,True,tp tp1 tp2 sl,0,,10115,the first confirmable swing (pivots 25 / 25)
+USTECm,VST,4H,auto,,,117,117,True,,10,,10115,the spec's first bar free of warm-up artefacts; ATR(10): 53
+USTECm,EMA(200),4H,,0,2020-06-01 00:00,461,461,False,,0,,10115,"from bar 0 (first-value seed), plus 461"
+USTECm,"ADX(14, 14)",4H,,27,2020-06-05 12:00,90,90,False,,0,,10115,"ADX from bar 27, plus 63"
+USTECm,EMA(50) of 1D,1D,,0,2020-06-01 00:00,116,116,False,,0,,1661,"from bar 0, plus 116"
