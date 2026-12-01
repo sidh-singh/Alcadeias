@@ -1,0 +1,52 @@
+months: 95 (Dec 2018 - Oct 2026); halves split at Nov 2022
+
+=== 1. Losing months and the market that month (Spearman rho with the bot's monthly return; * |rho| >= .25) ===
+G V3-lite   lose 36% of months | chop (1-ER) -0.34*/-0.11  | daily vol % +0.06 /+0.50* | move % +0.25 /+0.10  | reversal -0.16 /-0.21 
+G Top 2     lose 42% of months | chop (1-ER) -0.17 /-0.05  | daily vol % -0.01 /+0.63* | move % -0.04 /+0.18  | reversal -0.08 /-0.15 
+G Top 1     lose 43% of months | chop (1-ER) -0.16 /-0.13  | daily vol % +0.02 /+0.41* | move % +0.13 /+0.23  | reversal +0.03 /-0.04 
+B Turtle S2 lose 53% of months | chop (1-ER) -0.54*/-0.64* | daily vol % +0.16 /+0.05  | move % +0.32*/+0.21  | reversal -0.49*/-0.43*
+B Turtle S1 lose 45% of months | chop (1-ER) -0.56*/-0.66* | daily vol % +0.14 /-0.00  | move % +0.15 /+0.23  | reversal -0.41*/-0.40*
+B Top 2     lose 47% of months | chop (1-ER) -0.35*/-0.23  | daily vol % +0.08 /+0.23  | move % +0.10 /+0.16  | reversal -0.27*/-0.17 
+   (each pair: 2018-22 / 2022-26; chop near 1 = the month went nowhere)
+
+=== 2. Choppiest third of months vs most trending third (average monthly return %, 2018-22 / 2022-26) ===
+G V3-lite   trending +1.4% / +4.3% | choppy -0.6% / +3.2%
+G Top 2     trending +0.3% / +3.9% | choppy -0.4% / +2.1%
+G Top 1     trending +1.1% / +3.5% | choppy -0.3% / +2.2%
+B Turtle S2 trending +5.0% / +9.7% | choppy -2.1% / -4.1%
+B Turtle S1 trending +5.3% / +10.4% | choppy -2.0% / -4.6%
+B Top 2     trending +0.8% / +4.5% | choppy -0.5% / +0.9%
+
+=== 3. Calendar month: average return % over 8 years (and how many of the 8 lost) ===
+       G V3-lite      G Top 2      G Top 1  B Turtle S2  B Turtle S1      B Top 2
+Jan   +4.2 (3/8)   +3.4 (3/8)   +2.7 (4/8)   +3.0 (2/8)   +0.7 (3/8)   +1.5 (3/8)
+Feb   -0.5 (4/8)   +1.4 (3/8)   +6.7 (5/8)   +5.9 (4/8)   +6.0 (3/8)   +3.7 (2/8)
+Mar   +4.6 (2/8)   +3.6 (2/8)   +5.5 (3/8)   +1.7 (4/8)   -3.6 (4/8)   +0.7 (2/8)
+Apr   +5.0 (3/8)   +4.1 (3/8)   +4.0 (3/8)   -2.9 (7/8)   -2.2 (5/8)   -0.7 (5/8)
+May   +1.3 (3/8)   +0.3 (4/8)   +0.2 (3/8)   +3.5 (4/8)   +5.0 (3/8)   +0.1 (5/8)
+Jun   +0.4 (3/8)   +0.1 (4/8)   -1.2 (4/8)   +1.5 (4/8)   +1.8 (2/8)   +0.2 (4/8)
+Jul   +0.8 (3/8)   +1.2 (4/8)   +2.1 (3/8)   -2.1 (5/8)   -0.8 (5/8)   -0.1 (5/8)
+Aug   +0.8 (3/8)   +1.0 (6/8)   +1.4 (4/8)   +2.0 (3/8)   +2.1 (4/8)   -0.9 (5/8)
+Sep   +1.6 (2/8)   +2.6 (4/8)   +2.7 (3/8)   -2.2 (7/8)   -2.4 (6/8)   +0.2 (2/8)
+Oct   +3.0 (3/8)   +1.2 (4/8)   +2.3 (4/8)   +2.2 (3/8)   +2.8 (4/8)   +1.1 (3/8)
+Nov   +3.4 (2/7)   +2.2 (1/7)   +2.9 (1/7)   +8.2 (2/7)   +7.4 (2/7)   +4.0 (4/7)
+Dec   +1.1 (3/8)   +0.1 (2/8)   +1.9 (4/8)   +0.6 (5/8)   +3.6 (2/8)   +0.6 (5/8)
+
+months below zero on average in both halves: {'G V3-lite': [], 'G Top 2': [], 'G Top 1': ['Jun'], 'B Turtle S2': ['Apr', 'Jul', 'Sep'], 'B Turtle S1': ['Mar', 'Apr', 'Sep'], 'B Top 2': ['Apr', 'Aug']}
+
+=== 4. Do they lose together? correlation of monthly returns ===
+             G V3-lite  G Top 2  G Top 1  B Turtle S2  B Turtle S1  B Top 2
+G V3-lite         1.00     0.68     0.42         0.10         0.07     0.16
+G Top 2           0.68     1.00     0.67        -0.04        -0.01     0.02
+G Top 1           0.42     0.67     1.00         0.13         0.03     0.07
+B Turtle S2       0.10    -0.04     0.13         1.00         0.80     0.44
+B Turtle S1       0.07    -0.01     0.03         0.80         1.00     0.36
+B Top 2           0.16     0.02     0.07         0.44         0.36     1.00
+
+=== 5. After a strong month (top quarter), the next month's average return %, vs all months ===
+G V3-lite   after a strong month +2.8% vs average +2.1%; after a losing month +2.5%
+G Top 2     after a strong month +3.4% vs average +1.8%; after a losing month +0.4%
+G Top 1     after a strong month +7.7% vs average +2.6%; after a losing month +0.7%
+B Turtle S2 after a strong month +2.0% vs average +1.7%; after a losing month +1.9%
+B Turtle S1 after a strong month +0.5% vs average +1.6%; after a losing month +1.9%
+B Top 2     after a strong month +1.7% vs average +0.8%; after a losing month +0.1%
