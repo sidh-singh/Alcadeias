@@ -1,0 +1,31 @@
+=== 1. Can chop be seen in advance? (efficiency ratio: past window vs the next window of the same length) ===
+  XAUUSDm 20 days: rank correlation past vs next +0.03; after a choppy window (lowest third) the next is choppy 35% of the time (chance 33%), trending (top third) 34%
+  XAUUSDm 30 H4 bars (~5 days): rank correlation past vs next +0.01; after a choppy window (lowest third) the next is choppy 35% of the time (chance 33%), trending (top third) 33%
+  BTCUSDm 20 days: rank correlation past vs next -0.12; after a choppy window (lowest third) the next is choppy 29% of the time (chance 33%), trending (top third) 37%
+  BTCUSDm 30 H4 bars (~5 days): rank correlation past vs next -0.02; after a choppy window (lowest third) the next is choppy 33% of the time (chance 33%), trending (top third) 34%
+
+=== 2. Idea 1: a smaller target (k x H1 ATR at entry) only on trades opened in chop or low volume ===
+
+V3-lite: original net per 0.01 lot  2018-22 $533 | 2023-26 $3,521
+  choppy at entry      k=0.5: 2018-22    -288 (41 losers saved, 71 winners cut) | 2023-26    -272 (38 losers saved, 61 winners cut)
+  choppy at entry      k=1.0: 2018-22    -162 (35 losers saved, 71 winners cut) | 2023-26    -412 (27 losers saved, 61 winners cut)
+  choppy at entry      k=1.5: 2018-22    -137 (27 losers saved, 71 winners cut) | 2023-26    -435 (17 losers saved, 61 winners cut)
+  low volume at entry  k=0.5: 2018-22     -23 (24 losers saved, 29 winners cut) | 2023-26    -603 (32 losers saved, 59 winners cut)
+  low volume at entry  k=1.0: 2018-22     -62 (17 losers saved, 29 winners cut) | 2023-26    -342 (26 losers saved, 59 winners cut)
+  low volume at entry  k=1.5: 2018-22      -9 (14 losers saved, 29 winners cut) | 2023-26    -683 (19 losers saved, 59 winners cut)
+
+Top 2: original net per 0.01 lot  2018-22 $-173 | 2023-26 $3,131
+  choppy at entry      k=0.5: 2018-22    +113 (102 losers saved, 69 winners cut) | 2023-26    -705 (75 losers saved, 77 winners cut)
+  choppy at entry      k=1.0: 2018-22      +7 (67 losers saved, 69 winners cut) | 2023-26    -693 (47 losers saved, 77 winners cut)
+  choppy at entry      k=1.5: 2018-22     +35 (50 losers saved, 69 winners cut) | 2023-26    -665 (31 losers saved, 77 winners cut)
+  low volume at entry  k=0.5: 2018-22     +35 (69 losers saved, 46 winners cut) | 2023-26    -875 (66 losers saved, 72 winners cut)
+  low volume at entry  k=1.0: 2018-22     -37 (47 losers saved, 46 winners cut) | 2023-26    -599 (49 losers saved, 72 winners cut)
+  low volume at entry  k=1.5: 2018-22    -103 (31 losers saved, 46 winners cut) | 2023-26    -325 (35 losers saved, 72 winners cut)
+
+Top 1: original net per 0.01 lot  2018-22 $340 | 2023-26 $4,512
+  choppy at entry      k=0.5: 2018-22    -427 (66 losers saved, 99 winners cut) | 2023-26    -776 (65 losers saved, 97 winners cut)
+  choppy at entry      k=1.0: 2018-22    -337 (49 losers saved, 99 winners cut) | 2023-26  -1,010 (40 losers saved, 97 winners cut)
+  choppy at entry      k=1.5: 2018-22    -528 (28 losers saved, 99 winners cut) | 2023-26  -1,225 (24 losers saved, 97 winners cut)
+  low volume at entry  k=0.5: 2018-22     -70 (48 losers saved, 55 winners cut) | 2023-26  -1,790 (47 losers saved, 87 winners cut)
+  low volume at entry  k=1.0: 2018-22    -130 (32 losers saved, 55 winners cut) | 2023-26  -1,870 (29 losers saved, 87 winners cut)
+  low volume at entry  k=1.5: 2018-22     -43 (24 losers saved, 55 winners cut) | 2023-26  -2,100 (14 losers saved, 87 winners cut)
